@@ -95,9 +95,9 @@ Framework/
 
 ## 截图
 
-<!-- 截图待补充：运行程序后截图放到 docs/screenshots/，并在这里引用。 -->
+![StarLightGlaze 主界面](docs/screenshots/main_window.png)
 
-截图待补充。
+主界面：菜单栏、工具栏、颜色面板、画布、属性与图层面板。
 
 ## 已知限制
 
