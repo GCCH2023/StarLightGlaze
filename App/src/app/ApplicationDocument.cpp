@@ -634,39 +634,33 @@ void Application::CloseAllDocuments()
         return;
     }
     SettleDocumentEdits();
-    // 按 generation 记下要关的标签：逐个关闭会让下标漂移。
-    std::vector<uint64_t> closing;
-    closing.reserve(m_documentSessions.size());
-    for (const DocumentSession& session : m_documentSessions)
+    // 有未保存改动时会弹确认框打断循环：记下"正在关闭全部"，
+    // 用户给出答复后由 ExecuteDocumentAction 接着关剩下的标签。
+    m_closeAllPending = true;
+    CloseRemainingDocuments();
+}
+
+void Application::CloseRemainingDocuments()
+{
+    while (!m_documentSessions.empty())
     {
-        closing.push_back(session.generation);
-    }
-    const auto indexOf = [this](uint64_t generation)
-    {
-        for (int i = 0; i < static_cast<int>(m_documentSessions.size()); ++i)
+        if (!ConfirmDiscardChanges(PendingDocumentAction::CloseDocument, {}))
         {
-            if (m_documentSessions[static_cast<size_t>(i)].generation == generation)
-            {
-                return i;
-            }
-        }
-        return -1;
-    };
-    for (uint64_t generation : closing)
-    {
-        const int index = indexOf(generation);
-        if (index < 0)
-        {
-            continue;
-        }
-        const size_t before = m_documentSessions.size();
-        RequestCloseDocument(index);
-        if (m_documentSessions.size() == before)
-        {
-            // 用户取消未保存确认（或读回失败）：停在当前进度。
+            // 确认框接管：用户决定后继续，取消则清掉待办标记。
             return;
         }
+        if (m_documentSessions.size() <= 1)
+        {
+            EnterEmptyWorkspace();
+            break;
+        }
+        if (!CloseActiveDocument())
+        {
+            // 读回下一个文档失败：保留现状，停止关闭全部。
+            break;
+        }
     }
+    m_closeAllPending = false;
 }
 
 void Application::CycleDocument(int direction)
@@ -1652,15 +1646,30 @@ void Application::ExecuteDocumentAction(PendingDocumentAction action, std::wstri
         OpenRecentFile(std::move(path));
         break;
     case PendingDocumentAction::CloseDocument:
+    {
+        bool closed = true;
         if (m_documentSessions.size() > 1)
         {
-            CloseActiveDocument();
+            closed = CloseActiveDocument();
         }
         else
         {
             EnterEmptyWorkspace();
         }
+        if (m_closeAllPending)
+        {
+            // 「关闭全部」被确认框打断：接着关剩下的标签。
+            if (closed)
+            {
+                CloseRemainingDocuments();
+            }
+            else
+            {
+                m_closeAllPending = false;
+            }
+        }
         break;
+    }
     case PendingDocumentAction::CloseWindow:
         RequestCloseWindow(true);
         break;
