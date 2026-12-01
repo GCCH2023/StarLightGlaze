@@ -677,9 +677,11 @@ private:
     int FindDocumentByPath(const std::wstring& path) const;
     bool CloseActiveDocument();
     void RequestCloseDocument(int index);
+    // 关闭最后一个文档后不退出窗口：清空会话回到空白工作区。
+    void EnterEmptyWorkspace();
     // 关闭除当前文档外的所有标签；逐个走正常的未保存确认，用户取消即停下。
     void CloseOtherDocuments();
-    // 关闭全部标签，但窗口不退出：先关到只剩最后一个，建一张同尺寸空白文档再关掉它。
+    // 关闭全部标签，但窗口不退出：关完回到空白工作区。
     void CloseAllDocuments();
     void CycleDocument(int direction);
     void SyncDocumentTabs();

@@ -520,16 +520,59 @@ void Application::RequestCloseDocument(int index)
         return;
     }
     SettleDocumentEdits();
-    if (m_documentSessions.size() == 1)
-    {
-        RequestCloseWindow();
-        return;
-    }
     if (!ConfirmDiscardChanges(PendingDocumentAction::CloseDocument, {}))
     {
         return;
     }
+    if (m_documentSessions.size() <= 1)
+    {
+        // 关闭最后一个文档不退出程序：清空会话，回到空白工作区。
+        EnterEmptyWorkspace();
+        return;
+    }
     CloseActiveDocument();
+}
+
+void Application::EnterEmptyWorkspace()
+{
+    if (m_documentSessions.empty())
+    {
+        return;
+    }
+    PrepareDocumentActivation();
+    for (const DocumentSession& session : m_documentSessions)
+    {
+        DocumentIO::DeletePixelCache(session.evictedCachePath);
+    }
+    m_documentSessions.clear();
+    m_activeDocument = 0;
+    m_closeDiscardedGenerations.clear();
+    // 暂存文档换成干净的默认文档：编辑路径仍有一份合法尺寸与图层，
+    // 但不再持有刚关闭文档的像素，避免白占内存预算。
+    m_document = Document(kDocumentWidth, kDocumentHeight);
+    m_document.SetName(app::kUntitledDocumentName);
+    app::ResetDefaultLayers(m_document, app::kInitialLayerCount);
+    m_historyCtrl.Reset();
+    m_state.ClearTransientState();
+    m_state.layerSelection.Clear();
+    m_selection.reset();
+    m_selectionOutlineH.clear();
+    m_selectionOutlineV.clear();
+    SyncSelectionAntsTimer();
+    m_view = {};
+    m_viewInitialized = false;
+    m_viewAutoFit = true;
+    m_vectorScratch.Clear();
+    m_documentGeneration = m_nextDocumentGeneration++;
+    m_contentRevision = 0;
+    DiscardDocumentCaches();
+    DiscardRecoveryFile();
+    UpdateDocumentTitle();
+    UpdateRuntimeText();
+    m_appUi.documentTabs.SetItems({});
+    BuildLayout();
+    Invalidate();
+    SLG_LOG_INFO("all documents closed: empty workspace");
 }
 
 void Application::CloseOtherDocuments()
@@ -591,12 +634,7 @@ void Application::CloseAllDocuments()
         return;
     }
     SettleDocumentEdits();
-    // "关闭全部"不退出程序：全部关完会剩一张同尺寸的空白文档。
-    // 尺寸取当前文档，新的空白文档与用户刚才看的画布保持一致。
-    const int width = m_document.Width();
-    const int height = m_document.Height();
-    const int resolution = m_document.Resolution();
-    const int resolutionUnit = m_document.ResolutionUnit();
+    // 按 generation 记下要关的标签：逐个关闭会让下标漂移。
     std::vector<uint64_t> closing;
     closing.reserve(m_documentSessions.size());
     for (const DocumentSession& session : m_documentSessions)
@@ -614,11 +652,9 @@ void Application::CloseAllDocuments()
         }
         return -1;
     };
-    // 留下最后一个不关：关闭最后一个会让 RequestCloseDocument 直接退出窗口，
-    // 所以先建空白文档把数量撑住再关它。
-    for (size_t i = 0; i + 1 < closing.size(); ++i)
+    for (uint64_t generation : closing)
     {
-        const int index = indexOf(closing[i]);
+        const int index = indexOf(generation);
         if (index < 0)
         {
             continue;
@@ -627,24 +663,9 @@ void Application::CloseAllDocuments()
         RequestCloseDocument(index);
         if (m_documentSessions.size() == before)
         {
+            // 用户取消未保存确认（或读回失败）：停在当前进度。
             return;
         }
-    }
-    if (CreateDocument(width, height, { 1.0f, 1.0f, 1.0f, 1.0f }, L"", resolution,
-                       resolutionUnit))
-    {
-        const int last = indexOf(closing.back());
-        if (last >= 0)
-        {
-            RequestCloseDocument(last);
-        }
-        return;
-    }
-    // 空白文档建不出来（预算/尺寸拒绝）：保留最后一份，至少不丢内容。
-    const int last = indexOf(closing.back());
-    if (last >= 0)
-    {
-        ActivateDocument(last);
     }
 }
 
@@ -1637,7 +1658,7 @@ void Application::ExecuteDocumentAction(PendingDocumentAction action, std::wstri
         }
         else
         {
-            RequestCloseWindow();
+            EnterEmptyWorkspace();
         }
         break;
     case PendingDocumentAction::CloseWindow:

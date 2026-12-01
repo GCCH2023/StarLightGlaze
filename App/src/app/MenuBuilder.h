@@ -35,6 +35,8 @@ namespace app
     // 图层菜单的可用性：哪些结构性操作在当前文档上成立。
     struct LayerMenuState
     {
+        // 空白工作区没有图层可操作：菜单整体置灰。
+        bool hasDocument = false;
         bool canCut = false;
         bool canCopy = false;
         bool canPaste = false;
@@ -47,13 +49,15 @@ namespace app
 
     std::vector<ui::MenuEntry> BuildFileMenu(const MenuShortcutFn& shortcut,
                                              std::vector<ui::MenuEntry> recentEntries,
-                                             std::vector<ui::MenuEntry> exportEntries);
+                                             std::vector<ui::MenuEntry> exportEntries,
+                                             int documentCount);
     std::vector<ui::MenuEntry> BuildEditMenu(const MenuShortcutFn& shortcut, bool canUndo,
                                              bool canRedo);
     std::vector<ui::MenuEntry> BuildImageMenu(const MenuShortcutFn& shortcut, bool canTransform);
     std::vector<ui::MenuEntry> BuildFilterMenu(const MenuShortcutFn& shortcut, bool canFilter);
     std::vector<ui::MenuEntry> BuildSelectionMenu(const MenuShortcutFn& shortcut,
-                                                  bool hasSelection, bool showOutline);
+                                                  bool hasSelection, bool showOutline,
+                                                  bool hasDocument);
     std::vector<ui::MenuEntry> BuildViewMenu(const MenuShortcutFn& shortcut,
                                              const ViewMenuState& state);
     std::vector<ui::MenuEntry> BuildLayerMenu(const MenuShortcutFn& shortcut,

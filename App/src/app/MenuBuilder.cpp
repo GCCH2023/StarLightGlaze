@@ -11,8 +11,12 @@ namespace app
 
 std::vector<ui::MenuEntry> BuildFileMenu(const MenuShortcutFn& shortcut,
                                          std::vector<ui::MenuEntry> recentEntries,
-                                         std::vector<ui::MenuEntry> exportEntries)
+                                         std::vector<ui::MenuEntry> exportEntries,
+                                         int documentCount)
 {
+    // 空白工作区只保留新建、打开、最近文件与退出；其余项需要文档才有意义。
+    const bool hasDocument = documentCount > 0;
+    const bool hasMultiple = documentCount > 1;
     return {
         MenuItem(L"新建", shortcut(static_cast<int>(Command::NewDocument)),
                  Command::NewDocument, true, false, L'N'),
@@ -21,20 +25,20 @@ std::vector<ui::MenuEntry> BuildFileMenu(const MenuShortcutFn& shortcut,
         MenuSubmenu(L"最近使用的文件", std::move(recentEntries), L'R'),
         MenuSeparator(),
         MenuItem(L"下一个文档", shortcut(static_cast<int>(Command::NextDocument)),
-                 Command::NextDocument, true, false, L'N'),
+                 Command::NextDocument, hasMultiple, false, L'N'),
         MenuItem(L"上一个文档", shortcut(static_cast<int>(Command::PreviousDocument)),
-                 Command::PreviousDocument, true, false, L'P'),
+                 Command::PreviousDocument, hasMultiple, false, L'P'),
         MenuItem(L"关闭文档", shortcut(static_cast<int>(Command::CloseDocument)),
-                 Command::CloseDocument, true, false, L'C'),
+                 Command::CloseDocument, hasDocument, false, L'C'),
         MenuItem(L"关闭全部文档", shortcut(static_cast<int>(Command::CloseAllDocuments)),
-                 Command::CloseAllDocuments, true, false, L'T'),
+                 Command::CloseAllDocuments, hasDocument, false, L'T'),
         MenuSeparator(),
         MenuItem(L"保存", shortcut(static_cast<int>(Command::SaveDocument)),
-                 Command::SaveDocument, true, false, L'S'),
+                 Command::SaveDocument, hasDocument, false, L'S'),
         MenuItem(L"另存为…", shortcut(static_cast<int>(Command::SaveDocumentAs)),
-                 Command::SaveDocumentAs, true, false, L'A'),
+                 Command::SaveDocumentAs, hasDocument, false, L'A'),
         MenuItem(L"保存全部", shortcut(static_cast<int>(Command::SaveAllDocuments)),
-                 Command::SaveAllDocuments, true, false, L'V'),
+                 Command::SaveAllDocuments, hasDocument, false, L'V'),
         MenuSeparator(),
         MenuSubmenu(L"导出为", std::move(exportEntries), L'E'),
         MenuSeparator(),
@@ -101,18 +105,19 @@ std::vector<ui::MenuEntry> BuildFilterMenu(const MenuShortcutFn& shortcut, bool 
 }
 
 std::vector<ui::MenuEntry> BuildSelectionMenu(const MenuShortcutFn& shortcut,
-                                              bool hasSelection, bool showOutline)
+                                              bool hasSelection, bool showOutline,
+                                              bool hasDocument)
 {
     return {
         MenuItem(L"全选", shortcut(static_cast<int>(Command::SelectionSelectAll)),
-                 Command::SelectionSelectAll, true, false, L'A'),
+                 Command::SelectionSelectAll, hasDocument, false, L'A'),
         MenuItem(L"取消选择", shortcut(static_cast<int>(Command::SelectionDeselect)),
-                 Command::SelectionDeselect, hasSelection, false, L'D'),
+                 Command::SelectionDeselect, hasDocument && hasSelection, false, L'D'),
         MenuItem(L"反向选择", shortcut(static_cast<int>(Command::SelectionInvert)),
-                 Command::SelectionInvert, hasSelection, false, L'I'),
+                 Command::SelectionInvert, hasDocument && hasSelection, false, L'I'),
         MenuSeparator(),
         MenuItem(L"显示选区边框", shortcut(static_cast<int>(Command::SelectionToggleOutline)),
-                 Command::SelectionToggleOutline, true, showOutline, L'O'),
+                 Command::SelectionToggleOutline, hasDocument, showOutline, L'O'),
     };
 }
 
@@ -222,14 +227,14 @@ std::vector<ui::MenuEntry> BuildLayerMenu(const MenuShortcutFn& shortcut,
                  Command::LayerFlatten, state.canFlatten, false, L'F'),
         MenuSeparator(),
         MenuItem(L"新建组", shortcut(static_cast<int>(Command::LayerNewGroup)),
-                 Command::LayerNewGroup, true, false, L'G'),
+                 Command::LayerNewGroup, state.hasDocument, false, L'G'),
         MenuItem(L"新建矢量图层", shortcut(static_cast<int>(Command::LayerNewVector)),
-                 Command::LayerNewVector, true, false, L'S'),
+                 Command::LayerNewVector, state.hasDocument, false, L'S'),
         MenuItem(L"栅格化图层", shortcut(static_cast<int>(Command::LayerRasterize)),
                  Command::LayerRasterize, state.canRasterize, false, L'R'),
         MenuSeparator(),
         MenuItem(L"重命名图层", shortcut(static_cast<int>(Command::LayerRename)),
-                 Command::LayerRename, true, false, L'N'),
+                 Command::LayerRename, state.hasDocument, false, L'N'),
     };
 }
 

@@ -45,6 +45,54 @@ namespace app
 {
 namespace
 {
+    // 空白工作区：下列命令都以当前文档为作用对象，菜单已置灰，这里再挡住
+    // 快捷键等非菜单入口，避免改动不可见的暂存文档。
+    bool CommandNeedsDocument(Command command)
+    {
+        switch (command)
+        {
+        case Command::CloseDocument:
+        case Command::CloseOtherDocuments:
+        case Command::CloseAllDocuments:
+        case Command::SaveDocument:
+        case Command::SaveDocumentAs:
+        case Command::SaveAllDocuments:
+        case Command::ExportDocument:
+        case Command::ImageSize:
+        case Command::CanvasSize:
+        case Command::RotateDocumentClockwise:
+        case Command::RotateDocumentCounterClockwise:
+        case Command::RotateDocument180:
+        case Command::FlipDocumentHorizontal:
+        case Command::FlipDocumentVertical:
+        case Command::FilterBrightnessContrast:
+        case Command::FilterHueSaturation:
+        case Command::FilterInvert:
+        case Command::FilterGaussianBlur:
+        case Command::SelectionSelectAll:
+        case Command::SelectionDeselect:
+        case Command::SelectionInvert:
+        case Command::SelectionToggleOutline:
+        case Command::Undo:
+        case Command::Redo:
+        case Command::Cut:
+        case Command::Copy:
+        case Command::Paste:
+        case Command::LayerNewGroup:
+        case Command::LayerNewVector:
+        case Command::LayerRasterize:
+        case Command::LayerDuplicate:
+        case Command::LayerMergeDown:
+        case Command::LayerMergeVisible:
+        case Command::LayerFlatten:
+        case Command::LayerRemove:
+        case Command::LayerRename:
+            return true;
+        default:
+            return false;
+        }
+    }
+
     // 色板去重：取色器只调通道浮点值，按显示精度比较即可。
     bool SameColor(const gfx::Color& a, const gfx::Color& b)
     {
@@ -452,28 +500,35 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
     {
     case 0:
         return app::BuildFileMenu(shortcut, BuildRecentFileEntries(),
-                                  BuildExportEntries(HasDocument() && !m_exportTask.has_value()));
+                                  BuildExportEntries(HasDocument() && !m_exportTask.has_value()),
+                                  static_cast<int>(m_documentSessions.size()));
     case 1:
-        return app::BuildEditMenu(shortcut, CanUndo(), CanRedo());
+        // 空白工作区没有可撤销的编辑：撤销/重做一并置灰。
+        return app::BuildEditMenu(shortcut, HasDocument() && CanUndo(),
+                                  HasDocument() && CanRedo());
     case 2:
-        return app::BuildImageMenu(shortcut, !m_processingTask.has_value());
+        return app::BuildImageMenu(shortcut,
+                                   HasDocument() && !m_processingTask.has_value());
     case 3:
     {
         LayerMenuState state;
-        state.canCut = CanCutActiveLayer();
-        state.canCopy = CanCopyActiveLayer();
-        state.canPaste = CanPasteLayer();
-        state.canDuplicate = CanDuplicateLayer();
-        state.canMergeDown = CanMergeLayerDown();
-        state.canMergeVisible = CanMergeVisibleLayers();
-        state.canFlatten = CanFlattenImage();
-        state.canRasterize = CanRasterizeActiveLayer();
+        state.hasDocument = HasDocument();
+        state.canCut = HasDocument() && CanCutActiveLayer();
+        state.canCopy = HasDocument() && CanCopyActiveLayer();
+        state.canPaste = HasDocument() && CanPasteLayer();
+        state.canDuplicate = HasDocument() && CanDuplicateLayer();
+        state.canMergeDown = HasDocument() && CanMergeLayerDown();
+        state.canMergeVisible = HasDocument() && CanMergeVisibleLayers();
+        state.canFlatten = HasDocument() && CanFlattenImage();
+        state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
         return app::BuildLayerMenu(shortcut, state);
     }
     case 4:
-        return app::BuildFilterMenu(shortcut, CanFilterActiveLayer());
+        return app::BuildFilterMenu(shortcut,
+                                    HasDocument() && CanFilterActiveLayer());
     case 5:
-        return app::BuildSelectionMenu(shortcut, HasSelection(), m_selectionShowOutline);
+        return app::BuildSelectionMenu(shortcut, HasSelection(), m_selectionShowOutline,
+                                       HasDocument());
     case 6:
     {
         ViewMenuState state;
@@ -520,17 +575,18 @@ std::vector<ui::MenuEntry> Application::BuildLayerContextEntries() const
 {
     // 调用方先把右键所在行设为当前层，所有命令都按当前层解释。
     LayerMenuState state;
-    state.canCut = CanCutActiveLayer();
-    state.canCopy = CanCopyActiveLayer();
-    state.canPaste = CanPasteLayer();
-    state.canDuplicate = CanDuplicateLayer();
-    state.canMergeDown = CanMergeLayerDown();
-    state.canMergeVisible = CanMergeVisibleLayers();
-    state.canFlatten = CanFlattenImage();
-    state.canRasterize = CanRasterizeActiveLayer();
+    state.hasDocument = HasDocument();
+    state.canCut = HasDocument() && CanCutActiveLayer();
+    state.canCopy = HasDocument() && CanCopyActiveLayer();
+    state.canPaste = HasDocument() && CanPasteLayer();
+    state.canDuplicate = HasDocument() && CanDuplicateLayer();
+    state.canMergeDown = HasDocument() && CanMergeLayerDown();
+    state.canMergeVisible = HasDocument() && CanMergeVisibleLayers();
+    state.canFlatten = HasDocument() && CanFlattenImage();
+    state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
     return app::BuildLayerContextMenu(
         [this](int command) { return ShortcutText(command); }, state,
-        m_document.Layers().size() > 1);
+        HasDocument() && m_document.Layers().size() > 1);
 }
 
 void Application::OpenAreaContextMenu(int x, int y)
@@ -578,6 +634,10 @@ void Application::ExecuteMenuCommand(int command, std::wstring tag, ui::KeyModif
     DismissPopups();
 
     const Command cmd = static_cast<Command>(command);
+    if (!HasDocument() && CommandNeedsDocument(cmd))
+    {
+        return;
+    }
     if (ExecuteFileCommand(cmd, tag) || ExecuteImageCommand(cmd) || ExecuteDialogCommand(cmd) ||
         ExecuteEditLayerCommand(cmd) || ExecuteToolCommand(cmd, modifiers) || ExecuteViewCommand(cmd) ||
         ExecuteLayoutCommand(cmd) || ExecuteColorCommand(cmd) || ExecuteAppCommand(cmd))
