@@ -9,10 +9,34 @@ cmake-build-*/
 
 # Visual Studio
 .vs/
+.idea/
 *.user
 *.suo
 *.VC.db
 *.VC.opendb
+*.tlog
+*.idb
+*.ipdb
+*.iobj
+*.lastbuildstate
+*.aps
+*.ncb
+*.sdf
+*.opensdf
+
+# 编译产物（构建目录之外也一并兜底）
+*.exe
+*.dll
+*.pdb
+*.obj
+*.lib
+*.exp
+*.ilk
+*.res
+
+# CMake 用户设置
+CMakeUserPresets.json
+compile_commands.json
 
 # 日志与临时文件
 *.log
