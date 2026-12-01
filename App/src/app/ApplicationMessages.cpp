@@ -1,0 +1,194 @@
+#include "app/Application.h"
+
+#include "app/ApplicationInternal.h"
+
+#include "ui/Key.h"
+
+namespace app
+{
+
+bool Application::OnPointerMove(const ui::PointerInput& in)
+{
+    if (in.wheelDelta != 0.0f)
+    {
+        // 滚轮在当前布局与面板上就地消费，不做悬停命中。
+        HandleMouseWheel(in);
+        return true;
+    }
+    return HandlePointerMove(in);
+}
+
+bool Application::OnPointerLeave()
+{
+    return HandlePointerLeave();
+}
+
+bool Application::OnPointerDown(const ui::PointerInput& in)
+{
+    switch (in.button)
+    {
+    case ui::PointerButton::Left:
+        return HandleLeftButtonDown(in);
+    case ui::PointerButton::Right:
+        HandleRightButtonDown(in);
+        return true;
+    case ui::PointerButton::Middle:
+        HandleMiddleButtonDown(in);
+        return true;
+    case ui::PointerButton::None:
+        break;
+    }
+    return false;
+}
+
+bool Application::OnPointerUp(const ui::PointerInput& in)
+{
+    switch (in.button)
+    {
+    case ui::PointerButton::Left:
+        return HandleLeftButtonUp(in);
+    case ui::PointerButton::Middle:
+        HandleMiddleButtonUp();
+        return true;
+    case ui::PointerButton::Right:
+    case ui::PointerButton::None:
+        break;
+    }
+    return false;
+}
+
+void Application::OnPointerCancel()
+{
+    // 系统取走当前模式时与捕获丢失同一条收尾路径：已经落在画布上的笔迹照样结算，
+    // 面板/菜单/对话框的拖动一并作废，最后归还可能残留的鼠标捕获。
+    HandlePointerCaptureChanged();
+    m_windowHost->Capture(false);
+    Invalidate();
+}
+
+void Application::OnCaptureLost()
+{
+    HandlePointerCaptureChanged();
+}
+
+bool Application::OnPenPointer(const ui::PenPointerInput& in)
+{
+    return HandlePenPointer(in);
+}
+
+bool Application::OnKeyDown(const ui::KeyInput& in)
+{
+    if (in.system)
+    {
+        if (m_appUi.keymap.IsOpen() && m_appUi.keymap.OnKey(in))
+        {
+            if (m_appUi.keymap.IsOpen())
+            {
+                StartCaretBlink();
+            }
+            AfterKeymapInput();
+            return true;
+        }
+        if (m_appUi.dialog.IsOpen() || m_appUi.renameEdit.IsActive() || m_appUi.blendCombo.IsOpen() ||
+            m_appUi.colorPicker.IsOpen())
+        {
+            return false;
+        }
+        if (in.key == ui::key::Alt)
+        {
+            if (m_appUi.contextMenu.IsOpen())
+            {
+                CloseContextMenu();
+            }
+            else
+            {
+                m_appUi.menu.HandleKey(ui::key::Alt);
+                m_appUi.popups.NotifyOpened(&m_appUi.menu);
+            }
+            return true;
+        }
+        int index = -1;
+        if (in.key >= L'A' && in.key <= L'Z')
+        {
+            for (int i = 0; i < app::kMenuCount; ++i)
+            {
+                if (app::kMenuMnemonics[i] == static_cast<wchar_t>(in.key))
+                {
+                    index = i;
+                    break;
+                }
+            }
+        }
+        if (index >= 0)
+        {
+            m_appUi.popups.Open(&m_appUi.menu, [&]
+            {
+                m_appUi.menu.FocusBar(index);
+                m_appUi.menu.OpenBar(index);
+            });
+            return true;
+        }
+        return HandleShortcut(in);
+    }
+
+    if (m_appUi.contextMenu.IsOpen())
+    {
+        const auto result = m_appUi.contextMenu.HandleKey(in.key);
+        if (result == ui::ContextMenu::KeyResult::Handled)
+        {
+            return true;
+        }
+    }
+    return HandleGestureKey(in.key) || HandleTextInputKey(in) ||
+           HandleMenuKey(in) || HandlePanelWidgetKey(in);
+}
+
+bool Application::OnKeyUp(const ui::KeyInput&)
+{
+    return false;
+}
+
+bool Application::OnChar(wchar_t ch)
+{
+    if (m_appUi.keymap.IsOpen() && m_appUi.keymap.IsCapturing())
+    {
+        return true;
+    }
+    if (m_appUi.dialog.IsOpen() && m_appUi.colorPicker.IsOpen())
+    {
+        return true;
+    }
+    const bool keymapInput = m_textInput.ActiveTarget() == &m_appUi.keymap;
+    const bool handled = m_textInput.OnChar(ch);
+    if (handled && keymapInput)
+    {
+        if (m_appUi.keymap.IsOpen())
+        {
+            StartCaretBlink();
+        }
+        AfterKeymapInput();
+    }
+    return handled;
+}
+
+void Application::OnImeCompositionStarted()
+{
+    BeginImeComposition();
+}
+
+void Application::OnImeCompositionUpdated(std::wstring_view composition)
+{
+    UpdateImeComposition(composition);
+}
+
+void Application::OnImeCompositionResult(std::wstring_view result)
+{
+    CommitImeComposition(result);
+}
+
+void Application::OnImeCompositionEnded()
+{
+    CancelImeComposition();
+}
+
+} // namespace app

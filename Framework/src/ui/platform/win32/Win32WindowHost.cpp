@@ -1,0 +1,840 @@
+#include "ui/platform/win32/Win32WindowHost.h"
+
+#include "core/Log.h"
+
+#include <Windows.h>
+#include <Windowsx.h>
+#include <imm.h>
+
+#include <algorithm>
+#include <array>
+
+namespace ui::platform::win32
+{
+namespace
+{
+
+constexpr UINT kTaskWakeMessage = WM_APP + 1;
+
+KeyModifiers ReadModifiers() noexcept
+{
+    return { (GetKeyState(VK_SHIFT) & 0x8000) != 0,
+             (GetKeyState(VK_CONTROL) & 0x8000) != 0,
+             (GetKeyState(VK_MENU) & 0x8000) != 0 };
+}
+
+UINT_PTR NativeTimer(TimerId timer)
+{
+    switch (timer)
+    {
+    case TimerId::Caret:
+        return 1;
+    case TimerId::Tooltip:
+        return 2;
+    case TimerId::Autosave:
+        return 3;
+    case TimerId::SelectionAnts:
+        return 4;
+    }
+    return 0;
+}
+
+LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    auto* host = reinterpret_cast<Win32WindowHost*>(
+        GetWindowLongPtrW(window, GWLP_USERDATA));
+    if (message == WM_NCCREATE)
+    {
+        const auto* create = reinterpret_cast<const CREATESTRUCTW*>(lParam);
+        host = static_cast<Win32WindowHost*>(create->lpCreateParams);
+        SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(host));
+    }
+    return host != nullptr ? DispatchWindowMessage(*host, message, wParam, lParam)
+                           : DefWindowProcW(window, message, wParam, lParam);
+}
+
+std::wstring CompositionString(HIMC context, DWORD kind)
+{
+    const LONG bytes = ImmGetCompositionStringW(context, kind, nullptr, 0);
+    if (bytes <= 0)
+    {
+        return {};
+    }
+    std::wstring value(static_cast<size_t>(bytes) / sizeof(wchar_t), L'\0');
+    ImmGetCompositionStringW(context, kind, value.data(), bytes);
+    return value;
+}
+
+} // namespace
+
+intptr_t DispatchWindowMessage(Win32WindowHost& host, uint32_t message,
+                               uintptr_t wParam, intptr_t lParam)
+{
+    return host.Dispatch(message, wParam, lParam);
+}
+
+struct Win32WindowHost::State
+{
+    explicit State(WindowHostDelegate& delegate) : delegate(delegate)
+    {
+        cursors[static_cast<size_t>(CursorKind::Arrow)] = LoadCursorW(nullptr, IDC_ARROW);
+        cursors[static_cast<size_t>(CursorKind::Hand)] = LoadCursorW(nullptr, IDC_HAND);
+        cursors[static_cast<size_t>(CursorKind::Cross)] = LoadCursorW(nullptr, IDC_CROSS);
+        cursors[static_cast<size_t>(CursorKind::IBeam)] = LoadCursorW(nullptr, IDC_IBEAM);
+        cursors[static_cast<size_t>(CursorKind::SizeAll)] = LoadCursorW(nullptr, IDC_SIZEALL);
+        cursors[static_cast<size_t>(CursorKind::SizeWestEast)] = LoadCursorW(nullptr, IDC_SIZEWE);
+        cursors[static_cast<size_t>(CursorKind::SizeNorthSouth)] = LoadCursorW(nullptr, IDC_SIZENS);
+    }
+
+    WindowHostDelegate& delegate;
+    HWND window = nullptr;
+    HINSTANCE instance = nullptr;
+    std::wstring className;
+    uint32_t dpi = 96;
+    int minClientWidth = 640;
+    int minClientHeight = 480;
+    bool startMaximized = false;
+    bool trackingMouse = false;
+    std::array<HCURSOR, static_cast<size_t>(CursorKind::SizeNorthSouth) + 1> cursors{};
+};
+
+Win32WindowHost::Win32WindowHost(WindowHostDelegate& delegate)
+    : m_state(std::make_unique<State>(delegate))
+{
+}
+
+Win32WindowHost::~Win32WindowHost()
+{
+    Destroy();
+}
+
+bool Win32WindowHost::Create(const WindowCreateOptions& options)
+{
+    State& state = *m_state;
+    if (state.window != nullptr)
+    {
+        return true;
+    }
+
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    state.instance = GetModuleHandleW(nullptr);
+    state.className = options.className;
+    state.minClientWidth = options.minClientWidth;
+    state.minClientHeight = options.minClientHeight;
+    state.startMaximized = options.maximized;
+
+    WNDCLASSEXW windowClass{};
+    windowClass.cbSize = sizeof(windowClass);
+    windowClass.style = CS_HREDRAW | CS_VREDRAW;
+    windowClass.lpfnWndProc = &WindowProc;
+    windowClass.hInstance = state.instance;
+    windowClass.hCursor = state.cursors[static_cast<size_t>(CursorKind::Arrow)];
+    windowClass.lpszClassName = state.className.c_str();
+    if (RegisterClassExW(&windowClass) == 0)
+    {
+        SLG_LOG_ERROR("RegisterClassExW failed (error {})",
+                     static_cast<unsigned>(GetLastError()));
+        return false;
+    }
+
+    const UINT systemDpi = GetDpiForSystem();
+    const float scale = systemDpi != 0 ? static_cast<float>(systemDpi) / 96.0f : 1.0f;
+    RECT workArea{};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0);
+    const LONG maxWidth = std::max<LONG>(workArea.right - workArea.left - 80, 320);
+    const LONG maxHeight = std::max<LONG>(workArea.bottom - workArea.top - 80, 240);
+
+    LONG width = std::min(static_cast<LONG>(options.defaultClientWidth * scale), maxWidth);
+    LONG height = std::min(static_cast<LONG>(options.defaultClientHeight * scale), maxHeight);
+    // 没有可用的历史几何（首次启动、或旧位置已移出屏幕）时按工作区居中，
+    // 避免窗口落在系统默认的级联位置。
+    int x = workArea.left + (workArea.right - workArea.left - width) / 2;
+    int y = workArea.top + (workArea.bottom - workArea.top - height) / 2;
+    if (options.hasSavedBounds)
+    {
+        const gfx::Rect& saved = options.savedBounds;
+        const bool onScreen = saved.right > workArea.left && saved.left < workArea.right &&
+                              saved.bottom > workArea.top && saved.top < workArea.bottom;
+        if (onScreen)
+        {
+            x = static_cast<int>(saved.left);
+            y = static_cast<int>(saved.top);
+            width = std::max<LONG>(static_cast<LONG>(saved.Width()), 320);
+            height = std::max<LONG>(static_cast<LONG>(saved.Height()), 240);
+        }
+    }
+
+    state.window = CreateWindowExW(
+        0, state.className.c_str(), options.title.c_str(), WS_OVERLAPPEDWINDOW,
+        x, y, width, height, nullptr, nullptr, state.instance, this);
+    if (state.window == nullptr)
+    {
+        SLG_LOG_ERROR("CreateWindowExW failed (error {})",
+                     static_cast<unsigned>(GetLastError()));
+        UnregisterClassW(state.className.c_str(), state.instance);
+        state.className.clear();
+        return false;
+    }
+
+    SetWindowPos(state.window, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    state.dpi = GetDpiForWindow(state.window);
+    if (state.dpi == 0)
+    {
+        state.dpi = systemDpi;
+    }
+    Show(options.visible);
+    return true;
+}
+
+void Win32WindowHost::Destroy()
+{
+    State& state = *m_state;
+    if (state.window != nullptr && IsWindow(state.window) != FALSE)
+    {
+        DestroyWindow(state.window);
+    }
+    state.window = nullptr;
+    if (!state.className.empty())
+    {
+        UnregisterClassW(state.className.c_str(), state.instance);
+        state.className.clear();
+    }
+}
+
+void Win32WindowHost::Show(bool visible)
+{
+    State& state = *m_state;
+    if (state.window == nullptr)
+    {
+        return;
+    }
+    ShowWindow(state.window, visible ? (state.startMaximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL)
+                                     : SW_HIDE);
+    if (visible)
+    {
+        UpdateWindow(state.window);
+    }
+}
+
+int Win32WindowHost::Run()
+{
+    MSG message{};
+    while (GetMessageW(&message, nullptr, 0, 0) > 0)
+    {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    return static_cast<int>(message.wParam);
+}
+
+void Win32WindowHost::Close()
+{
+    if (m_state->window != nullptr)
+    {
+        PostMessageW(m_state->window, WM_CLOSE, 0, 0);
+    }
+}
+
+void Win32WindowHost::Minimize()
+{
+    if (m_state->window != nullptr)
+    {
+        ShowWindow(m_state->window, SW_MINIMIZE);
+    }
+}
+
+void Win32WindowHost::ToggleMaximize()
+{
+    if (m_state->window != nullptr)
+    {
+        ShowWindow(m_state->window, Maximized() ? SW_RESTORE : SW_MAXIMIZE);
+    }
+}
+
+void Win32WindowHost::SetTitle(std::wstring_view title)
+{
+    if (m_state->window != nullptr)
+    {
+        const std::wstring value(title);
+        SetWindowTextW(m_state->window, value.c_str());
+    }
+}
+
+void Win32WindowHost::ShowMessage(std::wstring_view message, std::wstring_view title)
+{
+    if (m_state->window == nullptr)
+    {
+        return;
+    }
+    const std::wstring text(message);
+    const std::wstring caption(title);
+    MessageBoxW(m_state->window, text.c_str(), caption.c_str(), MB_OK | MB_ICONERROR);
+}
+
+gfx::NativeWindow Win32WindowHost::NativeWindow() const
+{
+    return { m_state->window };
+}
+
+gfx::Rect Win32WindowHost::ClientBounds() const
+{
+    RECT client{};
+    if (m_state->window != nullptr)
+    {
+        GetClientRect(m_state->window, &client);
+    }
+    return { 0.0f, 0.0f, static_cast<float>(client.right - client.left),
+             static_cast<float>(client.bottom - client.top) };
+}
+
+uint32_t Win32WindowHost::Dpi() const
+{
+    return m_state->dpi;
+}
+
+WindowPlacement Win32WindowHost::Placement() const
+{
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    if (m_state->window == nullptr ||
+        GetWindowPlacement(m_state->window, &placement) == FALSE)
+    {
+        return {};
+    }
+    const RECT& rect = placement.rcNormalPosition;
+    return { true,
+             { static_cast<float>(rect.left), static_cast<float>(rect.top),
+               static_cast<float>(rect.right), static_cast<float>(rect.bottom) },
+             placement.showCmd == SW_SHOWMAXIMIZED };
+}
+
+bool Win32WindowHost::Maximized() const
+{
+    return m_state->window != nullptr && IsZoomed(m_state->window) != FALSE;
+}
+
+void Win32WindowHost::SetTimer(TimerId timer, uint32_t elapsedMs)
+{
+    if (m_state->window != nullptr)
+    {
+        ::SetTimer(m_state->window, NativeTimer(timer), elapsedMs, nullptr);
+    }
+}
+
+void Win32WindowHost::KillTimer(TimerId timer)
+{
+    if (m_state->window != nullptr)
+    {
+        ::KillTimer(m_state->window, NativeTimer(timer));
+    }
+}
+
+void Win32WindowHost::Invalidate()
+{
+    if (m_state->window != nullptr)
+    {
+        InvalidateRect(m_state->window, nullptr, FALSE);
+    }
+}
+
+void Win32WindowHost::Capture(bool enabled)
+{
+    if (m_state->window == nullptr)
+    {
+        return;
+    }
+    if (enabled)
+    {
+        SetCapture(m_state->window);
+    }
+    else if (GetCapture() == m_state->window)
+    {
+        ReleaseCapture();
+    }
+}
+
+bool Win32WindowHost::HasCapture() const
+{
+    return m_state->window != nullptr && GetCapture() == m_state->window;
+}
+
+void Win32WindowHost::PostTaskWake()
+{
+    if (m_state->window != nullptr)
+    {
+        PostMessageW(m_state->window, kTaskWakeMessage, 0, 0);
+    }
+}
+
+KeyModifiers Win32WindowHost::Modifiers() const
+{
+    return ReadModifiers();
+}
+
+gfx::Point Win32WindowHost::CursorPosition() const
+{
+    POINT point{};
+    if (m_state->window == nullptr || GetCursorPos(&point) == FALSE)
+    {
+        return {};
+    }
+    ScreenToClient(m_state->window, &point);
+    return { point.x, point.y };
+}
+
+uint32_t Win32WindowHost::MessageTime() const
+{
+    return GetMessageTime();
+}
+
+uint32_t Win32WindowHost::CaretBlinkTime() const
+{
+    const UINT period = ::GetCaretBlinkTime();
+    return period == 0 || period == INFINITE ? 530u : period;
+}
+
+uint64_t Win32WindowHost::TickCount() const
+{
+    return GetTickCount64();
+}
+
+uint32_t Win32WindowHost::DoubleClickTime() const
+{
+    return GetDoubleClickTime();
+}
+
+gfx::Point Win32WindowHost::DoubleClickSize() const
+{
+    return { GetSystemMetrics(SM_CXDOUBLECLK), GetSystemMetrics(SM_CYDOUBLECLK) };
+}
+
+void Win32WindowHost::SyncImeWindow()
+{
+    State& state = *m_state;
+    if (state.window == nullptr || !state.delegate.HasTextInput())
+    {
+        return;
+    }
+    const gfx::Rect caret = state.delegate.TextCaretBounds();
+    if (caret.IsEmpty())
+    {
+        return;
+    }
+    HIMC context = ImmGetContext(state.window);
+    if (context == nullptr)
+    {
+        return;
+    }
+    POINT point{ static_cast<LONG>(caret.left), static_cast<LONG>(caret.bottom) };
+    ClientToScreen(state.window, &point);
+    COMPOSITIONFORM form{};
+    form.dwStyle = CFS_POINT;
+    form.ptCurrentPos = point;
+    ImmSetCompositionWindow(context, &form);
+    ImmReleaseContext(state.window, context);
+}
+
+intptr_t Win32WindowHost::Dispatch(uint32_t messageValue, uintptr_t wParamValue, intptr_t lParamValue)
+{
+    const UINT message = messageValue;
+    const WPARAM wParam = wParamValue;
+    LPARAM lParam = lParamValue;
+    State& state = *m_state;
+    WindowHostDelegate& delegate = state.delegate;
+    switch (message)
+    {
+    case WM_NCCREATE:
+        return TRUE;
+
+    case WM_SIZE:
+    {
+        const uint32_t width = static_cast<uint32_t>(LOWORD(lParam));
+        const uint32_t height = static_cast<uint32_t>(HIWORD(lParam));
+        delegate.OnSize(width, height);
+        Invalidate();
+        return 0;
+    }
+
+    case WM_NCCALCSIZE:
+        if (wParam != FALSE)
+        {
+            if (IsZoomed(state.window))
+            {
+                MONITORINFO info{};
+                info.cbSize = sizeof(info);
+                if (GetMonitorInfoW(MonitorFromWindow(state.window, MONITOR_DEFAULTTONEAREST),
+                                    &info) != FALSE)
+                {
+                    reinterpret_cast<NCCALCSIZE_PARAMS*>(lParam)->rgrc[0] = info.rcWork;
+                }
+            }
+            return 0;
+        }
+        break;
+
+    case WM_NCHITTEST:
+    {
+        POINT client{ GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+        ScreenToClient(state.window, &client);
+        const WindowChromeHit chrome = delegate.ChromeHitTest(client.x, client.y);
+        if (chrome == WindowChromeHit::Fixed)
+        {
+            return HTCLIENT;
+        }
+
+        POINT screen{ GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+        RECT windowRect{};
+        GetWindowRect(state.window, &windowRect);
+        const int border = static_cast<int>(6.0f * state.dpi / 96.0f);
+        if (!IsZoomed(state.window))
+        {
+            const bool left = screen.x < windowRect.left + border;
+            const bool right = screen.x >= windowRect.right - border;
+            const bool top = screen.y < windowRect.top + border;
+            const bool bottom = screen.y >= windowRect.bottom - border;
+            if (top && left) return HTTOPLEFT;
+            if (top && right) return HTTOPRIGHT;
+            if (bottom && left) return HTBOTTOMLEFT;
+            if (bottom && right) return HTBOTTOMRIGHT;
+            if (left) return HTLEFT;
+            if (right) return HTRIGHT;
+            if (top) return HTTOP;
+            if (bottom) return HTBOTTOM;
+        }
+        return chrome == WindowChromeHit::Caption ? HTCAPTION : HTCLIENT;
+    }
+
+    case WM_DPICHANGED:
+    {
+        state.dpi = LOWORD(wParam);
+        const RECT& suggested = *reinterpret_cast<const RECT*>(lParam);
+        delegate.OnDpiChanged(state.dpi,
+                              { static_cast<float>(suggested.left),
+                                static_cast<float>(suggested.top),
+                                static_cast<float>(suggested.right),
+                                static_cast<float>(suggested.bottom) });
+        SetWindowPos(state.window, nullptr, suggested.left, suggested.top,
+                     suggested.right - suggested.left, suggested.bottom - suggested.top,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+    }
+
+    case WM_GETMINMAXINFO:
+    {
+        const UINT dpi = GetDpiForWindow(state.window);
+        const float scale = dpi != 0 ? static_cast<float>(dpi) / 96.0f : 1.0f;
+        auto* info = reinterpret_cast<MINMAXINFO*>(lParam);
+        info->ptMinTrackSize.x = static_cast<LONG>(state.minClientWidth * scale);
+        info->ptMinTrackSize.y = static_cast<LONG>(state.minClientHeight * scale);
+        return 0;
+    }
+
+    case WM_TIMER:
+        switch (static_cast<UINT_PTR>(wParam))
+        {
+        case 1:
+            delegate.OnTimer(TimerId::Caret);
+            return 0;
+        case 2:
+            KillTimer(TimerId::Tooltip);
+            delegate.OnTimer(TimerId::Tooltip);
+            return 0;
+        case 3:
+            delegate.OnTimer(TimerId::Autosave);
+            return 0;
+        case 4:
+            delegate.OnTimer(TimerId::SelectionAnts);
+            return 0;
+        default:
+            break;
+        }
+        break;
+
+    case kTaskWakeMessage:
+        delegate.OnTaskWake();
+        return 0;
+
+    case WM_ERASEBKGND:
+        return 1;
+
+    case WM_PAINT:
+    {
+        PAINTSTRUCT paint{};
+        BeginPaint(state.window, &paint);
+        delegate.OnPaint();
+        EndPaint(state.window, &paint);
+        return 0;
+    }
+
+    case WM_CLOSE:
+        delegate.OnCloseRequested();
+        return 0;
+
+    case WM_ACTIVATE:
+        delegate.OnActivationChanged(LOWORD(wParam) != WA_INACTIVE);
+        return 0;
+
+    case WM_SETFOCUS:
+        delegate.OnFocusChanged(true);
+        return 0;
+
+    case WM_KILLFOCUS:
+        delegate.OnFocusChanged(false);
+        return 0;
+
+    case WM_DESTROY:
+        delegate.OnDestroy();
+        PostQuitMessage(0);
+        return 0;
+
+    case WM_MOUSEMOVE:
+    {
+        if (!state.trackingMouse)
+        {
+            TRACKMOUSEEVENT track{};
+            track.cbSize = sizeof(track);
+            track.dwFlags = TME_LEAVE;
+            track.hwndTrack = state.window;
+            state.trackingMouse = TrackMouseEvent(&track) != FALSE;
+        }
+        PointerInput in;
+        in.x = static_cast<float>(GET_X_LPARAM(lParam));
+        in.y = static_cast<float>(GET_Y_LPARAM(lParam));
+        in.shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        delegate.OnPointerMove(in);
+        return 0;
+    }
+
+    case WM_MOUSELEAVE:
+        state.trackingMouse = false;
+        delegate.OnPointerLeave();
+        return 0;
+
+    case WM_LBUTTONDOWN:
+    case WM_RBUTTONDOWN:
+    case WM_MBUTTONDOWN:
+    {
+        SetFocus(state.window);
+        PointerInput in;
+        in.x = static_cast<float>(GET_X_LPARAM(lParam));
+        in.y = static_cast<float>(GET_Y_LPARAM(lParam));
+        in.shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        in.button = message == WM_LBUTTONDOWN ? PointerButton::Left
+                    : message == WM_RBUTTONDOWN ? PointerButton::Right
+                                                : PointerButton::Middle;
+        in.action = PointerAction::Down;
+        delegate.OnPointerDown(in);
+        return 0;
+    }
+
+    case WM_LBUTTONUP:
+    case WM_RBUTTONUP:
+    case WM_MBUTTONUP:
+    {
+        PointerInput in;
+        in.x = static_cast<float>(GET_X_LPARAM(lParam));
+        in.y = static_cast<float>(GET_Y_LPARAM(lParam));
+        in.shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        in.button = message == WM_LBUTTONUP ? PointerButton::Left
+                    : message == WM_RBUTTONUP ? PointerButton::Right
+                                              : PointerButton::Middle;
+        in.action = PointerAction::Up;
+        delegate.OnPointerUp(in);
+        return 0;
+    }
+
+    case WM_MOUSEWHEEL:
+    {
+        POINT point{ GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+        ScreenToClient(state.window, &point);
+        PointerInput in;
+        in.x = static_cast<float>(point.x);
+        in.y = static_cast<float>(point.y);
+        in.shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        in.wheelDelta = static_cast<float>(GET_WHEEL_DELTA_WPARAM(wParam)) / WHEEL_DELTA;
+        delegate.OnPointerMove(in);
+        return 0;
+    }
+
+    case WM_CAPTURECHANGED:
+        delegate.OnCaptureLost();
+        return 0;
+
+    case WM_CANCELMODE:
+        // 系统取走当前模式（菜单跟踪、模态循环等）：把取消交给宿主收尾。
+        delegate.OnPointerCancel();
+        return 0;
+
+    case WM_POINTERDOWN:
+    case WM_POINTERUPDATE:
+    case WM_POINTERUP:
+    case WM_POINTERCAPTURECHANGED:
+    {
+        const UINT32 pointerId = GET_POINTERID_WPARAM(wParam);
+        PenPointerInput in;
+        in.pointerId = pointerId;
+        in.action = message == WM_POINTERDOWN ? PenPointerAction::Down
+                   : message == WM_POINTERUPDATE ? PenPointerAction::Update
+                   : message == WM_POINTERUP ? PenPointerAction::Up
+                                             : PenPointerAction::Cancel;
+        if (message != WM_POINTERCAPTURECHANGED)
+        {
+            POINTER_INFO info{};
+            if (!GetPointerInfo(pointerId, &info) ||
+                (info.pointerType != PT_PEN && info.pointerType != PT_TOUCH))
+            {
+                return DefWindowProcW(state.window, message, wParam, lParam);
+            }
+            POINT point = info.ptPixelLocation;
+            if (ScreenToClient(state.window, &point) == FALSE)
+            {
+                return DefWindowProcW(state.window, message, wParam, lParam);
+            }
+            in.x = static_cast<float>(point.x);
+            in.y = static_cast<float>(point.y);
+            if (info.pointerType == PT_PEN)
+            {
+                POINTER_PEN_INFO pen{};
+                if (GetPointerPenInfo(pointerId, &pen))
+                {
+                    if ((pen.penMask & PEN_MASK_PRESSURE) != 0)
+                    {
+                        in.pressure = std::clamp(static_cast<float>(pen.pressure) / 1024.0f,
+                                                 0.0f, 1.0f);
+                    }
+                    if ((pen.penMask & PEN_MASK_TILT_X) != 0) in.tiltX = pen.tiltX;
+                    if ((pen.penMask & PEN_MASK_TILT_Y) != 0) in.tiltY = pen.tiltY;
+                }
+            }
+            else
+            {
+                POINTER_TOUCH_INFO touch{};
+                if (GetPointerTouchInfo(pointerId, &touch) &&
+                    (touch.touchMask & TOUCH_MASK_PRESSURE) != 0)
+                {
+                    in.pressure = std::clamp(static_cast<float>(touch.pressure) / 1024.0f,
+                                             0.0f, 1.0f);
+                }
+            }
+        }
+        return delegate.OnPenPointer(in) ? 0
+                                         : DefWindowProcW(state.window, message, wParam, lParam);
+    }
+
+    case WM_SYSKEYDOWN:
+    case WM_KEYDOWN:
+    {
+        KeyInput in;
+        in.key = static_cast<unsigned>(wParam);
+        const KeyModifiers modifiers = ReadModifiers();
+        in.shift = modifiers.shift;
+        in.control = modifiers.control;
+        in.alt = modifiers.alt;
+        in.system = message == WM_SYSKEYDOWN && modifiers.alt;
+        return delegate.OnKeyDown(in) ? 0 : DefWindowProcW(state.window, message, wParam, lParam);
+    }
+
+    case WM_KEYUP:
+    {
+        KeyInput in;
+        in.key = static_cast<unsigned>(wParam);
+        const KeyModifiers modifiers = ReadModifiers();
+        in.shift = modifiers.shift;
+        in.control = modifiers.control;
+        in.alt = modifiers.alt;
+        return delegate.OnKeyUp(in) ? 0 : DefWindowProcW(state.window, message, wParam, lParam);
+    }
+
+    case WM_CHAR:
+        return delegate.OnChar(static_cast<wchar_t>(wParam))
+                   ? 0
+                   : DefWindowProcW(state.window, message, wParam, lParam);
+
+    case WM_IME_SETCONTEXT:
+        if (delegate.HasTextInput())
+        {
+            lParam &= ~static_cast<LPARAM>(ISC_SHOWUICOMPOSITIONWINDOW);
+        }
+        return DefWindowProcW(state.window, message, wParam, lParam);
+
+    case WM_IME_STARTCOMPOSITION:
+        if (!delegate.HasTextInput())
+        {
+            return DefWindowProcW(state.window, message, wParam, lParam);
+        }
+        delegate.OnImeCompositionStarted();
+        SyncImeWindow();
+        return 0;
+
+    case WM_IME_COMPOSITION:
+    {
+        if (!delegate.HasTextInput())
+        {
+            return DefWindowProcW(state.window, message, wParam, lParam);
+        }
+        HIMC context = ImmGetContext(state.window);
+        if (context == nullptr)
+        {
+            return DefWindowProcW(state.window, message, wParam, lParam);
+        }
+        if ((lParam & GCS_RESULTSTR) != 0)
+        {
+            const std::wstring result = CompositionString(context, GCS_RESULTSTR);
+            delegate.OnImeCompositionResult(result);
+        }
+        if ((lParam & GCS_COMPSTR) != 0)
+        {
+            const std::wstring composition = CompositionString(context, GCS_COMPSTR);
+            if (composition.empty())
+            {
+                delegate.OnImeCompositionEnded();
+            }
+            else
+            {
+                delegate.OnImeCompositionUpdated(composition);
+            }
+        }
+        ImmReleaseContext(state.window, context);
+        SyncImeWindow();
+        return 0;
+    }
+
+    case WM_IME_ENDCOMPOSITION:
+        if (!delegate.HasTextInput())
+        {
+            return DefWindowProcW(state.window, message, wParam, lParam);
+        }
+        delegate.OnImeCompositionEnded();
+        return 0;
+
+    case WM_IME_CHAR:
+        return delegate.HasTextInput() ? 0 : DefWindowProcW(state.window, message, wParam, lParam);
+
+    case WM_SETCURSOR:
+        if (LOWORD(lParam) == HTCLIENT)
+        {
+            POINT point{};
+            GetCursorPos(&point);
+            ScreenToClient(state.window, &point);
+            const CursorKind kind = delegate.CursorAt(point.x, point.y);
+            SetCursor(state.cursors[static_cast<size_t>(kind)]);
+            return TRUE;
+        }
+        break;
+
+    default:
+        break;
+    }
+    return DefWindowProcW(state.window, message, wParam, lParam);
+}
+
+} // namespace ui::platform::win32
+
+namespace ui
+{
+std::unique_ptr<WindowHost> CreateWin32WindowHost(WindowHostDelegate& delegate)
+{
+    return std::make_unique<platform::win32::Win32WindowHost>(delegate);
+}
+} // namespace ui

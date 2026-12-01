@@ -1,0 +1,209 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{3F1A9C42-7B5E-4D86-9A20-C4E8B1D7F603}</ProjectGuid>
+    <RootNamespace>StarLightGlaze.Framework</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)build\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)build\obj\framework\$(Platform)\$(Configuration)\</IntDir>
+    <TargetName>StarLightGlaze.Framework</TargetName>
+    <TargetExt>.lib</TargetExt>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;_WIN32_WINNT=0x0A00;WINVER=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/utf-8 /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>d3d11.lib;dxgi.lib;d3dcompiler.lib;dwrite.lib;shell32.lib;ole32.lib;user32.lib;gdi32.lib;imm32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\core\Config.cpp" />
+    <ClCompile Include="src\core\Log.cpp" />
+    <ClCompile Include="src\core\platform\win32\Clock.cpp" />
+    <ClCompile Include="src\core\platform\win32\FileSystem.cpp" />
+    <ClCompile Include="src\core\platform\win32\Process.cpp" />
+    <ClCompile Include="src\core\TaskSystem.cpp" />
+    <ClCompile Include="src\core\Text.cpp" />
+    <ClCompile Include="src\gfx\D3DContext.cpp" />
+    <ClCompile Include="src\gfx\TextRenderer.cpp" />
+    <ClCompile Include="src\gfx\Texture2D.cpp" />
+    <ClCompile Include="src\gfx\UiRenderer.cpp" />
+    <ClCompile Include="src\ui\Area.cpp" />
+    <ClCompile Include="src\ui\ColorModel.cpp" />
+    <ClCompile Include="src\ui\ColorPanel.cpp" />
+    <ClCompile Include="src\ui\ColorPicker.cpp" />
+    <ClCompile Include="src\ui\ComboBox.cpp" />
+    <ClCompile Include="src\ui\CommandPalette.cpp" />
+    <ClCompile Include="src\ui\ContextMenu.cpp" />
+    <ClCompile Include="src\ui\Control.cpp" />
+    <ClCompile Include="src\ui\Dialog.cpp" />
+    <ClCompile Include="src\ui\DocumentTabs.cpp" />
+    <ClCompile Include="src\ui\DragSession.cpp" />
+    <ClCompile Include="src\ui\DropIndicator.cpp" />
+    <ClCompile Include="src\ui\ExtentAllocator.cpp" />
+    <ClCompile Include="src\ui\FocusManager.cpp" />
+    <ClCompile Include="src\ui\Glyphs.cpp" />
+    <ClCompile Include="src\ui\IconListPanel.cpp" />
+    <ClCompile Include="src\ui\InlineTextEdit.cpp" />
+    <ClCompile Include="src\ui\KeymapPanel.cpp" />
+    <ClCompile Include="src\ui\LayoutHost.cpp" />
+    <ClCompile Include="src\ui\LayoutMetrics.cpp" />
+    <ClCompile Include="src\ui\LayoutTree.cpp" />
+    <ClCompile Include="src\ui\ListPanel.cpp" />
+    <ClCompile Include="src\ui\ListView.cpp" />
+    <ClCompile Include="src\ui\Menu.cpp" />
+    <ClCompile Include="src\ui\MenuBar.cpp" />
+    <ClCompile Include="src\ui\NumberField.cpp" />
+    <ClCompile Include="src\ui\Panel.cpp" />
+    <ClCompile Include="src\ui\PanelDock.cpp" />
+    <ClCompile Include="src\ui\platform\win32\Clipboard.cpp" />
+    <ClCompile Include="src\ui\platform\win32\ComApartment.cpp" />
+    <ClCompile Include="src\ui\platform\win32\FileDialog.cpp" />
+    <ClCompile Include="src\ui\platform\win32\Win32WindowHost.cpp" />
+    <ClCompile Include="src\ui\PopupStack.cpp" />
+    <ClCompile Include="src\ui\PropertiesPanel.cpp" />
+    <ClCompile Include="src\ui\ScrollView.cpp" />
+    <ClCompile Include="src\ui\SectionStack.cpp" />
+    <ClCompile Include="src\ui\Selection.cpp" />
+    <ClCompile Include="src\ui\Shortcut.cpp" />
+    <ClCompile Include="src\ui\Splitter.cpp" />
+    <ClCompile Include="src\ui\TabBar.cpp" />
+    <ClCompile Include="src\ui\TextEdit.cpp" />
+    <ClCompile Include="src\ui\TextField.cpp" />
+    <ClCompile Include="src\ui\TextInputSession.cpp" />
+    <ClCompile Include="src\ui\Theme.cpp" />
+    <ClCompile Include="src\ui\Tooltip.cpp" />
+    <ClCompile Include="src\ui\UiHost.cpp" />
+    <ClCompile Include="src\ui\ValueScale.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\core\Clock.h" />
+    <ClInclude Include="src\core\Config.h" />
+    <ClInclude Include="src\core\FileSystem.h" />
+    <ClInclude Include="src\core\Log.h" />
+    <ClInclude Include="src\core\Process.h" />
+    <ClInclude Include="src\core\TaskSystem.h" />
+    <ClInclude Include="src\core\Text.h" />
+    <ClInclude Include="src\gfx\D3DContext.h" />
+    <ClInclude Include="src\gfx\TextRenderer.h" />
+    <ClInclude Include="src\gfx\Texture2D.h" />
+    <ClInclude Include="src\gfx\Types.h" />
+    <ClInclude Include="src\gfx\UiRenderer.h" />
+    <ClInclude Include="src\ui\Area.h" />
+    <ClInclude Include="src\ui\AreaKey.h" />
+    <ClInclude Include="src\ui\CanvasContent.h" />
+    <ClInclude Include="src\ui\Clipboard.h" />
+    <ClInclude Include="src\ui\ColorModel.h" />
+    <ClInclude Include="src\ui\ColorPanel.h" />
+    <ClInclude Include="src\ui\ColorPicker.h" />
+    <ClInclude Include="src\ui\ComApartment.h" />
+    <ClInclude Include="src\ui\ComboBox.h" />
+    <ClInclude Include="src\ui\CommandPalette.h" />
+    <ClInclude Include="src\ui\ContextMenu.h" />
+    <ClInclude Include="src\ui\Control.h" />
+    <ClInclude Include="src\ui\ControlDraw.h" />
+    <ClInclude Include="src\ui\Dialog.h" />
+    <ClInclude Include="src\ui\DocumentTabs.h" />
+    <ClInclude Include="src\ui\DragSession.h" />
+    <ClInclude Include="src\ui\DropIndicator.h" />
+    <ClInclude Include="src\ui\ExtentAllocator.h" />
+    <ClInclude Include="src\ui\FileDialog.h" />
+    <ClInclude Include="src\ui\FocusManager.h" />
+    <ClInclude Include="src\ui\Glyphs.h" />
+    <ClInclude Include="src\ui\IconListPanel.h" />
+    <ClInclude Include="src\ui\InlineTextEdit.h" />
+    <ClInclude Include="src\ui\Input.h" />
+    <ClInclude Include="src\ui\Key.h" />
+    <ClInclude Include="src\ui\KeymapPanel.h" />
+    <ClInclude Include="src\ui\LayoutHost.h" />
+    <ClInclude Include="src\ui\LayoutMetrics.h" />
+    <ClInclude Include="src\ui\LayoutTree.h" />
+    <ClInclude Include="src\ui\ListPanel.h" />
+    <ClInclude Include="src\ui\ListView.h" />
+    <ClInclude Include="src\ui\Menu.h" />
+    <ClInclude Include="src\ui\MenuBar.h" />
+    <ClInclude Include="src\ui\NumberField.h" />
+    <ClInclude Include="src\ui\Panel.h" />
+    <ClInclude Include="src\ui\PanelDock.h" />
+    <ClInclude Include="src\ui\platform\win32\Keys.h" />
+    <ClInclude Include="src\ui\platform\win32\Win32WindowHost.h" />
+    <ClInclude Include="src\ui\PopupStack.h" />
+    <ClInclude Include="src\ui\PropertiesPanel.h" />
+    <ClInclude Include="src\ui\ScrollView.h" />
+    <ClInclude Include="src\ui\SectionStack.h" />
+    <ClInclude Include="src\ui\Selection.h" />
+    <ClInclude Include="src\ui\Shortcut.h" />
+    <ClInclude Include="src\ui\Splitter.h" />
+    <ClInclude Include="src\ui\TabBar.h" />
+    <ClInclude Include="src\ui\TextEdit.h" />
+    <ClInclude Include="src\ui\TextField.h" />
+    <ClInclude Include="src\ui\TextInputSession.h" />
+    <ClInclude Include="src\ui\TextInputTarget.h" />
+    <ClInclude Include="src\ui\Theme.h" />
+    <ClInclude Include="src\ui\Toolbar.h" />
+    <ClInclude Include="src\ui\Tooltip.h" />
+    <ClInclude Include="src\ui\UiHost.h" />
+    <ClInclude Include="src\ui\ValueScale.h" />
+    <ClInclude Include="src\ui\Widget.h" />
+    <ClInclude Include="src\ui\Widgets.h" />
+    <ClInclude Include="src\ui\WidgetTree.h" />
+    <ClInclude Include="src\ui\WindowHost.h" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

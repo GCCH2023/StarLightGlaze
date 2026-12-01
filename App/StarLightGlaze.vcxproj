@@ -1,0 +1,206 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{8D2E4B71-6C9A-4F35-B8D0-1E7A5C3F9B24}</ProjectGuid>
+    <RootNamespace>StarLightGlaze</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)build\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)build\obj\app\$(Platform)\$(Configuration)\</IntDir>
+    <TargetName>StarLightGlaze</TargetName>
+    <TargetExt>.exe</TargetExt>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)..\Framework\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;_WIN32_WINNT=0x0A00;WINVER=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/utf-8 /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalLibraryDirectories>$(SolutionDir)build\$(Platform)\$(Configuration)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>StarLightGlaze.Framework.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;dwrite.lib;windowscodecs.lib;shell32.lib;ole32.lib;user32.lib;gdi32.lib;imm32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\app\Application.cpp" />
+    <ClCompile Include="src\app\ApplicationCanvas.cpp" />
+    <ClCompile Include="src\app\ApplicationCommands.cpp" />
+    <ClCompile Include="src\app\ApplicationDocument.cpp" />
+    <ClCompile Include="src\app\ApplicationFill.cpp" />
+    <ClCompile Include="src\app\ApplicationFilters.cpp" />
+    <ClCompile Include="src\app\ApplicationFrame.cpp" />
+    <ClCompile Include="src\app\ApplicationKeyboard.cpp" />
+    <ClCompile Include="src\app\ApplicationLayers.cpp" />
+    <ClCompile Include="src\app\ApplicationMessages.cpp" />
+    <ClCompile Include="src\app\ApplicationPanels.cpp" />
+    <ClCompile Include="src\app\ApplicationPointer.cpp" />
+    <ClCompile Include="src\app\ApplicationProperties.cpp" />
+    <ClCompile Include="src\app\ApplicationSelection.cpp" />
+    <ClCompile Include="src\app\ApplicationShapes.cpp" />
+    <ClCompile Include="src\app\ApplicationTasks.cpp" />
+    <ClCompile Include="src\app\ApplicationText.cpp" />
+    <ClCompile Include="src\app\ApplicationTools.cpp" />
+    <ClCompile Include="src\app\ApplicationTooltip.cpp" />
+    <ClCompile Include="src\app\ApplicationUi.cpp" />
+    <ClCompile Include="src\app\ApplicationWindow.cpp" />
+    <ClCompile Include="src\app\ApplicationWorkspace.cpp" />
+    <ClCompile Include="src\app\ColorChipPanel.cpp" />
+    <ClCompile Include="src\app\ColorModel.cpp" />
+    <ClCompile Include="src\app\Command.cpp" />
+    <ClCompile Include="src\app\DocumentDialogs.cpp" />
+    <ClCompile Include="src\app\DocumentFile.cpp" />
+    <ClCompile Include="src\app\DocumentIO.cpp" />
+    <ClCompile Include="src\app\DocumentLifecycle.cpp" />
+    <ClCompile Include="src\app\DocumentTransform.cpp" />
+    <ClCompile Include="src\app\FilePicker.cpp" />
+    <ClCompile Include="src\app\HistoryController.cpp" />
+    <ClCompile Include="src\app\ImageExport.cpp" />
+    <ClCompile Include="src\app\ImageProcessing.cpp" />
+    <ClCompile Include="src\app\LayerTree.cpp" />
+    <ClCompile Include="src\app\LayoutPolicy.cpp" />
+    <ClCompile Include="src\app\MenuBuilder.cpp" />
+    <ClCompile Include="src\app\NavigatorPanel.cpp" />
+    <ClCompile Include="src\app\PanelAssembly.cpp" />
+    <ClCompile Include="src\app\Path2D.cpp" />
+    <ClCompile Include="src\app\PropertyDocument.cpp" />
+    <ClCompile Include="src\app\RuntimeText.cpp" />
+    <ClCompile Include="src\app\StatusBarPanel.cpp" />
+    <ClCompile Include="src\app\Tool.cpp" />
+    <ClCompile Include="src\app\ToolbarModel.cpp" />
+    <ClCompile Include="src\app\ToolClick.cpp" />
+    <ClCompile Include="src\app\ToolCurve.cpp" />
+    <ClCompile Include="src\app\ToolGradient.cpp" />
+    <ClCompile Include="src\app\ToolPointer.cpp" />
+    <ClCompile Include="src\app\ToolPolyline.cpp" />
+    <ClCompile Include="src\app\ToolShape.cpp" />
+    <ClCompile Include="src\app\ToolShapeEdit.cpp" />
+    <ClCompile Include="src\app\WorkspaceIO.cpp" />
+    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\paint\BitmapLayer.cpp" />
+    <ClCompile Include="src\paint\Blend.cpp" />
+    <ClCompile Include="src\paint\CanvasView.cpp" />
+    <ClCompile Include="src\paint\Gradient.cpp" />
+    <ClCompile Include="src\paint\ImageCodec.cpp" />
+    <ClCompile Include="src\paint\ImageFilter.cpp" />
+    <ClCompile Include="src\paint\ImageTransform.cpp" />
+    <ClCompile Include="src\paint\PolygonFill.cpp" />
+    <ClCompile Include="src\paint\SelectionMask.cpp" />
+    <ClCompile Include="src\paint\TextRaster.cpp" />
+    <ClCompile Include="src\paint\TextureMap.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\app\Application.h" />
+    <ClInclude Include="src\app\ApplicationInternal.h" />
+    <ClInclude Include="src\app\AppMetrics.h" />
+    <ClInclude Include="src\app\AppUi.h" />
+    <ClInclude Include="src\app\AreaKind.h" />
+    <ClInclude Include="src\app\ColorChipPanel.h" />
+    <ClInclude Include="src\app\ColorModel.h" />
+    <ClInclude Include="src\app\Command.h" />
+    <ClInclude Include="src\app\Document.h" />
+    <ClInclude Include="src\app\DocumentDialogs.h" />
+    <ClInclude Include="src\app\DocumentFile.h" />
+    <ClInclude Include="src\app\DocumentIO.h" />
+    <ClInclude Include="src\app\DocumentLifecycle.h" />
+    <ClInclude Include="src\app\DocumentSession.h" />
+    <ClInclude Include="src\app\DocumentTransform.h" />
+    <ClInclude Include="src\app\EditorState.h" />
+    <ClInclude Include="src\app\FilePicker.h" />
+    <ClInclude Include="src\app\HistoryController.h" />
+    <ClInclude Include="src\app\ImageExport.h" />
+    <ClInclude Include="src\app\ImageProcessing.h" />
+    <ClInclude Include="src\app\Layer.h" />
+    <ClInclude Include="src\app\LayerTree.h" />
+    <ClInclude Include="src\app\LayoutPolicy.h" />
+    <ClInclude Include="src\app\MenuBuilder.h" />
+    <ClInclude Include="src\app\NavigatorPanel.h" />
+    <ClInclude Include="src\app\PanelAssembly.h" />
+    <ClInclude Include="src\app\Path2D.h" />
+    <ClInclude Include="src\app\PropertyDocument.h" />
+    <ClInclude Include="src\app\RuntimeText.h" />
+    <ClInclude Include="src\app\ShapeGeometry.h" />
+    <ClInclude Include="src\app\StatusBarPanel.h" />
+    <ClInclude Include="src\app\Tool.h" />
+    <ClInclude Include="src\app\ToolbarModel.h" />
+    <ClInclude Include="src\app\ToolClick.h" />
+    <ClInclude Include="src\app\ToolCurve.h" />
+    <ClInclude Include="src\app\ToolGradient.h" />
+    <ClInclude Include="src\app\ToolPointer.h" />
+    <ClInclude Include="src\app\ToolPolyline.h" />
+    <ClInclude Include="src\app\Tools.h" />
+    <ClInclude Include="src\app\ToolShape.h" />
+    <ClInclude Include="src\app\ToolShapeEdit.h" />
+    <ClInclude Include="src\app\ToolState.h" />
+    <ClInclude Include="src\app\WidgetIds.h" />
+    <ClInclude Include="src\app\WorkspaceIO.h" />
+    <ClInclude Include="src\paint\BitmapLayer.h" />
+    <ClInclude Include="src\paint\Blend.h" />
+    <ClInclude Include="src\paint\Brush.h" />
+    <ClInclude Include="src\paint\CanvasView.h" />
+    <ClInclude Include="src\paint\Gradient.h" />
+    <ClInclude Include="src\paint\ImageCodec.h" />
+    <ClInclude Include="src\paint\ImageFilter.h" />
+    <ClInclude Include="src\paint\ImageTransform.h" />
+    <ClInclude Include="src\paint\PolygonFill.h" />
+    <ClInclude Include="src\paint\SelectionMask.h" />
+    <ClInclude Include="src\paint\TextRaster.h" />
+    <ClInclude Include="src\paint\TextureMap.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Framework\StarLightGlaze.Framework.vcxproj">
+      <Project>{3F1A9C42-7B5E-4D86-9A20-C4E8B1D7F603}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

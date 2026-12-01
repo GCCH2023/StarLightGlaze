@@ -1,0 +1,443 @@
+#include "ui/UiHost.h"
+
+#include "ui/Area.h"
+#include "ui/CanvasContent.h"
+#include "ui/Theme.h"
+
+namespace ui
+{
+
+bool UiHost::Initialize(gfx::NativeWindow window, uint32_t width, uint32_t height, float dpiScale)
+{
+    if (!m_d3d.Initialize(window, width, height))
+    {
+        return false;
+    }
+    if (!m_ui.Initialize(m_d3d.Device()))
+    {
+        return false;
+    }
+    if (!m_text.Initialize(m_d3d.Device(), dpiScale))
+    {
+        return false;
+    }
+    m_dpiScale = dpiScale > 0.0f ? dpiScale : 1.0f;
+    return true;
+}
+
+void UiHost::Shutdown() noexcept
+{
+    m_ui.Shutdown();
+    m_text.Shutdown();
+    m_d3d.Shutdown();
+}
+
+void UiHost::SetDpiScale(float scale)
+{
+    m_dpiScale = scale > 0.0f ? scale : 1.0f;
+    m_text.SetDpiScale(m_dpiScale);
+}
+
+bool UiHost::RenderFrame(const gfx::Rect& clientBounds, const gfx::Color& clearColor,
+                         const FrameDraw& draw)
+{
+    if (!m_d3d.IsReady() || clientBounds.IsEmpty())
+    {
+        return false;
+    }
+
+    const uint32_t width = static_cast<uint32_t>(clientBounds.Width());
+    const uint32_t height = static_cast<uint32_t>(clientBounds.Height());
+
+    if (width != m_d3d.Width() || height != m_d3d.Height())
+    {
+        if (!m_d3d.Resize(width, height))
+        {
+            return false;
+        }
+    }
+
+    if (!m_d3d.BeginFrame(clearColor))
+    {
+        return false;
+    }
+
+    m_ui.BeginFrame(width, height);
+    if (draw)
+    {
+        draw();
+    }
+    m_ui.EndFrame();
+    m_d3d.Present();
+    return true;
+}
+
+// ---- 控件状态与命中 ----
+
+WidgetId UiHost::HitTestAt(float x, float y) const
+{
+    if (m_callbacks.overlayHitTest)
+    {
+        const WidgetId overlay = m_callbacks.overlayHitTest(x, y, m_widgets.State());
+        if (overlay != kNoWidget)
+        {
+            return overlay;
+        }
+    }
+    if (m_root == nullptr)
+    {
+        return kNoWidget;
+    }
+    return m_root->HitTest(x, y, m_widgets.State());
+}
+
+void UiHost::SetHovered(WidgetId id)
+{
+    if (m_widgets.Hovered() == id)
+    {
+        return;
+    }
+    m_widgets.SetHovered(id);
+    RequestFrame();
+}
+
+bool UiHost::CycleFocus(int direction)
+{
+    return m_focus.Cycle(direction);
+}
+
+// ---- 画布内容 ----
+
+bool UiHost::CanvasContains(float x, float y) const
+{
+    if (m_root == nullptr || m_canvas == nullptr || m_canvasArea == kNoAreaKey)
+    {
+        return false;
+    }
+    const Area* canvas = m_root->FindKey(m_canvasArea);
+    return canvas != nullptr && canvas->Bounds().Contains(x, y);
+}
+
+void UiHost::DrawCanvas()
+{
+    if (m_canvas == nullptr || m_root == nullptr || m_canvasArea == kNoAreaKey)
+    {
+        return;
+    }
+    const Area* canvas = m_root->FindKey(m_canvasArea);
+    if (canvas == nullptr)
+    {
+        return;
+    }
+    m_canvas->Draw({ m_ui, m_text, m_theme, *m_widgets.State(), canvas->Bounds(),
+                     m_dpiScale });
+}
+
+// ---- 指针通用分派 ----
+
+bool UiHost::HandlePointerMove(const PointerInput& in)
+{
+    // 应用先认领：画布工具、面板内容、弹层等都有比"控件悬停"更高的优先级。
+    if (m_app != nullptr && m_app->OnPointerMove(in))
+    {
+        return true;
+    }
+    const WidgetId hover = HitTestAt(in.x, in.y);
+    SetHovered(hover);
+    // 落在画布视口且没有被任何控件认领时，事件归画布内容。
+    if (hover == kNoWidget && CanvasContains(in.x, in.y))
+    {
+        m_canvas->OnPointerMove(in);
+        if (m_callbacks.hovered)
+        {
+            m_callbacks.hovered(kNoWidget);
+        }
+        return true;
+    }
+    if (m_callbacks.hovered)
+    {
+        m_callbacks.hovered(hover);
+    }
+    return true;
+}
+
+bool UiHost::HandlePointerLeave()
+{
+    const bool consumed = m_app != nullptr && m_app->OnPointerLeave();
+    // 指针离开窗口后不留悬停态，避免回到窗口时旧控件仍高亮。
+    SetHovered(kNoWidget);
+    return consumed;
+}
+
+bool UiHost::HandlePointerDown(const PointerInput& in)
+{
+    if (m_app != nullptr && m_app->OnPointerDown(in))
+    {
+        return true;
+    }
+    if (in.button != PointerButton::Left)
+    {
+        return false;
+    }
+    const WidgetId hit = HitTestAt(in.x, in.y);
+    // 画布视口里的空白区域先给画布内容，认领后才占用鼠标捕获。
+    if (hit == kNoWidget && CanvasContains(in.x, in.y))
+    {
+        m_widgets.SetPressed(kNoWidget);
+        m_widgets.SetFocused(kNoWidget);
+        if (m_canvas->OnPointerDown(in))
+        {
+            m_canvasPressed = true;
+            if (m_callbacks.capture)
+            {
+                m_callbacks.capture(true);
+            }
+        }
+        return true;
+    }
+    m_widgets.SetPressed(hit);
+    m_widgets.SetFocused(hit);
+    if (hit != kNoWidget && m_callbacks.capture)
+    {
+        m_callbacks.capture(true);
+    }
+    RequestFrame();
+    return true;
+}
+
+bool UiHost::HandlePointerUp(const PointerInput& in)
+{
+    if (m_app != nullptr && m_app->OnPointerUp(in))
+    {
+        return true;
+    }
+    if (in.button != PointerButton::Left)
+    {
+        return false;
+    }
+    // 按下落在画布上：抬起也回到画布，不参与控件激活判定。
+    if (m_canvasPressed)
+    {
+        m_canvasPressed = false;
+        if (m_canvas != nullptr)
+        {
+            m_canvas->OnPointerUp(in);
+        }
+        if (m_callbacks.capture)
+        {
+            m_callbacks.capture(false);
+        }
+        return true;
+    }
+    const WidgetId hit = HitTestAt(in.x, in.y);
+    // 只有按下与抬起落在同一个控件上才算一次激活，拖出去再松开不触发。
+    const bool activate = hit != kNoWidget && hit == m_widgets.Pressed();
+    m_widgets.SetPressed(kNoWidget);
+    if (m_callbacks.capture)
+    {
+        m_callbacks.capture(false);
+    }
+    if (activate && m_callbacks.activated)
+    {
+        m_callbacks.activated(hit);
+    }
+    RequestFrame();
+    return true;
+}
+
+void UiHost::RequestFrame()
+{
+    if (m_callbacks.requestFrame)
+    {
+        m_callbacks.requestFrame();
+    }
+}
+
+// ---- WindowHostDelegate：生命周期与其余事件全部转给应用 ----
+
+void UiHost::OnSize(uint32_t width, uint32_t height)
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnSize(width, height);
+    }
+}
+
+void UiHost::OnDpiChanged(uint32_t dpi, const gfx::Rect& suggestedBounds)
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnDpiChanged(dpi, suggestedBounds);
+    }
+}
+
+void UiHost::OnPaint()
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnPaint();
+    }
+}
+
+void UiHost::OnCloseRequested()
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnCloseRequested();
+    }
+}
+
+void UiHost::OnActivationChanged(bool active)
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnActivationChanged(active);
+    }
+}
+
+void UiHost::OnFocusChanged(bool focused)
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnFocusChanged(focused);
+    }
+}
+
+void UiHost::OnDestroy()
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnDestroy();
+    }
+}
+
+void UiHost::OnTimer(TimerId timer)
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnTimer(timer);
+    }
+}
+
+void UiHost::OnTaskWake()
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnTaskWake();
+    }
+}
+
+WindowChromeHit UiHost::ChromeHitTest(int clientX, int clientY) const
+{
+    return m_app != nullptr ? m_app->ChromeHitTest(clientX, clientY) : WindowChromeHit::Client;
+}
+
+CursorKind UiHost::CursorAt(int clientX, int clientY) const
+{
+    const CursorKind kind =
+        m_app != nullptr ? m_app->CursorAt(clientX, clientY) : CursorKind::Arrow;
+    // 宿主没有特别要求时，画布内容可以决定自己的光标。
+    if (kind == CursorKind::Arrow && m_canvas != nullptr &&
+        CanvasContains(static_cast<float>(clientX), static_cast<float>(clientY)))
+    {
+        return m_canvas->CursorAt(static_cast<float>(clientX), static_cast<float>(clientY));
+    }
+    return kind;
+}
+
+void UiHost::OnPointerCancel()
+{
+    if (m_canvasPressed)
+    {
+        m_canvasPressed = false;
+        if (m_canvas != nullptr)
+        {
+            m_canvas->OnPointerCancel();
+        }
+        if (m_callbacks.capture)
+        {
+            m_callbacks.capture(false);
+        }
+    }
+    if (m_app != nullptr)
+    {
+        m_app->OnPointerCancel();
+    }
+}
+
+void UiHost::OnCaptureLost()
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnCaptureLost();
+    }
+}
+
+bool UiHost::OnPenPointer(const PenPointerInput& in)
+{
+    return m_app != nullptr && m_app->OnPenPointer(in);
+}
+
+bool UiHost::OnKeyDown(const KeyInput& in)
+{
+    if (m_app != nullptr && m_app->OnKeyDown(in))
+    {
+        return true;
+    }
+    // 应用没有认领的按键再交给画布内容。
+    return m_canvas != nullptr && m_canvas->OnKey(in);
+}
+
+bool UiHost::OnKeyUp(const KeyInput& in)
+{
+    return m_app != nullptr && m_app->OnKeyUp(in);
+}
+
+bool UiHost::OnChar(wchar_t ch)
+{
+    return m_app != nullptr && m_app->OnChar(ch);
+}
+
+bool UiHost::HasTextInput() const
+{
+    return m_app != nullptr && m_app->HasTextInput();
+}
+
+gfx::Rect UiHost::TextCaretBounds() const
+{
+    return m_app != nullptr ? m_app->TextCaretBounds() : gfx::Rect{};
+}
+
+void UiHost::OnImeCompositionStarted()
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnImeCompositionStarted();
+    }
+}
+
+void UiHost::OnImeCompositionUpdated(std::wstring_view composition)
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnImeCompositionUpdated(composition);
+    }
+}
+
+void UiHost::OnImeCompositionResult(std::wstring_view result)
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnImeCompositionResult(result);
+    }
+}
+
+void UiHost::OnImeCompositionEnded()
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnImeCompositionEnded();
+    }
+}
+
+} // namespace ui
