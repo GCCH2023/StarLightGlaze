@@ -684,7 +684,11 @@ private:
     // 关闭全部标签，但窗口不退出：关完回到空白工作区。
     void CloseAllDocuments();
     // 逐个确认并关闭活动文档；确认框打断后由 ExecuteDocumentAction 续跑。
+    // m_closeBatchKeepGeneration 非 0 时保留该文档，只关其他标签。
     void CloseRemainingDocuments();
+    // 确认框里选择取消：结束批量关闭，并把保留的文档切回前台。
+    void CancelCloseBatch();
+    int IndexOfDocument(uint64_t generation) const;
     void CycleDocument(int direction);
     void SyncDocumentTabs();
     // 自检里替换文档集合，避免旧用例把大量会话留在内存中。
@@ -1112,8 +1116,10 @@ private:
     std::size_t m_documentMemoryBudget = app::kDocumentMemoryBudget;
     uint64_t m_nextDocumentGeneration = 2;
     std::unordered_set<uint64_t> m_closeDiscardedGenerations;
-    // 「关闭全部文档」被未保存确认框打断后，用户答复完要继续关剩余标签。
-    bool m_closeAllPending = false;
+    // 批量关闭（关闭全部 / 关闭其他）被未保存确认框打断后的续跑状态。
+    bool m_closeBatchPending = false;
+    // 0 表示关闭全部；非 0 表示保留该 generation 的文档，只关其他标签。
+    uint64_t m_closeBatchKeepGeneration = 0;
     // 自绘标题栏与系统窗口标题共用这份文本。
     std::wstring m_windowTitle = app::kWindowTitle;
     // 文档落盘/读盘：原生格式、图像编解码、恢复文件与最近文件。

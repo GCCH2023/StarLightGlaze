@@ -584,47 +584,10 @@ void Application::CloseOtherDocuments()
     SettleDocumentEdits();
     // 用 generation 记住"要保留哪一份"：逐个关闭会让下标漂移，
     // 而 generation 在整个会话生命周期内唯一。
-    const uint64_t keep = m_documentSessions[static_cast<size_t>(m_activeDocument)].generation;
-    std::vector<uint64_t> closing;
-    closing.reserve(m_documentSessions.size() - 1);
-    for (const DocumentSession& session : m_documentSessions)
-    {
-        if (session.generation != keep)
-        {
-            closing.push_back(session.generation);
-        }
-    }
-    for (uint64_t generation : closing)
-    {
-        int index = -1;
-        for (int i = 0; i < static_cast<int>(m_documentSessions.size()); ++i)
-        {
-            if (m_documentSessions[static_cast<size_t>(i)].generation == generation)
-            {
-                index = i;
-                break;
-            }
-        }
-        if (index < 0)
-        {
-            continue;
-        }
-        const size_t before = m_documentSessions.size();
-        RequestCloseDocument(index);
-        if (m_documentSessions.size() == before)
-        {
-            // 用户取消了未保存确认（或目标读回失败）：停在当前进度。
-            break;
-        }
-    }
-    for (int i = 0; i < static_cast<int>(m_documentSessions.size()); ++i)
-    {
-        if (m_documentSessions[static_cast<size_t>(i)].generation == keep)
-        {
-            ActivateDocument(i);
-            break;
-        }
-    }
+    m_closeBatchPending = true;
+    m_closeBatchKeepGeneration =
+        m_documentSessions[static_cast<size_t>(m_activeDocument)].generation;
+    CloseRemainingDocuments();
 }
 
 void Application::CloseAllDocuments()
@@ -634,9 +597,10 @@ void Application::CloseAllDocuments()
         return;
     }
     SettleDocumentEdits();
-    // 有未保存改动时会弹确认框打断循环：记下"正在关闭全部"，
+    // 有未保存改动时会弹确认框打断循环：记下批量关闭状态，
     // 用户给出答复后由 ExecuteDocumentAction 接着关剩下的标签。
-    m_closeAllPending = true;
+    m_closeBatchPending = true;
+    m_closeBatchKeepGeneration = 0;
     CloseRemainingDocuments();
 }
 
@@ -644,23 +608,98 @@ void Application::CloseRemainingDocuments()
 {
     while (!m_documentSessions.empty())
     {
+        const bool keepOne = m_closeBatchKeepGeneration != 0;
+        if (keepOne)
+        {
+            // "关闭其他"：保留的那份不能被确认/关闭，先切到要关的标签。
+            if (m_documentSessions.size() <= 1)
+            {
+                break;
+            }
+            SettleDocumentEdits();
+            if (m_documentSessions[static_cast<size_t>(m_activeDocument)].generation ==
+                m_closeBatchKeepGeneration)
+            {
+                int other = -1;
+                for (int index = 0; index < static_cast<int>(m_documentSessions.size());
+                     ++index)
+                {
+                    if (m_documentSessions[static_cast<size_t>(index)].generation !=
+                        m_closeBatchKeepGeneration)
+                    {
+                        other = index;
+                        break;
+                    }
+                }
+                if (other < 0 || !ActivateDocument(other))
+                {
+                    break;
+                }
+            }
+        }
+        else
+        {
+            SettleDocumentEdits();
+        }
         if (!ConfirmDiscardChanges(PendingDocumentAction::CloseDocument, {}))
         {
-            // 确认框接管：用户决定后继续，取消则清掉待办标记。
+            // 确认框接管：用户决定后继续；取消时由 CancelCloseBatch 收尾。
             return;
         }
-        if (m_documentSessions.size() <= 1)
+        if (!keepOne && m_documentSessions.size() <= 1)
         {
             EnterEmptyWorkspace();
             break;
         }
         if (!CloseActiveDocument())
         {
-            // 读回下一个文档失败：保留现状，停止关闭全部。
+            // 读回下一个文档失败：保留现状，停止批量关闭。
             break;
         }
     }
-    m_closeAllPending = false;
+
+    // 批量关闭收尾：把保留的文档切回前台。
+    if (m_closeBatchKeepGeneration != 0)
+    {
+        const int keep = IndexOfDocument(m_closeBatchKeepGeneration);
+        if (keep >= 0 && keep != m_activeDocument)
+        {
+            ActivateDocument(keep);
+        }
+    }
+    m_closeBatchPending = false;
+    m_closeBatchKeepGeneration = 0;
+}
+
+void Application::CancelCloseBatch()
+{
+    if (!m_closeBatchPending)
+    {
+        return;
+    }
+    const uint64_t keep = m_closeBatchKeepGeneration;
+    m_closeBatchPending = false;
+    m_closeBatchKeepGeneration = 0;
+    if (keep != 0)
+    {
+        const int index = IndexOfDocument(keep);
+        if (index >= 0)
+        {
+            ActivateDocument(index);
+        }
+    }
+}
+
+int Application::IndexOfDocument(uint64_t generation) const
+{
+    for (int index = 0; index < static_cast<int>(m_documentSessions.size()); ++index)
+    {
+        if (m_documentSessions[static_cast<size_t>(index)].generation == generation)
+        {
+            return index;
+        }
+    }
+    return -1;
 }
 
 void Application::CycleDocument(int direction)
@@ -1656,16 +1695,16 @@ void Application::ExecuteDocumentAction(PendingDocumentAction action, std::wstri
         {
             EnterEmptyWorkspace();
         }
-        if (m_closeAllPending)
+        if (m_closeBatchPending)
         {
-            // 「关闭全部」被确认框打断：接着关剩下的标签。
+            // 批量关闭被确认框打断：接着关剩下的标签。
             if (closed)
             {
                 CloseRemainingDocuments();
             }
             else
             {
-                m_closeAllPending = false;
+                CancelCloseBatch();
             }
         }
         break;

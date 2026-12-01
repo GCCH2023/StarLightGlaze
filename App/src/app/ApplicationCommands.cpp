@@ -892,14 +892,18 @@ bool Application::ExecuteDialogCommand(Command command)
         return true;
 
     case Command::DialogCancel:
-        if (m_appUi.pending.dialog == PendingDialog::UnsavedChanges &&
-            m_appUi.pending.action == PendingDocumentAction::CloseDocument)
-        {
-            // 取消「关闭全部」：不再接着关闭剩余标签。
-            m_closeAllPending = false;
-        }
+    {
+        const bool cancelBatch =
+            m_appUi.pending.dialog == PendingDialog::UnsavedChanges &&
+            m_appUi.pending.action == PendingDocumentAction::CloseDocument;
         CloseDialog();
+        if (cancelBatch)
+        {
+            // 取消批量关闭：不再接着关闭剩余标签。
+            CancelCloseBatch();
+        }
         return true;
+    }
 
     default:
         return false;
