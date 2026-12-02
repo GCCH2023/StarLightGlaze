@@ -2,6 +2,7 @@
 
 #include "app/AppMetrics.h"
 #include "app/AppUi.h"
+#include "app/ColorText.h"
 #include "app/DocumentDialogs.h"
 #include "app/EditorState.h"
 #include "app/ToolState.h"
@@ -65,8 +66,16 @@ void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi&
     settings.Bind(L"doc.new.height", defaults.height, 1, kMaxDocumentExtent);
     settings.Bind(L"doc.new.resolution", defaults.resolution, 72, 2400);
     settings.Bind(L"doc.new.resolutionUnit", defaults.resolutionUnit, 0, 1);
-    settings.Bind(L"doc.new.background", defaults.background, kNewDocBackgroundWhite,
+
+    // 背景直接绑表单字段，不再另存一份副本：表单自己保留选择，
+    // 所以「改成红色 → 关掉对话框 → 再打开」和重启后都能还原。
+    // 索引决定白/黑/指定色/透明，颜色只在「指定色」时参与栅格化。
+    NewDocumentForm& form = ui.newDoc;
+    settings.Bind(L"doc.new.background", form.background, kNewDocBackgroundWhite,
                   kNewDocBackgroundTransparent);
+    settings.BindCustom(
+        L"doc.new.backgroundColor", [&form] { return FormatColor(form.backgroundColor); },
+        [&form](std::wstring_view text) { ParseColor(text, form.backgroundColor); });
 
     // ---- 滤镜参数 ----
     // 对话框本来就「保留上次使用值」，这里把这份记忆延长到跨会话。

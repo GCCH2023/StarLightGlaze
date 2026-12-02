@@ -108,6 +108,7 @@
     <ClCompile Include="src\app\ApplicationWorkspace.cpp" />
     <ClCompile Include="src\app\ColorChipPanel.cpp" />
     <ClCompile Include="src\app\ColorModel.cpp" />
+    <ClCompile Include="src\app\ColorText.cpp" />
     <ClCompile Include="src\app\Command.cpp" />
     <ClCompile Include="src\app\DocumentDialogs.cpp" />
     <ClCompile Include="src\app\DocumentFile.cpp" />
@@ -160,6 +161,7 @@
     <ClInclude Include="src\app\AreaKind.h" />
     <ClInclude Include="src\app\ColorChipPanel.h" />
     <ClInclude Include="src\app\ColorModel.h" />
+    <ClInclude Include="src\app\ColorText.h" />
     <ClInclude Include="src\app\Command.h" />
     <ClInclude Include="src\app\Document.h" />
     <ClInclude Include="src\app\DocumentDialogs.h" />

@@ -59,7 +59,8 @@ void NewDocumentForm::Begin(int documentWidth, int documentHeight, int documentR
     preset = 0;
     unit = 0;
     resolutionUnit = documentResolutionUnit;
-    background = kNewDocBackgroundWhite;
+    // 背景下拉与自定义背景色不在这里重置：它们记在表单上，关掉对话框再打开
+    // 仍然保留上次的选择；跨进程的保留由 core::Settings 绑定这两项负责。
     // 沿用当前文档的尺寸与打印分辨率，连续新建时不必反复输入。
     resolution.SetValue(documentResolution);
     width.SetValue(documentWidth);

@@ -1941,14 +1941,14 @@ bool Application::CreateNewDocument()
     {
         return ReportNewDocumentFailure(std::move(reason));
     }
-    // 记住这次成功新建用的尺寸与背景：下次新建、以及重启后都按它预填。
+    // 记住这次成功新建用的尺寸与分辨率：下次新建、以及重启后都按它预填。
     // 取文档的实际像素尺寸，而不是表单里的显示值——表单单位可能是毫米。
+    // 背景不在这里记录：它本身就是表单字段，已由 core::Settings 直接绑定。
     EditorState::DocumentDefaults& defaults = m_state.documentDefaults;
     defaults.width = m_document.Width();
     defaults.height = m_document.Height();
     defaults.resolution = m_document.Resolution();
     defaults.resolutionUnit = m_document.ResolutionUnit();
-    defaults.background = m_appUi.newDoc.background;
     return true;
 }
 
@@ -1985,8 +1985,6 @@ void Application::ShowNewDocumentDialog()
         m_appUi.newDoc.Begin(defaults.width, defaults.height, defaults.resolution,
                              defaults.resolutionUnit);
     }
-    // 背景下拉同样记住上次的选择。
-    m_appUi.newDoc.background = defaults.background;
 
     const DialogSpec spec = NewDocumentDialogSpec();
     m_appUi.popups.Open(&m_appUi.dialog, [&]
