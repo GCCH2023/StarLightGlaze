@@ -737,6 +737,8 @@ private:
     void ResetDocumentLayers(int layerCount = app::kInitialLayerCount);
     // 纸张底色：不透明时直接填充，含 alpha 时先铺交替方格再叠色。
     void DrawDocumentBackground(const gfx::Rect& document);
+    // 拖动调直径时的直径读数，锚在圆周右下外侧。
+    void DrawBrushSizeLabel(float centerX, float centerY, float radius, float scale);
 
     // ---- 图像与画布 ----
     // 采集整份文档的深拷贝快照并提交后台变换；结果在 UI 线程校验后整体替换。
