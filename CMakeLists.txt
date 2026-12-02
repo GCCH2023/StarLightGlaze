@@ -39,7 +39,10 @@ target_compile_options(StarLightGlazeBuildFlags INTERFACE
     /utf-8
     /Zc:__cplusplus
     /W4
-    /permissive-)
+    /permissive-
+    # 并行编译。MSBuild 生成的工程默认不带 /MP，两条构建路径要在这里对齐，
+    # 否则 CMake 构建会退化成单核逐文件编译。
+    /MP)
 
 add_subdirectory(Framework)
 add_subdirectory(App)
