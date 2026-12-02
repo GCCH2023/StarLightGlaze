@@ -1003,17 +1003,24 @@ void Application::DrawCanvasView()
     DrawPolylineOverlay();
     DrawNavigator();
 
-    if (m_cursorInCanvas && !NavigatorContains(m_cursorX, m_cursorY) &&
-        (m_state.activeTool == kToolBrush || m_state.activeTool == kToolEraser ||
-         m_state.activeTool == kToolLine || m_state.activeTool == kToolRect ||
-         m_state.activeTool == kToolEllipse || m_state.activeTool == kToolCurve ||
-         m_state.activeTool == kToolPolyline))
+    // 调直径时圆环固定在按下点（圆心不动、半径跟着光标），其它时候跟着光标走。
+    const bool sizing = m_brushSizeDrag;
+    const bool ringTool =
+        m_state.activeTool == kToolBrush || m_state.activeTool == kToolEraser ||
+        m_state.activeTool == kToolLine || m_state.activeTool == kToolRect ||
+        m_state.activeTool == kToolEllipse || m_state.activeTool == kToolCurve ||
+        m_state.activeTool == kToolPolyline;
+    if (sizing ||
+        (m_cursorInCanvas && !NavigatorContains(m_cursorX, m_cursorY) && ringTool))
     {
         const float radius = m_brush.radius * m_view.zoom;
-        if (radius >= 2.0f)
+        const float centerX =
+            sizing ? static_cast<float>(m_brushSizeDragX) : static_cast<float>(m_cursorX);
+        const float centerY =
+            sizing ? static_cast<float>(m_brushSizeDragY) : static_cast<float>(m_cursorY);
+        // 调直径时圆圈就是唯一的反馈，半径再小也要画出来，光标才总是贴得住圆周。
+        if (radius >= 2.0f || sizing)
         {
-            const float centerX = static_cast<float>(m_cursorX);
-            const float centerY = static_cast<float>(m_cursorY);
             const gfx::Rect ring{ centerX - radius, centerY - radius,
                                   centerX + radius, centerY + radius };
             const float thickness = std::max(1.0f, scale);
@@ -1023,8 +1030,46 @@ void Application::DrawCanvasView()
                 radius + thickness, thickness, { 0.0f, 0.0f, 0.0f, 0.45f });
             m_uiHost.Renderer().StrokeRoundedRect(ring, radius, thickness, { 1.0f, 1.0f, 1.0f, 0.85f });
         }
+        if (sizing)
+        {
+            DrawBrushSizeLabel(centerX, centerY, radius, scale);
+        }
     }
     m_uiHost.Renderer().PopClip();
+}
+
+// 拖动调直径时的读数：贴在圆周右下外侧，随圆心走，不挡圆环也不挡光标。
+void Application::DrawBrushSizeLabel(float centerX, float centerY, float radius, float scale)
+{
+    const int diameter = static_cast<int>(std::lround(m_brush.radius * 2.0f));
+    const std::wstring label = std::to_wstring(diameter) + L" px";
+
+    const ui::Theme& theme = m_uiHost.ThemeRef();
+    gfx::TextStyle style = theme.captionStyle;
+    // 底色固定成半透明黑、文字固定白：这块读数要压在任意画布像素上，
+    // 跟着主题走会在浅色主题里变成黑底黑字。
+    style.color = { 1.0f, 1.0f, 1.0f, 0.95f };
+
+    const float padX = 6.0f * scale;
+    const float padY = 3.0f * scale;
+    const float width = m_uiHost.Text().MeasureWidth(label, style) + padX * 2.0f;
+    const float height = m_uiHost.Text().LineHeight(style) + padY * 2.0f;
+    // 45° 方向贴着圆周外侧；半径很小时仍与圆心拉开一点，免得压住光标。
+    const float offset = std::max(radius, 8.0f * scale) * 0.7071f + 6.0f * scale;
+    float left = centerX + offset;
+    float top = centerY + offset;
+    // 画布边缘处夹回可视范围，读数不会被裁掉半截。
+    left = std::clamp(left, m_canvasBounds.left,
+                      std::max(m_canvasBounds.left, m_canvasBounds.right - width));
+    top = std::clamp(top, m_canvasBounds.top,
+                     std::max(m_canvasBounds.top, m_canvasBounds.bottom - height));
+
+    const gfx::Rect bounds{ left, top, left + width, top + height };
+    const float corner = 4.0f * scale;
+    m_uiHost.Renderer().FillRoundedRect(bounds, corner, { 0.0f, 0.0f, 0.0f, 0.62f });
+    m_uiHost.Renderer().StrokeRoundedRect(bounds, corner, std::max(1.0f, scale),
+                                          { 1.0f, 1.0f, 1.0f, 0.25f });
+    m_uiHost.Text().DrawTextLeft(m_uiHost.Renderer(), bounds, padX, label, style);
 }
 
 void Application::DrawDocumentBackground(const gfx::Rect& document)
@@ -1106,6 +1151,22 @@ void Application::ApplyBrushSettings()
     m_state.brushColorExtend = m_brush.colorExtend;
 }
 
+void Application::SetBrushRadius(float radius)
+{
+    // 半径是唯一事实来源，滑杆位置由同一条曲线反算回去，几处入口不会对不上。
+    const float target = std::clamp(radius, kMinBrushRadius, kMaxBrushRadius);
+    if (std::abs(target - m_brush.radius) < 1e-3f)
+    {
+        return;
+    }
+
+    m_brush.radius = target;
+    const float unit = (target - kMinBrushRadius) / (kMaxBrushRadius - kMinBrushRadius);
+    m_state.brushSize = std::clamp(kBrushSizeCurve.ToPosition(unit), 0.0f, 1.0f);
+    ApplyBrushSettings();
+    Invalidate();
+}
+
 void Application::StepBrushSize(float ratio)
 {
     if (!(ratio > 0.0f))
@@ -1114,18 +1175,12 @@ void Application::StepBrushSize(float ratio)
     }
 
     // 在半径空间等比步进：2px 附近不会一步跳到 16px，80px 附近也不会磨半天。
-    const float target = std::clamp(m_brush.radius * ratio, kMinBrushRadius, kMaxBrushRadius);
-    if (std::abs(target - m_brush.radius) < 1e-4f)
+    const float before = m_brush.radius;
+    SetBrushRadius(before * ratio);
+    if (std::abs(m_brush.radius - before) >= 1e-4f)
     {
-        return;
+        SLG_LOG_INFO("brush size: {:.1f} px", static_cast<double>(m_brush.radius));
     }
-
-    // 半径是唯一事实来源，滑杆位置由同一条曲线反算回去，两处不会对不上。
-    const float unit = (target - kMinBrushRadius) / (kMaxBrushRadius - kMinBrushRadius);
-    m_state.brushSize = std::clamp(kBrushSizeCurve.ToPosition(unit), 0.0f, 1.0f);
-    ApplyBrushSettings();
-    SLG_LOG_INFO("brush size: {:.1f} px", static_cast<double>(m_brush.radius));
-    Invalidate();
 }
 
 

@@ -399,9 +399,16 @@ private:
     void FloatNavigator();
 
     void ApplyBrushSettings();
+    // 半径是唯一事实来源：滑杆、键盘步进与 Ctrl+Alt 拖动都经这一处夹紧并反算滑杆位置。
+    void SetBrushRadius(float radius);
     // 半径按比例步进（ratio>1 变大），夹在 kMinBrushRadius..kMaxBrushRadius，
     // 并反算回滑杆位置，保证快捷键与滑杆始终指同一个值。
     void StepBrushSize(float ratio);
+    // Ctrl+Alt+左键拖动调笔刷直径：按下点固定为圆心，光标到圆心的距离就是半径，
+    // 圆环因此不跟光标平移，而是随光标拉伸。
+    bool BeginBrushSizeDrag(int x, int y);
+    bool UpdateBrushSizeDrag(int x, int y);
+    void EndBrushSizeDrag();
 
     // ---- 面板滚动 ----
     // 滚动模型与拖拽生命周期在 ui::LayoutHost；这里只保留键盘导航用的区域清单。
@@ -730,6 +737,8 @@ private:
     void ResetDocumentLayers(int layerCount = app::kInitialLayerCount);
     // 纸张底色：不透明时直接填充，含 alpha 时先铺交替方格再叠色。
     void DrawDocumentBackground(const gfx::Rect& document);
+    // 拖动调直径时的直径读数，锚在圆周右下外侧。
+    void DrawBrushSizeLabel(float centerX, float centerY, float radius, float scale);
 
     // ---- 图像与画布 ----
     // 采集整份文档的深拷贝快照并提交后台变换；结果在 UI 线程校验后整体替换。
@@ -1194,6 +1203,13 @@ private:
     int m_cursorX = 0;
     int m_cursorY = 0;
     bool m_cursorInCanvas = false;
+    // Ctrl+Alt+左键拖动调直径：按下点是圆心，光标到圆心的距离就是新半径。
+    // 这里记圆心、按下时的半径（Esc 回滚用）与“是否已越过起手死区”。
+    bool m_brushSizeDrag = false;
+    bool m_brushSizeDragMoved = false;
+    int m_brushSizeDragX = 0;
+    int m_brushSizeDragY = 0;
+    float m_brushSizeDragRadius = 0.0f;
     // 欢迎页当前悬停项，编码见 WelcomeHoverAt；只在无文档时有意义。
     int m_welcomeHover = 0;
 

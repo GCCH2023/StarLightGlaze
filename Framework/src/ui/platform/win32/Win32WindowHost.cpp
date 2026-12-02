@@ -65,6 +65,222 @@ std::wstring CompositionString(HIMC context, DWORD kind)
     return value;
 }
 
+// ---- 画笔光标 ------------------------------------------------------------
+// 【要改形状就只改下面这个 kBrushCursorShape 表，别的地方不用动。】
+//
+// 坐标系：32 × 32 的设计网格，(0,0) 在左上角、同时就是热点（落笔点），
+// 右下方向为正。程序按 SM_CXCURSOR（系统指针尺寸）等比放大后重新栅格化，
+// 所以这里只管把形状在 32 × 32 里画准，换 DPI 不会变糊。
+//
+// 参照对象是系统箭头 IDC_ARROW。以下是它的实测轮廓（32 × 32，'#' = 不透明），
+// 改图时对着这张表找点：
+//
+//    y | 像素
+//    0 | #...............................   尖端 (0,0)
+//    1 | ##..............................
+//    2 | #.#.............................
+//    3 | #..#............................
+//    .. | ...（左边界 x=0；右侧是 45° 斜边，逐行外扩）
+//   11 | ############....................   斜边走到 x≈12
+//   12 | ############....................   右肩 (12,12)
+//   13 | ########........................   内折点 (7,13) ← 箭柄从这里往右下伸
+//   14 | ####.####.......................   左边：头部继续收窄   右边：箭柄
+//   15 | ###..####.......................
+//   16 | ##....####......................   箭柄一直伸到 (9,18) 附近
+//   17 | ......####......................
+//
+// 原图是「箭头头部 + 一根往右下斜的箭柄」。当前形状的做法是：去掉箭柄，
+// 但保留箭柄根部的内折，于是得到一个四点凹四边形：
+//
+//     尖端 (0,0) ──45° 斜边──▶ 右肩 (12,12)
+//                                    │  下缘往内收
+//                                    ▼
+//                              内折点 (7,13)
+//                                    │  再斜向左下
+//                                    ▼
+//                              左下 (0,16.5) ──竖边──▶ 回到尖端
+//
+// 内折点 (7,13) 就是凹口所在：它是凹点，靠奇偶规则判定才不会算错。
+// 画出来是线框，内部完全透明，不会挡住底下的画布。
+//
+// 编辑约定：
+//   - 顶点沿轮廓走一圈即可，顺时针、逆时针都接受；
+//   - 可以随便加点（不限于四个），内部判定用奇偶规则，凹多边形也支持；
+//   - 坐标可以带小数（例如 0.5），会按灰度边缘抗锯齿，不必强求整数。
+constexpr int kMaxCursorSize = 128;
+// 1bpp 掩码每行按 16 位对齐，最大尺寸下的行宽是固定值。
+constexpr int kMaxMaskStride = ((kMaxCursorSize + 15) / 16) * 2;
+static_assert(kMaxMaskStride == 16);
+
+struct CursorPoint
+{
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+constexpr CursorPoint kBrushCursorShape[] = {
+    { 0.0f, 0.0f },    // 尖端 / 热点
+    { 12.0f, 12.0f },  // 右肩
+    { 6.0f, 12.0f },   // 内折点（凹点）：原箭头箭柄的根部，去掉箭柄时留作凹口
+    { 0.0f, 16.0f },   // 左下角，由竖边回到尖端闭合
+};
+
+// 奇偶规则（射线法）：横向扫描线穿过多少条边，奇数即在形内。
+// 三角形与凹多边形都适用，不会像逐边同号判定那样把凹口误判成外部。
+bool InsideShape(const CursorPoint* shape, size_t count, float px, float py)
+{
+    bool inside = false;
+    for (size_t i = 0, previous = count - 1; i < count; previous = i++)
+    {
+        const CursorPoint& a = shape[i];
+        const CursorPoint& b = shape[previous];
+        // 水平边不参与交点计数；用 > 号保证顶点只被数一次。
+        if ((a.y > py) == (b.y > py))
+        {
+            continue;
+        }
+        const float crossing = a.x + (py - a.y) * (b.x - a.x) / (b.y - a.y);
+        if (px < crossing)
+        {
+            inside = !inside;
+        }
+    }
+    return inside;
+}
+
+// 到最近一条边的平方距离：只用于和描边宽度比大小，省掉开方。
+float DistanceSquaredToEdges(const CursorPoint* shape, size_t count, float px, float py)
+{
+    float best = 1.0e30f;
+    for (size_t i = 0; i < count; ++i)
+    {
+        const CursorPoint& a = shape[i];
+        const CursorPoint& b = shape[(i + 1) % count];
+        const float dx = b.x - a.x;
+        const float dy = b.y - a.y;
+        const float lengthSquared = dx * dx + dy * dy;
+        float t = lengthSquared > 0.0f ? ((px - a.x) * dx + (py - a.y) * dy) / lengthSquared : 0.0f;
+        t = std::clamp(t, 0.0f, 1.0f);
+        const float qx = a.x + t * dx - px;
+        const float qy = a.y + t * dy - py;
+        best = std::min(best, qx * qx + qy * qy);
+    }
+    return best;
+}
+
+// 生成画笔光标位图：只描边、不填充，线条以外全部透明，画布不会被挡住。
+// 描边分两层——外圈黑、内圈白，这是 Windows 单色光标的老办法：浅色画布上
+// 看到黑线，深色画布上黑边融进背景、白线浮出来。热点固定在尖端。
+HCURSOR CreateBrushCursor(int targetSize)
+{
+    const int size = std::clamp(targetSize, 16, kMaxCursorSize);
+    const float scale = static_cast<float>(size) / 32.0f;
+
+    BITMAPINFO header{};
+    header.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    header.bmiHeader.biWidth = size;
+    header.bmiHeader.biHeight = -size; // 负数 = 自上而下，行序与绘制顺序一致
+    header.bmiHeader.biPlanes = 1;
+    header.bmiHeader.biBitCount = 32;
+    header.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = nullptr;
+    HDC screen = GetDC(nullptr);
+    HBITMAP color = CreateDIBSection(screen, &header, DIB_RGB_COLORS, &bits, nullptr, 0);
+    ReleaseDC(nullptr, screen);
+    if (color == nullptr || bits == nullptr)
+    {
+        if (color != nullptr)
+        {
+            DeleteObject(color);
+        }
+        return nullptr;
+    }
+
+    CursorPoint shape[std::size(kBrushCursorShape)];
+    for (size_t i = 0; i < std::size(kBrushCursorShape); ++i)
+    {
+        shape[i] = { kBrushCursorShape[i].x * scale, kBrushCursorShape[i].y * scale };
+    }
+    // 只描边、不填充。宽度以 32 基准计，随 scale 一起长，各档 DPI 观感一致：
+    //   到边距离 < blackWidth → 黑（最外侧，贴着轮廓线）
+    //   到边距离 < whiteWidth → 白（紧贴黑边内侧的一圈）
+    // 再往里的全部透明——这是跟原先「白填充」唯一的差别所在。
+    const float blackWidth = std::max(1.0f, scale);
+    const float whiteWidth = blackWidth * 2.0f;
+    const float blackSquared = blackWidth * blackWidth;
+    const float whiteSquared = whiteWidth * whiteWidth;
+
+    // 每像素 4×4 超采样：落在黑/白两条带里的样本数决定 alpha，线条边缘才不锯齿。
+    constexpr int kSamples = 4;
+    constexpr int kSamplesSquared = kSamples * kSamples;
+    const int maskStride = ((size + 15) / 16) * 2;
+    std::array<uint8_t, kMaxCursorSize * kMaxMaskStride> mask{};
+    mask.fill(0xFF); // 1 = 透掉背景，先全透明，线条处再清零
+
+    auto* pixels = static_cast<uint32_t*>(bits);
+    for (int y = 0; y < size; ++y)
+    {
+        for (int x = 0; x < size; ++x)
+        {
+            int black = 0;
+            int white = 0;
+            for (int sy = 0; sy < kSamples; ++sy)
+            {
+                for (int sx = 0; sx < kSamples; ++sx)
+                {
+                    const float px = static_cast<float>(x) + (static_cast<float>(sx) + 0.5f) / kSamples;
+                    const float py = static_cast<float>(y) + (static_cast<float>(sy) + 0.5f) / kSamples;
+                    // 形外的样本一律不计数：形状内部只有贴着边的一圈会上色。
+                    if (!InsideShape(shape, std::size(shape), px, py))
+                    {
+                        continue;
+                    }
+                    const float distance = DistanceSquaredToEdges(shape, std::size(shape), px, py);
+                    if (distance < blackSquared)
+                    {
+                        ++black;
+                    }
+                    else if (distance < whiteSquared)
+                    {
+                        ++white;
+                    }
+                }
+            }
+            const size_t offset = static_cast<size_t>(y) * static_cast<size_t>(size) +
+                                  static_cast<size_t>(x);
+            const int ink = black + white;
+            if (ink == 0)
+            {
+                pixels[offset] = 0; // 线的两侧都是透明的
+                continue;
+            }
+            const uint32_t alpha = static_cast<uint32_t>(ink) * 255u / kSamplesSquared;
+            const uint32_t value = black >= white ? 0u : 255u; // 黑在外、白在内
+            pixels[offset] = (alpha << 24) | (value << 16) | (value << 8) | value;
+            mask[static_cast<size_t>(y) * static_cast<size_t>(maskStride) +
+                 static_cast<size_t>(x / 8)] &=
+                static_cast<uint8_t>(~(1u << (7 - (x % 8))));
+        }
+    }
+
+    // 单色掩码只给不认 alpha 的旧系统兜底；现系统按 32bpp 的 alpha 混合。
+    HBITMAP maskBitmap = CreateBitmap(size, size, 1, 1, mask.data());
+    ICONINFO icon{};
+    icon.fIcon = FALSE;
+    icon.xHotspot = 0;
+    icon.yHotspot = 0;
+    icon.hbmMask = maskBitmap;
+    icon.hbmColor = color;
+    HCURSOR cursor = maskBitmap != nullptr ? CreateIconIndirect(&icon) : nullptr;
+    if (maskBitmap != nullptr)
+    {
+        DeleteObject(maskBitmap);
+    }
+    DeleteObject(color);
+    return cursor;
+}
+
 } // namespace
 
 intptr_t DispatchWindowMessage(Win32WindowHost& host, uint32_t message,
@@ -84,6 +300,44 @@ struct Win32WindowHost::State
         cursors[static_cast<size_t>(CursorKind::SizeAll)] = LoadCursorW(nullptr, IDC_SIZEALL);
         cursors[static_cast<size_t>(CursorKind::SizeWestEast)] = LoadCursorW(nullptr, IDC_SIZEWE);
         cursors[static_cast<size_t>(CursorKind::SizeNorthSouth)] = LoadCursorW(nullptr, IDC_SIZENS);
+        RebuildBrushCursor();
+    }
+
+    ~State()
+    {
+        if (brushCursor != nullptr)
+        {
+            DestroyCursor(brushCursor);
+        }
+    }
+
+    State(const State&) = delete;
+    State& operator=(const State&) = delete;
+
+    // 自定义光标只在自己手里，销毁时要还；系统光标是共享资源，不能 DestroyCursor。
+    void RebuildBrushCursor()
+    {
+        // 用窗口所在显示器的 DPI 取指针尺寸：GetSystemMetrics 只反映系统 DPI，
+        // 多显示器下会把自定义光标画得比系统箭头小一圈。
+        HCURSOR next = CreateBrushCursor(GetSystemMetricsForDpi(SM_CXCURSOR, dpi));
+        if (next == nullptr)
+        {
+            // 生成失败就退回系统箭头，至少不是一个空光标句柄。
+            cursors[static_cast<size_t>(CursorKind::Brush)] =
+                cursors[static_cast<size_t>(CursorKind::Arrow)];
+            return;
+        }
+        if (brushCursor != nullptr)
+        {
+            // 正显示着的光标先摘下来再销毁，避免系统还引用着它。
+            if (GetCursor() == brushCursor)
+            {
+                SetCursor(cursors[static_cast<size_t>(CursorKind::Arrow)]);
+            }
+            DestroyCursor(brushCursor);
+        }
+        brushCursor = next;
+        cursors[static_cast<size_t>(CursorKind::Brush)] = next;
     }
 
     WindowHostDelegate& delegate;
@@ -98,7 +352,8 @@ struct Win32WindowHost::State
     // 正在执行自己的 ReleaseCapture：系统会同步回送 WM_CAPTURECHANGED，
     // 用它把「我们主动放手」与「被别的窗口抢走」区分开。
     bool selfRelease = false;
-    std::array<HCURSOR, static_cast<size_t>(CursorKind::SizeNorthSouth) + 1> cursors{};
+    HCURSOR brushCursor = nullptr;
+    std::array<HCURSOR, static_cast<size_t>(CursorKind::Count)> cursors{};
 };
 
 Win32WindowHost::Win32WindowHost(WindowHostDelegate& delegate)
@@ -515,6 +770,8 @@ intptr_t Win32WindowHost::Dispatch(uint32_t messageValue, uintptr_t wParamValue,
     case WM_DPICHANGED:
     {
         state.dpi = LOWORD(wParam);
+        // 指针尺寸跟着 DPI 走，自定义光标要按新尺寸重画，否则会比系统箭头小一圈。
+        state.RebuildBrushCursor();
         const RECT& suggested = *reinterpret_cast<const RECT*>(lParam);
         delegate.OnDpiChanged(state.dpi,
                               { static_cast<float>(suggested.left),

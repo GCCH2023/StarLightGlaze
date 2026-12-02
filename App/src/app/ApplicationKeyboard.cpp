@@ -20,6 +20,12 @@ namespace app
 
 ui::CursorKind Application::CursorAt(int x, int y) const
 {
+    // 调直径时鼠标是独占的，可能已经拖到画布外或面板上；光标方向又随拖动变化，
+    // 统一给中性的十字，不让面板或分割条的指针把它盖掉。
+    if (m_brushSizeDrag)
+    {
+        return ui::CursorKind::Cross;
+    }
     if (m_appUi.keymap.IsOpen())
     {
         return m_appUi.keymap.IsOverFilter(static_cast<float>(x), static_cast<float>(y))
@@ -135,13 +141,30 @@ ui::CursorKind Application::CursorAt(int x, int y) const
             return ui::CursorKind::Hand;
         }
     }
-    return CanvasContains(x, y) ? ui::CursorKind::Cross : ui::CursorKind::Arrow;
+    if (CanvasContains(x, y))
+    {
+        // 画笔落笔点就是尖端，用新做的窄箭头；其余工具仍需看清坐标，继续用十字。
+        return m_state.activeTool == kToolBrush ? ui::CursorKind::Brush : ui::CursorKind::Cross;
+    }
+    return ui::CursorKind::Arrow;
 }
 
 // 手势进行中的按键：拖拽、选区、形状拖画、形状编辑、曲线、折线。
 // Esc 一律是放弃，此时任何快捷键都不该插进来改写布局或工具。
 bool Application::HandleGestureKey(unsigned key)
 {
+    // 调直径拖到一半按 Esc：回到按下时的直径，与其它拖拽“放弃”的语义一致；
+    // 期间其它快捷键一律不理，免得手势途中被改写工具或布局。
+    if (m_brushSizeDrag)
+    {
+        if (key == ui::key::Escape)
+        {
+            SetBrushRadius(m_brushSizeDragRadius);
+            EndBrushSizeDrag();
+        }
+        return true;
+    }
+
     // 拖拽中按 Esc 放弃：布局、图层顺序、面板尺寸都不改动。
     if ((LayerListPressed() || m_appUi.layoutCtrl.SplitterSession().IsDragging()) && key == ui::key::Escape)
     {

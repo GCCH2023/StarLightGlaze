@@ -20,6 +20,16 @@
 namespace app
 {
 
+namespace
+{
+
+// Ctrl+Alt 拖动调直径：按下点是圆心，光标到圆心的距离就是新半径，
+// 圆规式的一对一手感——屏幕上看到的圆周永远穿过光标，不用猜拖了多少。
+// 起手死区按 DIP 计，高分屏上不会因为手一抖就立刻改掉半径。
+constexpr float kBrushDragDeadZoneDips = 4.0f;
+
+} // namespace
+
 bool Application::HandlePointerMove(const ui::PointerInput& in)
 {
     const int x = static_cast<int>(in.x);
@@ -29,6 +39,12 @@ bool Application::HandlePointerMove(const ui::PointerInput& in)
     if (m_penStrokeActive)
     {
         // 笔触期间忽略指针提升出来的重复鼠标移动。
+        return true;
+    }
+
+    // 调直径期间独占移动：不落到画笔、面板 hover 或滚轮分支上。
+    if (UpdateBrushSizeDrag(x, y))
+    {
         return true;
     }
 
@@ -301,6 +317,11 @@ bool Application::HandleLeftButtonDown(const ui::PointerInput& in)
     {
         return true;
     }
+    // 调直径排在落笔之前：Ctrl+Alt 一旦成立就独占这一次按下，不画也不取色。
+    if (BeginBrushSizeDrag(x, y))
+    {
+        return true;
+    }
     if (HandleCanvasPrimaryClick(x, y))
     {
         return true;
@@ -316,6 +337,12 @@ bool Application::HandleLeftButtonDown(const ui::PointerInput& in)
 
 bool Application::HandleLeftButtonUp(const ui::PointerInput& in)
 {
+    if (m_brushSizeDrag)
+    {
+        // 直径手势先结算：松手位置不影响结果，值已经在拖动过程中写好了。
+        EndBrushSizeDrag();
+        return true;
+    }
     if (m_penStrokeActive)
     {
         return true;
@@ -645,6 +672,7 @@ void Application::HandleMouseWheel(const ui::PointerInput& in)
 void Application::HandlePointerCaptureChanged()
 {
     const bool wasActive = m_uiHost.Widgets().Pressed() != ui::kNoWidget ||
+                           m_brushSizeDrag ||
                            ToolSessionActive(ToolSession::Stroke) || Gradient().Busy() ||
                            Shape().Busy() || ShapeEdit().Dragging() ||
                            ShapeEdit().PropertyEditing() ||
@@ -696,6 +724,9 @@ void Application::HandlePointerCaptureChanged()
         EndShapePropertyEdit();
     }
     m_panning = false;
+    // 直径已经写进笔刷了，捕获被抢走时只清手势状态，不回滚数值。
+    m_brushSizeDrag = false;
+    m_brushSizeDragMoved = false;
     m_appUi.navigatorPanel->CancelPointer();
     // 会话已在上面按类型结算或作废，这里兜底清掉可能残留的取色会话。
     ClearToolSession();
@@ -845,6 +876,81 @@ bool Application::HandleNavigatorPrimaryClick(int x, int y, ui::WidgetId hit)
         }
     }
     return false;
+}
+
+// 直径手势：Ctrl+Alt+左键。只认画布上的画笔/橡皮，其它组合保持原样
+// （尤其是 Alt+左键的临时取色，没有 Ctrl 就不会被这里截走）。
+bool Application::BeginBrushSizeDrag(int x, int y)
+{
+    if (!HasDocument() || !CanvasContains(x, y))
+    {
+        return false;
+    }
+    const ui::KeyModifiers modifiers = m_windowHost->Modifiers();
+    if (!modifiers.control || !modifiers.alt)
+    {
+        return false;
+    }
+    // 只有按笔刷半径描边的工具才有“直径”可调；形状类工具再用笔刷描边，
+    // 但它们的按下要开始拖画，不能拿来调直径。
+    if (m_state.activeTool != kToolBrush && m_state.activeTool != kToolEraser)
+    {
+        return false;
+    }
+
+    m_brushSizeDrag = true;
+    m_brushSizeDragMoved = false;
+    m_brushSizeDragX = x;
+    m_brushSizeDragY = y;
+    m_brushSizeDragRadius = m_brush.radius;
+    m_uiHost.Widgets().SetPressed(ui::kNoWidget);
+    m_uiHost.Widgets().SetFocused(ui::kNoWidget);
+    m_windowHost->Capture(true);
+    Invalidate();
+    return true;
+}
+
+bool Application::UpdateBrushSizeDrag(int x, int y)
+{
+    if (!m_brushSizeDrag)
+    {
+        return false;
+    }
+
+    // 拖出画布也继续调：这里自己维护“是否在画布内”，松手后圆环不会留在旧位置。
+    m_cursorInCanvas = CanvasContains(x, y);
+
+    const float scale = std::max(1.0f, m_uiHost.DpiScale());
+    const float dx = static_cast<float>(x - m_brushSizeDragX);
+    const float dy = static_cast<float>(y - m_brushSizeDragY);
+    const float distance = std::sqrt(dx * dx + dy * dy);
+    if (!m_brushSizeDragMoved)
+    {
+        if (distance < kBrushDragDeadZoneDips * scale)
+        {
+            return true;
+        }
+        m_brushSizeDragMoved = true;
+    }
+
+    // 半径就是光标到圆心的距离，再按缩放折算回文档像素：
+    // 圆环在屏幕上的半径 = radius × zoom = 这段距离，光标因此始终落在圆周上。
+    // 旋转与镜像都是等距变换，距离不用管画布朝向。
+    const float zoom = m_view.IsReady() ? std::max(m_view.zoom, 1e-4f) : 1.0f;
+    SetBrushRadius(distance / zoom);
+    return true;
+}
+
+void Application::EndBrushSizeDrag()
+{
+    if (!m_brushSizeDrag)
+    {
+        return;
+    }
+    m_brushSizeDrag = false;
+    m_brushSizeDragMoved = false;
+    m_windowHost->Capture(false);
+    Invalidate();
 }
 
 // 画布落笔：取色优先，其后按当前工具分派。每支自己决定要不要捕获鼠标。
