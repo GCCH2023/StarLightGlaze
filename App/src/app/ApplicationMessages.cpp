@@ -126,7 +126,9 @@ bool Application::OnKeyDown(const ui::KeyInput& in)
             return true;
         }
         int index = -1;
-        if (in.key >= L'A' && in.key <= L'Z')
+        // 带 Ctrl 的字母让给快捷键与应用手势：Ctrl+Alt+S 这类组合不该先被助记键
+        // 截去开菜单。Alt 单独按下已在上面处理，Alt+字母仍走系统习惯。
+        if (!in.control && in.key >= L'A' && in.key <= L'Z')
         {
             for (int i = 0; i < app::kMenuCount; ++i)
             {
@@ -146,7 +148,17 @@ bool Application::OnKeyDown(const ui::KeyInput& in)
             });
             return true;
         }
-        return HandleShortcut(in);
+        if (HandleShortcut(in))
+        {
+            return true;
+        }
+        // Ctrl+Alt+字母 是应用手势的键盘前缀（配合调直径这类拖动），没命中快捷键也
+        // 吞掉：放回系统会被当成菜单激活或弹出提示音。
+        if (in.control && in.alt)
+        {
+            return true;
+        }
+        return false;
     }
 
     if (m_appUi.contextMenu.IsOpen())
