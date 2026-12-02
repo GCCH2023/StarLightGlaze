@@ -196,6 +196,14 @@ void Application::BeginLayerRename(int index)
         return;
     }
 
+    // 列表给的是「未叠加滚动」的内容坐标，而编辑框画在客户区上：F2 或菜单也可能
+    // 对屏幕外的行发起重命名，先把行滚回可见区，再减掉滚动偏移——否则列表滚过之后
+    // 编辑框会落在旧位置，滚动量越大偏得越多。
+    m_appUi.layersPanel->Scroll().Reveal(row);
+    const float scrollOffset = m_appUi.layersPanel->Scroll().Offset();
+    row.top -= scrollOffset;
+    row.bottom -= scrollOffset;
+
     CloseMenu();
     CloseCombo();
     CancelImeComposition();
@@ -299,6 +307,11 @@ bool Application::SyncLayerRenameEdit()
     }
     const gfx::Rect viewport =
         m_appUi.layersPanel->Metrics(layers->Bounds(), m_uiHost.DpiScale(), m_uiHost.ThemeRef()).viewport;
+    // 与 BeginLayerRename 同一口径：行坐标是内容坐标，编辑框要对上客户区就得减滚动偏移。
+    // 这样滚动列表、拖分栏或改窗口尺寸后重排，编辑框都会跟着行走。
+    const float scrollOffset = m_appUi.layersPanel->Scroll().Offset();
+    row.top -= scrollOffset;
+    row.bottom -= scrollOffset;
     m_appUi.renameEdit.Relayout(row, viewport, m_uiHost.DpiScale(), m_uiHost.ThemeRef(), m_uiHost.Text());
     return true;
 }
