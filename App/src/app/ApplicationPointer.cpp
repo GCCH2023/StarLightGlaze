@@ -216,6 +216,16 @@ bool Application::HandlePointerMove(const ui::PointerInput& in)
     {
         Invalidate();
     }
+    // 空白工作区没有画布可画，鼠标移动只用来更新欢迎页的高亮项。
+    if (!HasDocument())
+    {
+        const int hover = inCanvas ? WelcomeHoverAt(x, y) : 0;
+        if (hover != m_welcomeHover)
+        {
+            m_welcomeHover = hover;
+            Invalidate();
+        }
+    }
     // 其余情况交给框架：命中、悬停与提示由 UiHost 统一处理。
     return false;
 }
@@ -283,6 +293,11 @@ bool Application::HandleLeftButtonDown(const ui::PointerInput& in)
         return true;
     }
     if (HandleNavigatorPrimaryClick(x, y, hit))
+    {
+        return true;
+    }
+    // 欢迎页优先于画布：无文档时画布本身不响应，这里的命中就是最终结果。
+    if (HandleWelcomePrimaryClick(x, y))
     {
         return true;
     }

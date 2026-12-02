@@ -111,6 +111,11 @@ ui::CursorKind Application::CursorAt(int x, int y) const
     {
         return ui::CursorKind::IBeam;
     }
+    if (!HasDocument() && CanvasContains(x, y) && WelcomeHoverAt(x, y) != 0)
+    {
+        // 欢迎页上的入口都是可点的，鼠标移上去给手型而不是画布的十字。
+        return ui::CursorKind::Hand;
+    }
     if (m_uiHost.HitTestAt(x, y) != ui::kNoWidget || NavigatorContains(x, y))
     {
         return ui::CursorKind::Hand;
