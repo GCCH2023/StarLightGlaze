@@ -1941,6 +1941,14 @@ bool Application::CreateNewDocument()
     {
         return ReportNewDocumentFailure(std::move(reason));
     }
+    // 记住这次成功新建用的尺寸与分辨率：下次新建、以及重启后都按它预填。
+    // 取文档的实际像素尺寸，而不是表单里的显示值——表单单位可能是毫米。
+    // 背景不在这里记录：它本身就是表单字段，已由 core::Settings 直接绑定。
+    EditorState::DocumentDefaults& defaults = m_state.documentDefaults;
+    defaults.width = m_document.Width();
+    defaults.height = m_document.Height();
+    defaults.resolution = m_document.Resolution();
+    defaults.resolutionUnit = m_document.ResolutionUnit();
     return true;
 }
 
@@ -1964,8 +1972,19 @@ void Application::ShowNewDocumentDialog()
 
     const gfx::Rect windowBounds = m_windowHost->ClientBounds();
 
-    m_appUi.newDoc.Begin(m_document.Width(), m_document.Height(), m_document.Resolution(),
-                   m_document.ResolutionUnit());
+    // 有文档时沿用当前文档的尺寸（连续新建不必重填）；没有文档时用上次新建留下的值。
+    // 这两条以前都退到固定的 1920×1080，改过的尺寸关掉程序就没了。
+    const EditorState::DocumentDefaults& defaults = m_state.documentDefaults;
+    if (HasDocument())
+    {
+        m_appUi.newDoc.Begin(m_document.Width(), m_document.Height(), m_document.Resolution(),
+                             m_document.ResolutionUnit());
+    }
+    else
+    {
+        m_appUi.newDoc.Begin(defaults.width, defaults.height, defaults.resolution,
+                             defaults.resolutionUnit);
+    }
 
     const DialogSpec spec = NewDocumentDialogSpec();
     m_appUi.popups.Open(&m_appUi.dialog, [&]

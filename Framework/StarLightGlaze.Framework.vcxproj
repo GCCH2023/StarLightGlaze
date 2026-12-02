@@ -82,6 +82,7 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="src\core\Config.cpp" />
+    <ClCompile Include="src\core\Settings.cpp" />
     <ClCompile Include="src\core\Log.cpp" />
     <ClCompile Include="src\core\platform\win32\Clock.cpp" />
     <ClCompile Include="src\core\platform\win32\FileSystem.cpp" />
@@ -144,6 +145,7 @@
     <ClInclude Include="src\pch.h" />
     <ClInclude Include="src\core\Clock.h" />
     <ClInclude Include="src\core\Config.h" />
+    <ClInclude Include="src\core\Settings.h" />
     <ClInclude Include="src\core\FileSystem.h" />
     <ClInclude Include="src\core\Log.h" />
     <ClInclude Include="src\core\Process.h" />

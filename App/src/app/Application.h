@@ -18,6 +18,7 @@
 #include "app/PropertyDocument.h"
 #include "app/Tool.h"
 #include "app/WidgetIds.h"
+#include "core/Settings.h"
 #include "core/TaskSystem.h"
 #include "gfx/TextRenderer.h"
 #include "gfx/Texture2D.h"
@@ -1032,8 +1033,9 @@ private:
     void SetTheme(ui::ThemeKind kind, bool persist);
 
     // 启动时的默认文档尺寸；运行中的尺寸由下面的成员保存。
-    static constexpr int kDocumentWidth = 1920;
-    static constexpr int kDocumentHeight = 1080;
+    // 与新建表单的默认值共用同一组常量，避免两处各写一遍数字。
+    static constexpr int kDocumentWidth = kDefaultDocumentWidth;
+    static constexpr int kDocumentHeight = kDefaultDocumentHeight;
     // 新建文档表单的行序，选择弹层与摘要刷新都按它定位。
     static constexpr int kNewDocRowName = 0;
     static constexpr int kNewDocRowPreset = 1;
@@ -1121,6 +1123,9 @@ private:
     // 应用状态：交互字段由框架按基类引用读取，编辑器数据只经面板注入暴露。
     EditorState m_state;
     CommandRegistry m_commands;
+    // 设置存储：绑定在 LoadWorkspace 里登记，与工作区共用同一份配置文件。
+    // 保存发生在 const 方法里（面板尺寸变化等随时可落盘），故为 mutable。
+    mutable core::Settings m_settings;
 
     // ---- 当前文档 ----
     // 活动文档直接投影到这些成员，现有编辑路径无需感知会话容器；后台标签页

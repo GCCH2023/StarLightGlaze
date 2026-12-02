@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/AppMetrics.h"
 #include "app/ColorModel.h"
 #include "app/Layer.h"
 #include "app/ToolState.h"
@@ -59,6 +60,18 @@ struct EditorText
 // 本类型只补界面呈现：视图缩放、分节折叠、面板视图开关与每帧文本。
 struct EditorState final : ToolState
 {
+    // 新建文档的默认值：最近一次成功新建用过的尺寸与分辨率。
+    // 没有打开文档时新建就按它预填，关掉程序再打开也还在这里。
+    // 背景不在这里：它跟着新建表单本身走（见 app::NewDocumentForm）。
+    struct DocumentDefaults
+    {
+        int width = kDefaultDocumentWidth;
+        int height = kDefaultDocumentHeight;
+        int resolution = kDefaultDocumentResolution;
+        // 0 像素/英寸，1 像素/厘米。
+        int resolutionUnit = 0;
+    };
+
     float zoom = 1.0f;
 
     bool showGrid = false;
@@ -77,6 +90,8 @@ struct EditorState final : ToolState
 
     // 图层数量上限（组与图层合计），由宿主的策略决定，不是文档内容。
     int maxLayers = 0;
+
+    DocumentDefaults documentDefaults;
 
     // 每帧变化的状态栏与滑块文本。
     EditorText runtime;

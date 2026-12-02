@@ -1,26 +1,31 @@
 #include "app/Application.h"
 
+#include "app/AppSettings.h"
 #include "app/WorkspaceIO.h"
 
 namespace app
 {
 
 // 工作区读写域：只做"磁盘状态 ↔ 宿主成员"的搬运。
-// 序列化格式与容错在 WorkspaceIO，导航器与主题这类子系统由宿主在这里同步。
+// 文件读写与「键 ↔ 字段」的绑定在 core::Settings（登记见 AppSettings）；
+// 布局树、旧键迁移与窗口几何在 WorkspaceIO；主题的落地由宿主在这里调用。
 void Application::LoadWorkspace()
 {
-    bool navigatorCollapsed = m_appUi.navigatorPanel->Collapsed();
-    int navigatorCorner = m_appUi.navigatorPanel->Corner();
-    WorkspaceWindowState window;
-    if (!WorkspaceIO::Load(m_appUi.layoutCtrl, m_state, m_commands, m_canvasFollowPanel,
-                           m_navigatorDocked, navigatorCollapsed, navigatorCorner, window,
-                           m_appUi.themeKind))
+    // 顺序有讲究：先登记绑定，再 Load —— Load 只把文件里的值应用到已有绑定上。
+    // 没有这一步，工具参数、面板开关、颜色这些键读出来也没人接。
+    RegisterEditorSettings(m_settings, m_state, m_appUi, m_canvasFollowPanel, m_navigatorDocked);
+    if (!m_settings.Load(core::WorkspacePath()))
     {
         return;
     }
-    // 配置读回后由宿主把窗口与面板同步到读出的状态。
-    m_appUi.navigatorPanel->SetCollapsed(navigatorCollapsed);
-    m_appUi.navigatorPanel->SetCorner(navigatorCorner);
+
+    WorkspaceWindowState window;
+    if (!WorkspaceIO::Restore(m_settings.Raw(), m_appUi.layoutCtrl, m_state, m_commands,
+                              m_navigatorDocked, window))
+    {
+        return;
+    }
+    // 布局树与窗口几何读回后，由宿主把它们同步到窗口。
     if (window.valid)
     {
         m_savedWindowRect = { static_cast<float>(window.left),
@@ -45,9 +50,11 @@ void Application::SaveWorkspace() const
                    static_cast<int>(rect.Width()), static_cast<int>(rect.Height()),
                    placement.maximized };
     }
-    WorkspaceIO::Save(m_appUi.layoutCtrl, m_appUi.root.get(), m_state, m_commands, m_canvasFollowPanel,
-                      m_navigatorDocked, m_appUi.navigatorPanel->Collapsed(),
-                      m_appUi.navigatorPanel->Corner(), window, m_appUi.themeKind);
+    WorkspaceIO::Store(m_settings.Raw(), m_appUi.layoutCtrl, m_appUi.root.get(), m_commands,
+                       window);
+    // 注册的设置项与工作区键写进同一份配置，最后统一落盘一次：
+    // 既不会出现两处各写一半，也不会把对方刚写的键覆盖掉。
+    m_settings.Save();
 }
 
 } // namespace app

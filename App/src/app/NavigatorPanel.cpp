@@ -26,8 +26,9 @@ gfx::Rect NavigatorPanel::FloatBounds(const gfx::Rect& canvas, float scale) cons
 
     float left = canvas.left + margin;
     float top = canvas.top + margin;
-    if (m_moving)
+    if (m_freeValid)
     {
+        // 拖过之后停在松手处，不再吸附到角。
         left = m_freeX;
         top = m_freeY;
     }
@@ -103,6 +104,14 @@ void NavigatorPanel::SetCollapsed(bool collapsed)
 void NavigatorPanel::SetCorner(int corner)
 {
     m_corner = std::clamp(corner, 0, 3);
+}
+
+void NavigatorPanel::SetFreePosition(float x, float y)
+{
+    m_freeX = x;
+    m_freeY = y;
+    // 读回工作区坐标即视为已自由摆位；画布此时可能还没建好，越界留给 FloatBounds 夹。
+    m_freeValid = true;
 }
 
 bool NavigatorPanel::DoubleClicked(float x, float y, float scale)
@@ -198,6 +207,8 @@ NavigatorPanel::Step NavigatorPanel::PointerMove(float x, float y, const gfx::Re
             const float height = (m_collapsed ? kCollapsedHeight : kHeader + kSize) * scale;
             const float maxLeft = std::max(canvas.left, canvas.right - width);
             const float maxTop = std::max(canvas.top, canvas.bottom - height);
+            // 一旦真的拖动过就改成自由摆位：位置优先于吸附角。
+            m_freeValid = true;
             m_freeX = std::clamp(x - m_grabX, canvas.left, maxLeft);
             m_freeY = std::clamp(y - m_grabY, canvas.top, maxTop);
             step.redraw = true;
@@ -219,13 +230,16 @@ NavigatorPanel::Step NavigatorPanel::PointerUp(const gfx::Rect& canvas, float sc
         const bool moved = m_moving;
         if (moved)
         {
-            // 先按拖动中的自由位置取矩形，再收尾，否则拿到的是旧角位。
+            // 停在松手处：位置就是拖动过程中写入的自由坐标，这里只按当前画布再夹一次，
+            // 免得中途缩放/改窗口后留下越界值。
             const gfx::Rect box = FloatBounds(canvas, scale);
+            m_freeX = box.left;
+            m_freeY = box.top;
+            // 吸附角继续跟着走，作为「清掉坐标配置」时的兜底锚点。
             const bool right = box.left + box.Width() * 0.5f >= canvas.left + canvas.Width() * 0.5f;
             const bool bottom =
                 box.top + box.Height() * 0.5f >= canvas.top + canvas.Height() * 0.5f;
             m_corner = (bottom ? 2 : 0) + (right ? 1 : 0);
-            // 松手吸附到离得最近的画布角，位置随工作区记住。
             m_headerPressed = false;
             m_moving = false;
             step.changed = true;
