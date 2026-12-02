@@ -36,6 +36,11 @@ inline constexpr int kMaxLayerCount = 32;
 // 避免读档路径先分配出编辑器根本装不下的位图。
 inline constexpr int kMaxDocumentExtent = 16384;
 inline constexpr long long kMaxDocumentPixels = 64LL * 1024 * 1024;
+// 新建文档的默认尺寸与打印分辨率：首次运行、或当前没有打开文档时用它预填表单。
+// 之后每次成功新建都会覆盖，持久化由 core::Settings 负责。
+inline constexpr int kDefaultDocumentWidth = 1920;
+inline constexpr int kDefaultDocumentHeight = 1080;
+inline constexpr int kDefaultDocumentResolution = 72;
 
 // ---- 顶栏与工具列 ----
 inline constexpr const wchar_t* kMenuTitles[kMenuCount] = {

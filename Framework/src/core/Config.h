@@ -24,6 +24,9 @@ public:
     void SetFloat(std::wstring_view key, float value);
     void SetBool(std::wstring_view key, bool value);
 
+    // 键存在即返回 true，值为空串也算存在：调用方据此区分「没写过」和「写过空值」。
+    bool Has(std::wstring_view key) const noexcept { return Find(key) != nullptr; }
+
     std::wstring Get(std::wstring_view key, std::wstring_view fallback = std::wstring{}) const;
     int GetInt(std::wstring_view key, int fallback) const;
     float GetFloat(std::wstring_view key, float fallback) const;

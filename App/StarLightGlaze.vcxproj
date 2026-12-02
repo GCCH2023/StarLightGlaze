@@ -82,6 +82,7 @@
     <ClCompile Include="src\pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="src\app\AppSettings.cpp" />
     <ClCompile Include="src\app\Application.cpp" />
     <ClCompile Include="src\app\ApplicationCanvas.cpp" />
     <ClCompile Include="src\app\ApplicationCommands.cpp" />
@@ -151,6 +152,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\pch.h" />
+    <ClInclude Include="src\app\AppSettings.h" />
     <ClInclude Include="src\app\Application.h" />
     <ClInclude Include="src\app\ApplicationInternal.h" />
     <ClInclude Include="src\app\AppMetrics.h" />

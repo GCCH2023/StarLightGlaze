@@ -48,18 +48,11 @@ namespace
     }
 } // namespace
 
-bool WorkspaceIO::Load(ui::LayoutHost& layout, EditorState& state, CommandRegistry& commands,
-                       bool& canvasFollowPanel, bool& navigatorDocked,
-                       bool& navigatorCollapsed, int& navigatorCorner,
-                       WorkspaceWindowState& window, ui::ThemeKind& theme)
+bool WorkspaceIO::Restore(const core::Config& config, ui::LayoutHost& layout, EditorState& state,
+                          CommandRegistry& commands, bool& canvasFollowPanel,
+                          bool& navigatorDocked, bool& navigatorCollapsed, int& navigatorCorner,
+                          WorkspaceWindowState& window, ui::ThemeKind& theme)
 {
-    core::Config config;
-    const std::wstring path = core::WorkspacePath();
-    if (!config.Load(path))
-    {
-        SLG_LOG_WARN("workspace config load failed: {}", core::ToUtf8(path));
-        return false;
-    }
     if (config.Empty())
     {
         SLG_LOG_INFO("workspace config is empty, using defaults");
@@ -216,17 +209,12 @@ bool WorkspaceIO::Load(ui::LayoutHost& layout, EditorState& state, CommandRegist
     return true;
 }
 
-bool WorkspaceIO::Save(const ui::LayoutHost& layout, const ui::Area* root,
-                       const EditorState& state, const CommandRegistry& commands,
-                       bool canvasFollowPanel, bool navigatorDocked, bool navigatorCollapsed,
-                       int navigatorCorner, const WorkspaceWindowState& window,
-                       ui::ThemeKind theme)
+void WorkspaceIO::Store(core::Config& config, const ui::LayoutHost& layout, const ui::Area* root,
+                        const EditorState& state, const CommandRegistry& commands,
+                        bool canvasFollowPanel, bool navigatorDocked, bool navigatorCollapsed,
+                        int navigatorCorner, const WorkspaceWindowState& window,
+                        ui::ThemeKind theme)
 {
-    core::Config config;
-    const std::wstring path = core::WorkspacePath();
-    // 先读回旧文件，保留其它版本写入的键。
-    config.Load(path);
-
     // 落盘前按画布上的实际布局回写一份快照：窗口可能一次都没拖过，布局树里还是
     // 读配置时的原始值（例如旧版本留下的超限尺寸），原样写回就永远收敛不了。
     ui::LayoutNode snapshot = layout.Tree();
@@ -305,13 +293,6 @@ bool WorkspaceIO::Save(const ui::LayoutHost& layout, const ui::Area* root,
         config.SetInt(L"window.height", window.height);
         config.SetBool(L"window.maximized", window.maximized);
     }
-
-    if (!config.Save())
-    {
-        SLG_LOG_WARN("workspace save failed: {}", core::ToUtf8(path));
-        return false;
-    }
-    return true;
 }
 
 } // namespace app
