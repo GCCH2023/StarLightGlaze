@@ -106,6 +106,12 @@ bool Application::OnKeyDown(const ui::KeyInput& in)
         {
             return false;
         }
+        // 调直径手势是模态的：拖动期间 Ctrl+Alt 必然按住，W/S/N 等系统键组合
+        // 不能再去触发菜单焦点或快捷键（否则会在拖动中途关闭、保存或切换文档）。
+        if (m_brushSizeDrag)
+        {
+            return true;
+        }
         // Ctrl+Alt 是应用手势（拖动调笔刷直径等）：此时 Alt 不该把菜单条焦点抢过去，
         // 也不能放回 DefWindowProc，否则系统会把这次按下当成激活菜单。
         if (in.key == ui::key::Alt && in.control)
