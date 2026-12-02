@@ -83,12 +83,14 @@ public:
     int Corner() const { return m_corner; }
     void SetCorner(int corner);
 
-    // 拖动后的自由位置（客户区像素）：一旦设定就优先于吸附角，松手也不再吸回去。
-    // 位置在工作区里记住，所以重启后卡片停在原处；越界由 FloatBounds 夹回画布。
+    // 拖动后的自由位置：一旦设定就优先于吸附角，松手也不再吸回去。
+    // 坐标是「卡片左上角落在画布的百分之几处」，用比例而不是像素记——窗口缩放、
+    // 换 DPI 之后卡片仍停在画布的同一相对位置，不会跟着屏幕尺寸漂移。
+    // 比例与卡片自身尺寸无关，所以折叠/展开也不会让卡片跳一下；越界由 FloatBounds 夹回画布。
     bool FreePlaced() const { return m_freeValid; }
-    float FreeX() const { return m_freeX; }
-    float FreeY() const { return m_freeY; }
-    void SetFreePosition(float x, float y);
+    float FreeAnchorX() const { return m_anchorX; }
+    float FreeAnchorY() const { return m_anchorY; }
+    void SetFreeAnchor(float anchorX, float anchorY);
 
     // 指针三件事：面板自己结算拖动、吸附与折叠，宿主只执行返回的动作。
     Step PointerDown(float x, float y, const gfx::Rect& canvas, float scale);
@@ -119,6 +121,8 @@ private:
         return m_idBase == ui::kNoWidget ? ui::kNoWidget : m_idBase + slot;
     }
     void BeginHeaderDrag(float x, float y, const gfx::Rect& canvas, float scale);
+    // 客户区像素 → 画布比例；画布塌成 0 宽高时给 0，免得除零。
+    void StoreAnchor(float left, float top, const gfx::Rect& canvas);
 
     ui::WidgetId m_idBase = ui::kNoWidget;
     Painter m_painter;
@@ -129,12 +133,13 @@ private:
     bool m_dragging = false;
     // 自由位置是否已生效：拖动过或从工作区读回坐标后为 true，此时 m_corner 只作为兜底。
     bool m_freeValid = false;
+    // 相对位置：卡片左上角在画布宽/高上的占比，0 = 贴左/上，1 = 贴右/下。
+    float m_anchorX = 0.0f;
+    float m_anchorY = 0.0f;
     float m_pressX = 0.0f;
     float m_pressY = 0.0f;
     float m_grabX = 0.0f;
     float m_grabY = 0.0f;
-    float m_freeX = 0.0f;
-    float m_freeY = 0.0f;
     bool m_clickRecorded = false;
     std::chrono::steady_clock::time_point m_lastClick{};
     std::chrono::milliseconds m_doubleClickWindow{ 500 };
