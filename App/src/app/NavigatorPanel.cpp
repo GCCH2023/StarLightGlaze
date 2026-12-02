@@ -28,9 +28,10 @@ gfx::Rect NavigatorPanel::FloatBounds(const gfx::Rect& canvas, float scale) cons
     float top = canvas.top + margin;
     if (m_freeValid)
     {
-        // 拖过之后停在松手处，不再吸附到角。
-        left = m_freeX;
-        top = m_freeY;
+        // 按比例还原：同样的占比在更大的画布上就是更大的偏移，卡片跟着一起缩/放，
+        // 而不是停在原来的像素位置、相对布局越漂越远。
+        left = canvas.left + canvas.Width() * m_anchorX;
+        top = canvas.top + canvas.Height() * m_anchorY;
     }
     else
     {
@@ -106,12 +107,23 @@ void NavigatorPanel::SetCorner(int corner)
     m_corner = std::clamp(corner, 0, 3);
 }
 
-void NavigatorPanel::SetFreePosition(float x, float y)
+void NavigatorPanel::SetFreeAnchor(float anchorX, float anchorY)
 {
-    m_freeX = x;
-    m_freeY = y;
+    m_anchorX = std::clamp(anchorX, 0.0f, 1.0f);
+    m_anchorY = std::clamp(anchorY, 0.0f, 1.0f);
     // 读回工作区坐标即视为已自由摆位；画布此时可能还没建好，越界留给 FloatBounds 夹。
     m_freeValid = true;
+}
+
+void NavigatorPanel::StoreAnchor(float left, float top, const gfx::Rect& canvas)
+{
+    m_freeValid = true;
+    m_anchorX = canvas.Width() > 0.0f
+                    ? std::clamp((left - canvas.left) / canvas.Width(), 0.0f, 1.0f)
+                    : 0.0f;
+    m_anchorY = canvas.Height() > 0.0f
+                    ? std::clamp((top - canvas.top) / canvas.Height(), 0.0f, 1.0f)
+                    : 0.0f;
 }
 
 bool NavigatorPanel::DoubleClicked(float x, float y, float scale)
@@ -207,10 +219,9 @@ NavigatorPanel::Step NavigatorPanel::PointerMove(float x, float y, const gfx::Re
             const float height = (m_collapsed ? kCollapsedHeight : kHeader + kSize) * scale;
             const float maxLeft = std::max(canvas.left, canvas.right - width);
             const float maxTop = std::max(canvas.top, canvas.bottom - height);
-            // 一旦真的拖动过就改成自由摆位：位置优先于吸附角。
-            m_freeValid = true;
-            m_freeX = std::clamp(x - m_grabX, canvas.left, maxLeft);
-            m_freeY = std::clamp(y - m_grabY, canvas.top, maxTop);
+            // 一旦真的拖动过就改成自由摆位：位置优先于吸附角。存的是比例，不是像素。
+            StoreAnchor(std::clamp(x - m_grabX, canvas.left, maxLeft),
+                        std::clamp(y - m_grabY, canvas.top, maxTop), canvas);
             step.redraw = true;
         }
         return step;
@@ -230,11 +241,10 @@ NavigatorPanel::Step NavigatorPanel::PointerUp(const gfx::Rect& canvas, float sc
         const bool moved = m_moving;
         if (moved)
         {
-            // 停在松手处：位置就是拖动过程中写入的自由坐标，这里只按当前画布再夹一次，
-            // 免得中途缩放/改窗口后留下越界值。
+            // 停在松手处：比例在拖动过程中已经写好，这里按当前画布再落一次，
+            // 把「中途缩放/改窗口后被夹回画布内」的结果也记进比例里。
             const gfx::Rect box = FloatBounds(canvas, scale);
-            m_freeX = box.left;
-            m_freeY = box.top;
+            StoreAnchor(box.left, box.top, canvas);
             // 吸附角继续跟着走，作为「清掉坐标配置」时的兜底锚点。
             const bool right = box.left + box.Width() * 0.5f >= canvas.left + canvas.Width() * 0.5f;
             const bool bottom =

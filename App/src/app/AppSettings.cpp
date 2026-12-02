@@ -177,8 +177,11 @@ void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi&
                 navigator.SetCorner(*parsed);
             }
         });
-    // 拖动后的自由位置，写成 "x,y" 两个客户区像素。从未拖动过就写空值——
-    // 空值读回时不算「已摆位」，卡片仍按吸附角定位，不会莫名其妙跳到左上角。
+    // 拖动后的自由位置，写成 "x,y" 两个画布相对比例（0~1）：换窗口大小或 DPI 后卡片
+    // 仍在画布的同一相对位置。从未拖动过就写空值——空值读回时不算「已摆位」，
+    // 卡片仍按吸附角定位，不会莫名其妙跳到左上角。
+    // 旧版这里存的是客户区像素，数值远大于 1；那种值直接丢弃、退回吸附角，
+    // 而吸附角在拖动时就已更新到同一象限，观感基本一致。
     settings.BindCustom(
         L"view.navigatorPos",
         [&navigator]
@@ -187,8 +190,8 @@ void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi&
             {
                 return std::wstring{};
             }
-            return std::format(L"{},{}", core::FormatFloat(navigator.FreeX()),
-                               core::FormatFloat(navigator.FreeY()));
+            return std::format(L"{},{}", core::FormatFloat(navigator.FreeAnchorX()),
+                               core::FormatFloat(navigator.FreeAnchorY()));
         },
         [&navigator](std::wstring_view text)
         {
@@ -199,10 +202,12 @@ void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi&
             }
             const std::optional<float> x = core::ParseFloat(text.substr(0, comma));
             const std::optional<float> y = core::ParseFloat(text.substr(comma + 1));
-            if (x && y)
+            // 比例不会超过 1；超出的只可能是旧版像素坐标，旧值不能直接换算（缺画布尺寸）。
+            if (!x || !y || *x > 1.0f || *y > 1.0f)
             {
-                navigator.SetFreePosition(*x, *y);
+                return;
             }
+            navigator.SetFreeAnchor(*x, *y);
         });
 
     // ---- 主题 ----
