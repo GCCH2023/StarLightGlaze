@@ -885,14 +885,8 @@ void Application::DrawCanvasView()
     }
     if (!HasDocument())
     {
-        // 空白工作区：不画画布，只在画布区中央给一句引导。
-        auto style = m_uiHost.ThemeRef().captionStyle;
-        style.color = m_uiHost.ThemeRef().textSecondary;
-        const std::wstring hint = L"新建或打开文档以开始";
-        const float width = m_uiHost.Text().MeasureWidth(hint, style);
-        const float x = m_canvasBounds.left + (m_canvasBounds.Width() - width) * 0.5f;
-        const float y = m_canvasBounds.top + m_canvasBounds.Height() * 0.5f;
-        m_uiHost.Text().DrawText(m_uiHost.Renderer(), x, y, hint, style);
+        // 空白工作区：不画画布，改画欢迎页（新建 / 打开 / 最近文件）。
+        DrawWelcomeScreen();
         return;
     }
     if (!m_view.IsReady())

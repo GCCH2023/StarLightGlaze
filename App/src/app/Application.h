@@ -225,6 +225,25 @@ private:
     void CenterCanvasDuringSplitterDrag();
     void ToggleCanvasFollowPanel();
     void DrawCanvasView();
+    // 空文档时的欢迎页：标题、新建/打开两个入口，以及最近打开的文件列表。
+    // 布局由 BuildWelcomeLayout 统一产出，绘制与命中读同一份矩形，
+    // 不会出现"画在一处、点在另一处"。
+    struct WelcomeLayout
+    {
+        gfx::Rect card;
+        gfx::Rect titleRect;
+        gfx::Rect subtitleRect;
+        gfx::Rect newAction;
+        gfx::Rect openAction;
+        gfx::Rect sectionHeader;
+        gfx::Rect emptyHint;
+        std::vector<gfx::Rect> rows;
+    };
+    WelcomeLayout BuildWelcomeLayout() const;
+    void DrawWelcomeScreen();
+    bool HandleWelcomePrimaryClick(int x, int y);
+    // 悬停项编码：0 无，1 新建，2 打开，3+i 表示第 i 个最近文件。
+    int WelcomeHoverAt(int x, int y) const;
     bool CanvasContains(int x, int y) const;
     bool HandlePenPointer(const ui::PenPointerInput& in);
     bool CanBeginPenStroke(int x, int y) const;
@@ -1169,6 +1188,8 @@ private:
     int m_cursorX = 0;
     int m_cursorY = 0;
     bool m_cursorInCanvas = false;
+    // 欢迎页当前悬停项，编码见 WelcomeHoverAt；只在无文档时有意义。
+    int m_welcomeHover = 0;
 
     // 应用侧的界面定义与控件状态集中在 AppUi，Application 只读取与编排。
     app::AppUi m_appUi;
