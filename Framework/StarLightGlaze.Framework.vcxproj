@@ -28,7 +28,9 @@
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v143</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
-    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <!-- 不开 /GL：全程序优化会把每个 .obj 变成 IL，链接期再串行重优化一遍，
+         构建时间成倍增长，而 GUI 程序的运行时收益不足 2%。 -->
+    <WholeProgramOptimization>false</WholeProgramOptimization>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
