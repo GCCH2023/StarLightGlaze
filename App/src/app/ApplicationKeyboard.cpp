@@ -135,7 +135,12 @@ ui::CursorKind Application::CursorAt(int x, int y) const
             return ui::CursorKind::Hand;
         }
     }
-    return CanvasContains(x, y) ? ui::CursorKind::Cross : ui::CursorKind::Arrow;
+    if (CanvasContains(x, y))
+    {
+        // 画笔落笔点就是尖端，用新做的窄箭头；其余工具仍需看清坐标，继续用十字。
+        return m_state.activeTool == kToolBrush ? ui::CursorKind::Brush : ui::CursorKind::Cross;
+    }
+    return ui::CursorKind::Arrow;
 }
 
 // 手势进行中的按键：拖拽、选区、形状拖画、形状编辑、曲线、折线。

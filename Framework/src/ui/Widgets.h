@@ -18,6 +18,11 @@ enum class CursorKind
     SizeAll,
     SizeWestEast,
     SizeNorthSouth,
+    // 画笔类工具在画布上用的窄光标：系统箭头去掉箭柄、余下部分闭合成的箭头头部。
+    // 比十字细得多，落笔时不会盖住笔尖附近一两个像素。
+    Brush,
+    // 计数哨兵，不是有效光标。
+    Count,
 };
 
 // ---- 框架自有的控件 id ----

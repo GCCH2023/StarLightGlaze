@@ -65,6 +65,170 @@ std::wstring CompositionString(HIMC context, DWORD kind)
     return value;
 }
 
+// ---- 画笔光标 ------------------------------------------------------------
+// 形状取自系统 IDC_ARROW 的实测轮廓（32×32 像素）：
+//   (0,0) 尖端 → (12,12) 右肩 → (7,13) 箭柄根部 → (0,16.5) 左下角
+// 去掉箭柄后把 (12,12) 与 (0,16.5) 直接连起来闭合，剩下的就是箭头头部。
+// 原版箭头是白填充 + 单像素黑描边，这里照同一套观感重绘，并按 SM_CXCURSOR
+// 的尺寸栅格化：换 DPI 或调指针大小之后重新生成，不用放大位图，边缘始终干净。
+constexpr int kMaxCursorSize = 128;
+// 1bpp 掩码每行按 16 位对齐，最大尺寸下的行宽是固定值。
+constexpr int kMaxMaskStride = ((kMaxCursorSize + 15) / 16) * 2;
+static_assert(kMaxMaskStride == 16);
+
+struct CursorPoint
+{
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+constexpr CursorPoint kBrushCursorShape[] = {
+    { 0.0f, 0.0f },
+    { 12.0f, 12.0f },
+    { 0.0f, 16.5f },
+};
+
+float CrossOf(const CursorPoint& from, const CursorPoint& to, float px, float py)
+{
+    return (to.x - from.x) * (py - from.y) - (to.y - from.y) * (px - from.x);
+}
+
+bool InsideShape(const CursorPoint* shape, size_t count, float px, float py)
+{
+    bool negative = false;
+    bool positive = false;
+    for (size_t i = 0; i < count; ++i)
+    {
+        const float side = CrossOf(shape[i], shape[(i + 1) % count], px, py);
+        negative = negative || side < 0.0f;
+        positive = positive || side > 0.0f;
+        if (negative && positive)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// 到最近一条边的平方距离：只用于和描边宽度比大小，省掉开方。
+float DistanceSquaredToEdges(const CursorPoint* shape, size_t count, float px, float py)
+{
+    float best = 1.0e30f;
+    for (size_t i = 0; i < count; ++i)
+    {
+        const CursorPoint& a = shape[i];
+        const CursorPoint& b = shape[(i + 1) % count];
+        const float dx = b.x - a.x;
+        const float dy = b.y - a.y;
+        const float lengthSquared = dx * dx + dy * dy;
+        float t = lengthSquared > 0.0f ? ((px - a.x) * dx + (py - a.y) * dy) / lengthSquared : 0.0f;
+        t = std::clamp(t, 0.0f, 1.0f);
+        const float qx = a.x + t * dx - px;
+        const float qy = a.y + t * dy - py;
+        best = std::min(best, qx * qx + qy * qy);
+    }
+    return best;
+}
+
+// 生成一张白填充、黑描边的光标位图。热点固定在尖端，落笔点就是箭头尖。
+HCURSOR CreateBrushCursor(int targetSize)
+{
+    const int size = std::clamp(targetSize, 16, kMaxCursorSize);
+    const float scale = static_cast<float>(size) / 32.0f;
+
+    BITMAPINFO header{};
+    header.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    header.bmiHeader.biWidth = size;
+    header.bmiHeader.biHeight = -size; // 负数 = 自上而下，行序与绘制顺序一致
+    header.bmiHeader.biPlanes = 1;
+    header.bmiHeader.biBitCount = 32;
+    header.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = nullptr;
+    HDC screen = GetDC(nullptr);
+    HBITMAP color = CreateDIBSection(screen, &header, DIB_RGB_COLORS, &bits, nullptr, 0);
+    ReleaseDC(nullptr, screen);
+    if (color == nullptr || bits == nullptr)
+    {
+        if (color != nullptr)
+        {
+            DeleteObject(color);
+        }
+        return nullptr;
+    }
+
+    CursorPoint shape[std::size(kBrushCursorShape)];
+    for (size_t i = 0; i < std::size(kBrushCursorShape); ++i)
+    {
+        shape[i] = { kBrushCursorShape[i].x * scale, kBrushCursorShape[i].y * scale };
+    }
+    const float stroke = std::max(1.0f, scale);
+    const float strokeSquared = stroke * stroke;
+
+    // 每像素 4×4 超采样：覆盖数决定 alpha，暗样本过半则算描边。
+    constexpr int kSamples = 4;
+    constexpr int kSamplesSquared = kSamples * kSamples;
+    const int maskStride = ((size + 15) / 16) * 2;
+    std::array<uint8_t, kMaxCursorSize * kMaxMaskStride> mask{};
+    mask.fill(0xFF); // 1 = 透掉背景，先全透明，形内再清零
+
+    auto* pixels = static_cast<uint32_t*>(bits);
+    for (int y = 0; y < size; ++y)
+    {
+        for (int x = 0; x < size; ++x)
+        {
+            int covered = 0;
+            int dark = 0;
+            for (int sy = 0; sy < kSamples; ++sy)
+            {
+                for (int sx = 0; sx < kSamples; ++sx)
+                {
+                    const float px = static_cast<float>(x) + (static_cast<float>(sx) + 0.5f) / kSamples;
+                    const float py = static_cast<float>(y) + (static_cast<float>(sy) + 0.5f) / kSamples;
+                    if (!InsideShape(shape, std::size(shape), px, py))
+                    {
+                        continue;
+                    }
+                    ++covered;
+                    if (DistanceSquaredToEdges(shape, std::size(shape), px, py) < strokeSquared)
+                    {
+                        ++dark;
+                    }
+                }
+            }
+            const size_t offset = static_cast<size_t>(y) * static_cast<size_t>(size) +
+                                  static_cast<size_t>(x);
+            if (covered == 0)
+            {
+                pixels[offset] = 0;
+                continue;
+            }
+            const uint32_t alpha = static_cast<uint32_t>(covered) * 255u / kSamplesSquared;
+            const uint32_t value = dark * 2 >= covered ? 0u : 255u; // 白填充，边上一圈压成黑
+            pixels[offset] = (alpha << 24) | (value << 16) | (value << 8) | value;
+            mask[static_cast<size_t>(y) * static_cast<size_t>(maskStride) +
+                 static_cast<size_t>(x / 8)] &=
+                static_cast<uint8_t>(~(1u << (7 - (x % 8))));
+        }
+    }
+
+    // 单色掩码只给不认 alpha 的旧系统兜底；现系统按 32bpp 的 alpha 混合。
+    HBITMAP maskBitmap = CreateBitmap(size, size, 1, 1, mask.data());
+    ICONINFO icon{};
+    icon.fIcon = FALSE;
+    icon.xHotspot = 0;
+    icon.yHotspot = 0;
+    icon.hbmMask = maskBitmap;
+    icon.hbmColor = color;
+    HCURSOR cursor = maskBitmap != nullptr ? CreateIconIndirect(&icon) : nullptr;
+    if (maskBitmap != nullptr)
+    {
+        DeleteObject(maskBitmap);
+    }
+    DeleteObject(color);
+    return cursor;
+}
+
 } // namespace
 
 intptr_t DispatchWindowMessage(Win32WindowHost& host, uint32_t message,
@@ -84,6 +248,42 @@ struct Win32WindowHost::State
         cursors[static_cast<size_t>(CursorKind::SizeAll)] = LoadCursorW(nullptr, IDC_SIZEALL);
         cursors[static_cast<size_t>(CursorKind::SizeWestEast)] = LoadCursorW(nullptr, IDC_SIZEWE);
         cursors[static_cast<size_t>(CursorKind::SizeNorthSouth)] = LoadCursorW(nullptr, IDC_SIZENS);
+        RebuildBrushCursor();
+    }
+
+    ~State()
+    {
+        if (brushCursor != nullptr)
+        {
+            DestroyCursor(brushCursor);
+        }
+    }
+
+    State(const State&) = delete;
+    State& operator=(const State&) = delete;
+
+    // 自定义光标只在自己手里，销毁时要还；系统光标是共享资源，不能 DestroyCursor。
+    void RebuildBrushCursor()
+    {
+        HCURSOR next = CreateBrushCursor(GetSystemMetrics(SM_CXCURSOR));
+        if (next == nullptr)
+        {
+            // 生成失败就退回系统箭头，至少不是一个空光标句柄。
+            cursors[static_cast<size_t>(CursorKind::Brush)] =
+                cursors[static_cast<size_t>(CursorKind::Arrow)];
+            return;
+        }
+        if (brushCursor != nullptr)
+        {
+            // 正显示着的光标先摘下来再销毁，避免系统还引用着它。
+            if (GetCursor() == brushCursor)
+            {
+                SetCursor(cursors[static_cast<size_t>(CursorKind::Arrow)]);
+            }
+            DestroyCursor(brushCursor);
+        }
+        brushCursor = next;
+        cursors[static_cast<size_t>(CursorKind::Brush)] = next;
     }
 
     WindowHostDelegate& delegate;
@@ -98,7 +298,8 @@ struct Win32WindowHost::State
     // 正在执行自己的 ReleaseCapture：系统会同步回送 WM_CAPTURECHANGED，
     // 用它把「我们主动放手」与「被别的窗口抢走」区分开。
     bool selfRelease = false;
-    std::array<HCURSOR, static_cast<size_t>(CursorKind::SizeNorthSouth) + 1> cursors{};
+    HCURSOR brushCursor = nullptr;
+    std::array<HCURSOR, static_cast<size_t>(CursorKind::Count)> cursors{};
 };
 
 Win32WindowHost::Win32WindowHost(WindowHostDelegate& delegate)
@@ -515,6 +716,8 @@ intptr_t Win32WindowHost::Dispatch(uint32_t messageValue, uintptr_t wParamValue,
     case WM_DPICHANGED:
     {
         state.dpi = LOWORD(wParam);
+        // 指针尺寸跟着 DPI 走，自定义光标要按新尺寸重画，否则会比系统箭头小一圈。
+        state.RebuildBrushCursor();
         const RECT& suggested = *reinterpret_cast<const RECT*>(lParam);
         delegate.OnDpiChanged(state.dpi,
                               { static_cast<float>(suggested.left),
