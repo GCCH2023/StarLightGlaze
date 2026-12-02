@@ -404,10 +404,10 @@ private:
     // 半径按比例步进（ratio>1 变大），夹在 kMinBrushRadius..kMaxBrushRadius，
     // 并反算回滑杆位置，保证快捷键与滑杆始终指同一个值。
     void StepBrushSize(float ratio);
-    // Ctrl+Alt+左键横向拖动调笔刷直径：按下点与按下时的半径做锚，
-    // 位移按总距离换算，拖回起点能精确复原，来回拖不累积误差。
+    // Ctrl+Alt+左键拖动调笔刷直径：按下点固定为圆心，光标到圆心的距离就是半径，
+    // 圆环因此不跟光标平移，而是随光标拉伸。
     bool BeginBrushSizeDrag(int x, int y);
-    bool UpdateBrushSizeDrag(int x);
+    bool UpdateBrushSizeDrag(int x, int y);
     void EndBrushSizeDrag();
 
     // ---- 面板滚动 ----
@@ -1201,10 +1201,12 @@ private:
     int m_cursorX = 0;
     int m_cursorY = 0;
     bool m_cursorInCanvas = false;
-    // Ctrl+Alt+左键横向拖动调直径：起点、起始半径与“是否已越过死区”都记在这里。
+    // Ctrl+Alt+左键拖动调直径：按下点是圆心，光标到圆心的距离就是新半径。
+    // 这里记圆心、按下时的半径（Esc 回滚用）与“是否已越过起手死区”。
     bool m_brushSizeDrag = false;
     bool m_brushSizeDragMoved = false;
     int m_brushSizeDragX = 0;
+    int m_brushSizeDragY = 0;
     float m_brushSizeDragRadius = 0.0f;
     // 欢迎页当前悬停项，编码见 WelcomeHoverAt；只在无文档时有意义。
     int m_welcomeHover = 0;

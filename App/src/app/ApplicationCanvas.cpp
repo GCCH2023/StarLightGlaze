@@ -1003,17 +1003,24 @@ void Application::DrawCanvasView()
     DrawPolylineOverlay();
     DrawNavigator();
 
-    if (m_cursorInCanvas && !NavigatorContains(m_cursorX, m_cursorY) &&
-        (m_state.activeTool == kToolBrush || m_state.activeTool == kToolEraser ||
-         m_state.activeTool == kToolLine || m_state.activeTool == kToolRect ||
-         m_state.activeTool == kToolEllipse || m_state.activeTool == kToolCurve ||
-         m_state.activeTool == kToolPolyline))
+    // 调直径时圆环固定在按下点（圆心不动、半径跟着光标），其它时候跟着光标走。
+    const bool sizing = m_brushSizeDrag;
+    const bool ringTool =
+        m_state.activeTool == kToolBrush || m_state.activeTool == kToolEraser ||
+        m_state.activeTool == kToolLine || m_state.activeTool == kToolRect ||
+        m_state.activeTool == kToolEllipse || m_state.activeTool == kToolCurve ||
+        m_state.activeTool == kToolPolyline;
+    if (sizing ||
+        (m_cursorInCanvas && !NavigatorContains(m_cursorX, m_cursorY) && ringTool))
     {
         const float radius = m_brush.radius * m_view.zoom;
-        if (radius >= 2.0f)
+        // 调直径时圆圈就是唯一的反馈，半径再小也要画出来，光标才总是贴得住圆周。
+        if (radius >= 2.0f || sizing)
         {
-            const float centerX = static_cast<float>(m_cursorX);
-            const float centerY = static_cast<float>(m_cursorY);
+            const float centerX =
+                sizing ? static_cast<float>(m_brushSizeDragX) : static_cast<float>(m_cursorX);
+            const float centerY =
+                sizing ? static_cast<float>(m_brushSizeDragY) : static_cast<float>(m_cursorY);
             const gfx::Rect ring{ centerX - radius, centerY - radius,
                                   centerX + radius, centerY + radius };
             const float thickness = std::max(1.0f, scale);

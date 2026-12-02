@@ -23,10 +23,9 @@ namespace app
 namespace
 {
 
-// Ctrl+Alt 拖动调笔刷直径：每 90 DIP 横向位移让直径翻倍，2→80 全程约 480 DIP，
-// 一次手腕行程刚好走完；按 DIP 定标，高分屏上不会变得“拖不动”。
-constexpr float kBrushDragDoublingDips = 90.0f;
-// 起手死区：位移不超过这个值不算拖动，免得手一抖就把直径改了。
+// Ctrl+Alt 拖动调直径：按下点是圆心，光标到圆心的距离就是新半径，
+// 圆规式的一对一手感——屏幕上看到的圆周永远穿过光标，不用猜拖了多少。
+// 起手死区按 DIP 计，高分屏上不会因为手一抖就立刻改掉半径。
 constexpr float kBrushDragDeadZoneDips = 4.0f;
 
 } // namespace
@@ -44,7 +43,7 @@ bool Application::HandlePointerMove(const ui::PointerInput& in)
     }
 
     // 调直径期间独占移动：不落到画笔、面板 hover 或滚轮分支上。
-    if (UpdateBrushSizeDrag(x))
+    if (UpdateBrushSizeDrag(x, y))
     {
         return true;
     }
@@ -902,6 +901,7 @@ bool Application::BeginBrushSizeDrag(int x, int y)
     m_brushSizeDrag = true;
     m_brushSizeDragMoved = false;
     m_brushSizeDragX = x;
+    m_brushSizeDragY = y;
     m_brushSizeDragRadius = m_brush.radius;
     m_uiHost.Widgets().SetPressed(ui::kNoWidget);
     m_uiHost.Widgets().SetFocused(ui::kNoWidget);
@@ -910,27 +910,34 @@ bool Application::BeginBrushSizeDrag(int x, int y)
     return true;
 }
 
-bool Application::UpdateBrushSizeDrag(int x)
+bool Application::UpdateBrushSizeDrag(int x, int y)
 {
     if (!m_brushSizeDrag)
     {
         return false;
     }
 
+    // 拖出画布也继续调：这里自己维护“是否在画布内”，松手后圆环不会留在旧位置。
+    m_cursorInCanvas = CanvasContains(x, y);
+
     const float scale = std::max(1.0f, m_uiHost.DpiScale());
     const float dx = static_cast<float>(x - m_brushSizeDragX);
+    const float dy = static_cast<float>(y - m_brushSizeDragY);
+    const float distance = std::sqrt(dx * dx + dy * dy);
     if (!m_brushSizeDragMoved)
     {
-        if (std::abs(dx) < kBrushDragDeadZoneDips * scale)
+        if (distance < kBrushDragDeadZoneDips * scale)
         {
             return true;
         }
         m_brushSizeDragMoved = true;
     }
 
-    // 以按下时的半径为锚、按总位移换算：右拖变大、左拖变小；
-    // 拖回起点就是原值，来回拖也不累积误差。
-    SetBrushRadius(m_brushSizeDragRadius * std::exp2(dx / (kBrushDragDoublingDips * scale)));
+    // 半径就是光标到圆心的距离，再按缩放折算回文档像素：
+    // 圆环在屏幕上的半径 = radius × zoom = 这段距离，光标因此始终落在圆周上。
+    // 旋转与镜像都是等距变换，距离不用管画布朝向。
+    const float zoom = m_view.IsReady() ? std::max(m_view.zoom, 1e-4f) : 1.0f;
+    SetBrushRadius(distance / zoom);
     return true;
 }
 

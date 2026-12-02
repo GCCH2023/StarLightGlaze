@@ -20,6 +20,12 @@ namespace app
 
 ui::CursorKind Application::CursorAt(int x, int y) const
 {
+    // 调直径时鼠标是独占的，可能已经拖到画布外或面板上；光标方向又随拖动变化，
+    // 统一给中性的十字，不让面板或分割条的指针把它盖掉。
+    if (m_brushSizeDrag)
+    {
+        return ui::CursorKind::Cross;
+    }
     if (m_appUi.keymap.IsOpen())
     {
         return m_appUi.keymap.IsOverFilter(static_cast<float>(x), static_cast<float>(y))
@@ -137,11 +143,6 @@ ui::CursorKind Application::CursorAt(int x, int y) const
     }
     if (CanvasContains(x, y))
     {
-        // 正在横向调直径：给左右箭头提示，松手恢复画笔箭头。
-        if (m_brushSizeDrag)
-        {
-            return ui::CursorKind::SizeWestEast;
-        }
         // 画笔落笔点就是尖端，用新做的窄箭头；其余工具仍需看清坐标，继续用十字。
         return m_state.activeTool == kToolBrush ? ui::CursorKind::Brush : ui::CursorKind::Cross;
     }
