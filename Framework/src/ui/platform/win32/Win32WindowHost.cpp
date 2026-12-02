@@ -66,11 +66,37 @@ std::wstring CompositionString(HIMC context, DWORD kind)
 }
 
 // ---- 画笔光标 ------------------------------------------------------------
-// 形状取自系统 IDC_ARROW 的实测轮廓（32×32 像素）：
-//   (0,0) 尖端 → (12,12) 右肩 → (7,13) 箭柄根部 → (0,16.5) 左下角
-// 去掉箭柄后把 (12,12) 与 (0,16.5) 直接连起来闭合，剩下的就是箭头头部。
-// 原版箭头是白填充 + 单像素黑描边，这里照同一套观感重绘，并按 SM_CXCURSOR
-// 的尺寸栅格化：换 DPI 或调指针大小之后重新生成，不用放大位图，边缘始终干净。
+// 【要改形状就只改下面这个 kBrushCursorShape 表，别的地方不用动。】
+//
+// 坐标系：32 × 32 的设计网格，(0,0) 在左上角、同时就是热点（落笔点），
+// 右下方向为正。程序按 SM_CXCURSOR（系统指针尺寸）等比放大后重新栅格化，
+// 所以这里只管把形状在 32 × 32 里画准，换 DPI 不会变糊。
+//
+// 参照对象是系统箭头 IDC_ARROW。以下是它的实测轮廓（32 × 32，'#' = 不透明），
+// 改图时对着这张表找点：
+//
+//    y | 像素
+//    0 | #...............................   尖端 (0,0)
+//    1 | ##..............................
+//    2 | #.#.............................
+//    3 | #..#............................
+//    .. | ...（左边界 x=0；右侧是 45° 斜边，逐行外扩）
+//   11 | ############....................   斜边走到 x≈12
+//   12 | ############....................   右肩 (12,12)
+//   13 | ########........................   内折点 (7,13) ← 箭柄从这里往右下伸
+//   14 | ####.####.......................   左边：头部继续收窄   右边：箭柄
+//   15 | ###..####.......................
+//   16 | ##....####......................   箭柄一直伸到 (9,18) 附近
+//   17 | ......####......................
+//
+// 原图是「箭头头部 + 一根往右下斜的箭柄」。当前形状的做法是：去掉箭柄，
+// 把右肩 (12,12) 与左下角 (0,16.5) 用一条直线连起来闭合，只剩头部。
+//
+// 编辑约定：
+//   - 顶点沿轮廓走一圈即可，顺时针、逆时针都接受；
+//   - 可以随便加点（不限于三个），内部判定用奇偶规则，凹多边形也支持，
+//     想保留箭柄根部的内折、或者做带凹口的形状都没问题；
+//   - 坐标可以带小数（例如 0.5），会按灰度边缘抗锯齿，不必强求整数。
 constexpr int kMaxCursorSize = 128;
 // 1bpp 掩码每行按 16 位对齐，最大尺寸下的行宽是固定值。
 constexpr int kMaxMaskStride = ((kMaxCursorSize + 15) / 16) * 2;
@@ -83,31 +109,32 @@ struct CursorPoint
 };
 
 constexpr CursorPoint kBrushCursorShape[] = {
-    { 0.0f, 0.0f },
-    { 12.0f, 12.0f },
-    { 0.0f, 16.5f },
+    { 0.0f, 0.0f },    // 尖端 / 热点
+    { 12.0f, 12.0f },  // 右肩
+    { 0.0f, 16.5f },   // 左下角，与右肩连成斜边闭合
 };
 
-float CrossOf(const CursorPoint& from, const CursorPoint& to, float px, float py)
-{
-    return (to.x - from.x) * (py - from.y) - (to.y - from.y) * (px - from.x);
-}
-
+// 奇偶规则（射线法）：横向扫描线穿过多少条边，奇数即在形内。
+// 三角形与凹多边形都适用，不会像逐边同号判定那样把凹口误判成外部。
 bool InsideShape(const CursorPoint* shape, size_t count, float px, float py)
 {
-    bool negative = false;
-    bool positive = false;
-    for (size_t i = 0; i < count; ++i)
+    bool inside = false;
+    for (size_t i = 0, previous = count - 1; i < count; previous = i++)
     {
-        const float side = CrossOf(shape[i], shape[(i + 1) % count], px, py);
-        negative = negative || side < 0.0f;
-        positive = positive || side > 0.0f;
-        if (negative && positive)
+        const CursorPoint& a = shape[i];
+        const CursorPoint& b = shape[previous];
+        // 水平边不参与交点计数；用 > 号保证顶点只被数一次。
+        if ((a.y > py) == (b.y > py))
         {
-            return false;
+            continue;
+        }
+        const float crossing = a.x + (py - a.y) * (b.x - a.x) / (b.y - a.y);
+        if (px < crossing)
+        {
+            inside = !inside;
         }
     }
-    return true;
+    return inside;
 }
 
 // 到最近一条边的平方距离：只用于和描边宽度比大小，省掉开方。
