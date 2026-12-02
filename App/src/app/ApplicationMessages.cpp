@@ -71,6 +71,18 @@ void Application::OnCaptureLost()
     HandlePointerCaptureChanged();
 }
 
+void Application::OnCaptureReleased()
+{
+    // 自己放掉捕获：发起方已经在自己的流程里把会话收好了，这里不能重扫一遍
+    // （那会把刚要结束的笔画、拖拽、弹层当成意外中断再处理一次）。只兜掉可能
+    // 与捕获一起残留的按下态，避免控件一直亮着。
+    if (m_uiHost.Widgets().Pressed() != ui::kNoWidget)
+    {
+        m_uiHost.Widgets().SetPressed(ui::kNoWidget);
+        Invalidate();
+    }
+}
+
 bool Application::OnPenPointer(const ui::PenPointerInput& in)
 {
     return HandlePenPointer(in);

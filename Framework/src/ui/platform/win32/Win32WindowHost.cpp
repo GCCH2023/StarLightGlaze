@@ -95,6 +95,9 @@ struct Win32WindowHost::State
     int minClientHeight = 480;
     bool startMaximized = false;
     bool trackingMouse = false;
+    // 正在执行自己的 ReleaseCapture：系统会同步回送 WM_CAPTURECHANGED，
+    // 用它把「我们主动放手」与「被别的窗口抢走」区分开。
+    bool selfRelease = false;
     std::array<HCURSOR, static_cast<size_t>(CursorKind::SizeNorthSouth) + 1> cursors{};
 };
 
@@ -350,7 +353,11 @@ void Win32WindowHost::Capture(bool enabled)
     }
     else if (GetCapture() == m_state->window)
     {
+        // ReleaseCapture 是同步的：WM_CAPTURECHANGED 会在这一行里就回到 Dispatch。
+        // 调用方此刻正站在自己的收尾流程里，先立个旗子，别让对方当成「被抢走」。
+        m_state->selfRelease = true;
         ReleaseCapture();
+        m_state->selfRelease = false;
     }
 }
 
@@ -658,7 +665,20 @@ intptr_t Win32WindowHost::Dispatch(uint32_t messageValue, uintptr_t wParamValue,
     }
 
     case WM_CAPTURECHANGED:
-        delegate.OnCaptureLost();
+        // 只有「别人拿走捕获」才算丢失。自己 ReleaseCapture 也会走到这里，而且是在
+        // 调用方的收尾代码中途同步重入——再按「被抢走」扫一遍会话，会把刚要结束的
+        // 笔画、拖拽、弹层当成意外中断再结算/作废一次。这类主动放手由调用方自己收尾。
+        // 判别不能用 lParam。实测：lParam 是「拿到捕获的窗口」，自己 ReleaseCapture 时为
+        // NULL；但 NULL 不能反推成「自己放的」——系统单方面收走捕获时同样可能没有接手
+        // 窗口，那些情况仍然要扫一遍会话。
+        if (state.selfRelease)
+        {
+            delegate.OnCaptureReleased();
+        }
+        else
+        {
+            delegate.OnCaptureLost();
+        }
         return 0;
 
     case WM_CANCELMODE:

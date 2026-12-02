@@ -114,6 +114,7 @@ private:
     bool OnPointerUp(const ui::PointerInput& in) override;
     void OnPointerCancel() override;
     void OnCaptureLost() override;
+    void OnCaptureReleased() override;
     bool OnPenPointer(const ui::PenPointerInput& in) override;
     bool OnKeyDown(const ui::KeyInput& in) override;
     bool OnKeyUp(const ui::KeyInput& in) override;

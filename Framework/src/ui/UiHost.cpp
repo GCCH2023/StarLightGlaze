@@ -373,6 +373,14 @@ void UiHost::OnCaptureLost()
     }
 }
 
+void UiHost::OnCaptureReleased()
+{
+    if (m_app != nullptr)
+    {
+        m_app->OnCaptureReleased();
+    }
+}
+
 bool UiHost::OnPenPointer(const PenPointerInput& in)
 {
     return m_app != nullptr && m_app->OnPenPointer(in);

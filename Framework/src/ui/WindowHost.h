@@ -88,7 +88,11 @@ public:
     virtual bool OnPointerDown(const PointerInput&) { return false; }
     virtual bool OnPointerUp(const PointerInput&) { return false; }
     virtual void OnPointerCancel() {}
+    // 捕获被别的窗口拿走：进行中的交互要按"意外中断"收尾。
     virtual void OnCaptureLost() {}
+    // 宿主自己调 Capture(false) 放掉捕获：发起方正在自己的流程里收尾，
+    // 这里只做轻量清理（例如清掉残留的按下态），不能重扫会话。
+    virtual void OnCaptureReleased() {}
     virtual bool OnPenPointer(const PenPointerInput&) { return false; }
 
     virtual bool OnKeyDown(const KeyInput&) { return false; }
