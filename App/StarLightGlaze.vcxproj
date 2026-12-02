@@ -60,12 +60,6 @@
       <AdditionalLibraryDirectories>$(SolutionDir)build\$(Platform)\$(Configuration)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>StarLightGlaze.Framework.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;dwrite.lib;windowscodecs.lib;shell32.lib;ole32.lib;user32.lib;gdi32.lib;imm32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
-    <!-- 画笔光标资源：把 assets\cursors 下的 .cur 放到 exe 同级目录。
-         换图后重新构建即可生效，不用改代码。 -->
-    <PostBuildEvent>
-      <Command>if not exist "$(OutDir)cursors" mkdir "$(OutDir)cursors"&#xD;&#xA;copy /Y "$(ProjectDir)..\assets\cursors\brush.cur" "$(OutDir)cursors\brush.cur"</Command>
-      <Message>复制光标资源到输出目录</Message>
-    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
@@ -217,11 +211,6 @@
     <ClInclude Include="src\paint\SelectionMask.h" />
     <ClInclude Include="src\paint\TextRaster.h" />
     <ClInclude Include="src\paint\TextureMap.h" />
-  </ItemGroup>
-  <ItemGroup>
-    <!-- 画笔光标：系统箭头 aero_arrow.cur 的副本，按需要改这一个文件。
-         构建时由上面 ItemDefinitionGroup 里的 PostBuildEvent 复制到输出目录。 -->
-    <None Include="..\assets\cursors\brush.cur" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Framework\StarLightGlaze.Framework.vcxproj">

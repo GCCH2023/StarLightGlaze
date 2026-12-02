@@ -229,36 +229,6 @@ HCURSOR CreateBrushCursor(int targetSize)
     return cursor;
 }
 
-// 画笔光标优先读 exe 旁边的 cursors\brush.cur：换图只要替换这个文件，
-// 不用动代码。文件缺失或损坏时退回上面的矢量重绘，功能不会因此不可用。
-// 文件本身是系统箭头的副本（assets/cursors/brush.cur，含 32~128 五档尺寸），
-// 由构建脚本复制到输出目录。
-HCURSOR LoadBrushCursorFile()
-{
-    wchar_t module[MAX_PATH]{};
-    if (GetModuleFileNameW(nullptr, module, MAX_PATH) == 0)
-    {
-        return nullptr;
-    }
-    std::wstring path(module);
-    const size_t slash = path.find_last_of(L"\\/");
-    if (slash == std::wstring::npos)
-    {
-        return nullptr;
-    }
-    path.resize(slash);
-    path += L"\\cursors\\brush.cur";
-    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
-    {
-        return nullptr;
-    }
-    // .cur 一般带多档尺寸，按当前系统指针大小挑最接近的那一层，
-    // 免得高 DPI 下用 32×32 那层放大成糊的。
-    const int size = GetSystemMetrics(SM_CXCURSOR);
-    return static_cast<HCURSOR>(
-        LoadImageW(nullptr, path.c_str(), IMAGE_CURSOR, size, size, LR_LOADFROMFILE));
-}
-
 } // namespace
 
 intptr_t DispatchWindowMessage(Win32WindowHost& host, uint32_t message,
@@ -295,12 +265,7 @@ struct Win32WindowHost::State
     // 自定义光标只在自己手里，销毁时要还；系统光标是共享资源，不能 DestroyCursor。
     void RebuildBrushCursor()
     {
-        // 先认文件，再退回矢量重绘：美术换了图不必改代码，代码里也留着兜底。
-        HCURSOR next = LoadBrushCursorFile();
-        if (next == nullptr)
-        {
-            next = CreateBrushCursor(GetSystemMetrics(SM_CXCURSOR));
-        }
+        HCURSOR next = CreateBrushCursor(GetSystemMetrics(SM_CXCURSOR));
         if (next == nullptr)
         {
             // 生成失败就退回系统箭头，至少不是一个空光标句柄。
