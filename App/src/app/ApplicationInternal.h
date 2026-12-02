@@ -79,6 +79,7 @@ namespace app
     // 预设尺寸以像素为单位；下标 0 是「自定义」，不携带尺寸。
     inline constexpr NewDocSizePreset kNewDocSizePresets[] = {
         { L"自定义", 0, 0 },
+        { L"512 × 512", 512, 512 },
         { L"640 × 480", 640, 480 },
         { L"800 × 600", 800, 600 },
         { L"1024 × 768", 1024, 768 },
