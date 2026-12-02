@@ -28,7 +28,9 @@
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v143</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
-    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <!-- 不开 /GL：全程序优化会把每个 .obj 变成 IL，链接期再串行重优化一遍，
+         构建时间成倍增长，而 GUI 程序的运行时收益不足 2%。 -->
+    <WholeProgramOptimization>false</WholeProgramOptimization>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
@@ -43,7 +45,10 @@
       <SDLCheck>true</SDLCheck>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <!-- 强制包含：不必给每个 .cpp 手写 #include "pch.h"，新增源文件自动生效。 -->
+      <ForcedIncludeFiles>pch.h</ForcedIncludeFiles>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalIncludeDirectories>$(ProjectDir)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;_WIN32_WINNT=0x0A00;WINVER=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -72,6 +77,10 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <!-- 唯一带 /Yc 的编译单元：由它生成 pch，其余文件都是 /Yu。 -->
+    <ClCompile Include="src\pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="src\core\Config.cpp" />
     <ClCompile Include="src\core\Log.cpp" />
     <ClCompile Include="src\core\platform\win32\Clock.cpp" />
@@ -132,6 +141,7 @@
     <ClCompile Include="src\ui\ValueScale.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\pch.h" />
     <ClInclude Include="src\core\Clock.h" />
     <ClInclude Include="src\core\Config.h" />
     <ClInclude Include="src\core\FileSystem.h" />
