@@ -20,3 +20,12 @@ target_include_directories(StarLightGlaze PRIVATE
 target_link_libraries(StarLightGlaze PRIVATE
     StarLightGlazeFramework
     windowscodecs)
+
+# 画笔光标资源：复制到 exe 同级目录，和 vcxproj 的 PostBuildEvent 保持一致。
+# 换图后重新构建即可生效，不用改代码。
+add_custom_command(TARGET StarLightGlaze POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:StarLightGlaze>/cursors"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/../assets/cursors/brush.cur"
+            "$<TARGET_FILE_DIR:StarLightGlaze>/cursors/brush.cur"
+    VERBATIM)
