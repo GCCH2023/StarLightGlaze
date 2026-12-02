@@ -134,6 +134,7 @@ private:
     bool OnPointerUp(const PointerInput& in) override { return HandlePointerUp(in); }
     void OnPointerCancel() override;
     void OnCaptureLost() override;
+    void OnCaptureReleased() override;
     bool OnPenPointer(const PenPointerInput& in) override;
     bool OnKeyDown(const KeyInput& in) override;
     bool OnKeyUp(const KeyInput& in) override;
