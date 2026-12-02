@@ -11,6 +11,7 @@
 #include "paint/ImageFilter.h"
 
 #include <algorithm>
+#include <format>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -157,7 +158,8 @@ void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi&
         });
 
     // ---- 导航器浮出卡片 ----
-    // 位置与停靠由布局树和宿主记录，这里只补「折叠」与「吸附角」两项自身状态。
+    // 停靠与否由宿主的 view.navigatorDocked 与布局树记录；卡片自身要记的是
+    // 「停在哪（自由坐标，没拖动过则退回吸附角）」与「是否折叠」。
     NavigatorPanel& navigator = *ui.navigatorPanel;
     settings.BindCustom(
         L"view.navigatorCollapsed",
@@ -173,6 +175,33 @@ void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi&
             if (const std::optional<int> parsed = core::ParseInt(text))
             {
                 navigator.SetCorner(*parsed);
+            }
+        });
+    // 拖动后的自由位置，写成 "x,y" 两个客户区像素。从未拖动过就写空值——
+    // 空值读回时不算「已摆位」，卡片仍按吸附角定位，不会莫名其妙跳到左上角。
+    settings.BindCustom(
+        L"view.navigatorPos",
+        [&navigator]
+        {
+            if (!navigator.FreePlaced())
+            {
+                return std::wstring{};
+            }
+            return std::format(L"{},{}", core::FormatFloat(navigator.FreeX()),
+                               core::FormatFloat(navigator.FreeY()));
+        },
+        [&navigator](std::wstring_view text)
+        {
+            const size_t comma = text.find(L',');
+            if (comma == std::wstring_view::npos)
+            {
+                return;
+            }
+            const std::optional<float> x = core::ParseFloat(text.substr(0, comma));
+            const std::optional<float> y = core::ParseFloat(text.substr(comma + 1));
+            if (x && y)
+            {
+                navigator.SetFreePosition(*x, *y);
             }
         });
 

@@ -79,9 +79,16 @@ public:
 
     bool Collapsed() const { return m_collapsed; }
     void SetCollapsed(bool collapsed);
-    // 吸附角：0 左上、1 右上、2 左下、3 右下。
+    // 吸附角：0 左上、1 右上、2 左下、3 右下。只在「从未拖动过」时作为初始位置。
     int Corner() const { return m_corner; }
     void SetCorner(int corner);
+
+    // 拖动后的自由位置（客户区像素）：一旦设定就优先于吸附角，松手也不再吸回去。
+    // 位置在工作区里记住，所以重启后卡片停在原处；越界由 FloatBounds 夹回画布。
+    bool FreePlaced() const { return m_freeValid; }
+    float FreeX() const { return m_freeX; }
+    float FreeY() const { return m_freeY; }
+    void SetFreePosition(float x, float y);
 
     // 指针三件事：面板自己结算拖动、吸附与折叠，宿主只执行返回的动作。
     Step PointerDown(float x, float y, const gfx::Rect& canvas, float scale);
@@ -120,6 +127,8 @@ private:
     bool m_headerPressed = false;
     bool m_moving = false;
     bool m_dragging = false;
+    // 自由位置是否已生效：拖动过或从工作区读回坐标后为 true，此时 m_corner 只作为兜底。
+    bool m_freeValid = false;
     float m_pressX = 0.0f;
     float m_pressY = 0.0f;
     float m_grabX = 0.0f;
