@@ -121,8 +121,8 @@ struct CursorPoint
 constexpr CursorPoint kBrushCursorShape[] = {
     { 0.0f, 0.0f },    // 尖端 / 热点
     { 12.0f, 12.0f },  // 右肩
-    { 7.0f, 13.0f },   // 内折点（凹点）：原箭头箭柄的根部，去掉箭柄时留作凹口
-    { 0.0f, 16.5f },   // 左下角，由竖边回到尖端闭合
+    { 6.0f, 12.0f },   // 内折点（凹点）：原箭头箭柄的根部，去掉箭柄时留作凹口
+    { 0.0f, 16.0f },   // 左下角，由竖边回到尖端闭合
 };
 
 // 奇偶规则（射线法）：横向扫描线穿过多少条边，奇数即在形内。
@@ -317,7 +317,9 @@ struct Win32WindowHost::State
     // 自定义光标只在自己手里，销毁时要还；系统光标是共享资源，不能 DestroyCursor。
     void RebuildBrushCursor()
     {
-        HCURSOR next = CreateBrushCursor(GetSystemMetrics(SM_CXCURSOR));
+        // 用窗口所在显示器的 DPI 取指针尺寸：GetSystemMetrics 只反映系统 DPI，
+        // 多显示器下会把自定义光标画得比系统箭头小一圈。
+        HCURSOR next = CreateBrushCursor(GetSystemMetricsForDpi(SM_CXCURSOR, dpi));
         if (next == nullptr)
         {
             // 生成失败就退回系统箭头，至少不是一个空光标句柄。
