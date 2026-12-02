@@ -5,13 +5,17 @@
 #include "app/ColorText.h"
 #include "app/DocumentDialogs.h"
 #include "app/EditorState.h"
+#include "app/NavigatorPanel.h"
 #include "app/ToolState.h"
 #include "core/Settings.h"
 #include "paint/ImageFilter.h"
 
 #include <algorithm>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace app
 {
@@ -37,9 +41,48 @@ void BindNumberField(core::Settings& settings, std::wstring_view key, ui::Number
             }
         });
 }
+
+// 色板整表存成一个值，项之间用逗号分隔（颜色文本本身不含逗号）。
+// 旧版本写成 color.palette.count + color.palette.N 两项，由 WorkspaceIO::Restore 迁移。
+std::wstring FormatPalette(const std::vector<gfx::Color>& swatches)
+{
+    std::wstring text;
+    for (size_t index = 0; index < swatches.size(); ++index)
+    {
+        if (index != 0)
+        {
+            text += L',';
+        }
+        text += FormatColor(swatches[index]);
+    }
+    return text;
+}
+
+std::vector<gfx::Color> ParsePalette(std::wstring_view text)
+{
+    std::vector<gfx::Color> swatches;
+    size_t start = 0;
+    while (start < text.size() && static_cast<int>(swatches.size()) < ui::kPaletteCapacity)
+    {
+        size_t end = text.find(L',', start);
+        if (end == std::wstring_view::npos)
+        {
+            end = text.size();
+        }
+        // 单项写坏只丢这一项，不影响其余色块。
+        gfx::Color color{};
+        if (ParseColor(text.substr(start, end - start), color))
+        {
+            swatches.push_back(color);
+        }
+        start = end + 1;
+    }
+    return swatches;
+}
 } // namespace
 
-void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi& ui)
+void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi& ui,
+                            bool& canvasFollowPanel, bool& navigatorDocked)
 {
     // ---- 画笔与工具参数 ----
     // 这些值原先只活在内存里，关掉程序就回到默认值；绑定后随配置往返。
@@ -58,6 +101,93 @@ void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi&
     settings.Bind(L"tool.brush.colorExtend", state.brushColorExtend, kUnitMin, kUnitMax);
     settings.Bind(L"tool.fill.tolerance", state.fillTolerance, kUnitMin, kUnitMax);
     settings.Bind(L"tool.curve.smoothness", state.curveSmoothness, kUnitMin, kUnitMax);
+
+    // ---- 当前工具与渐变/文字参数 ----
+    settings.Bind(L"tool.active", state.activeTool, 0, kToolCount - 1);
+    settings.Bind(L"tool.gradientRadial", state.gradientRadial);
+    // 空字体名会让 DirectWrite 建不出文本格式，缺省或写坏时保持原值。
+    settings.BindCustom(
+        L"tool.textFamily", [&state] { return state.textFamily; },
+        [&state](std::wstring_view text)
+        {
+            if (!text.empty())
+            {
+                state.textFamily = text;
+            }
+        });
+    settings.Bind(L"tool.textSize", state.textSize, kTextSizeMin, kTextSizeMax);
+    settings.Bind(L"tool.textBold", state.textBold);
+    settings.Bind(L"tool.textItalic", state.textItalic);
+    settings.Bind(L"tool.textAlign", state.textAlign, 0, 2);
+
+    // ---- 面板分节折叠与视图开关 ----
+    settings.Bind(L"panel.brushSection", state.brushSectionExpanded);
+    settings.Bind(L"panel.layerSection", state.layerSectionExpanded);
+    settings.Bind(L"panel.gradientSection", state.gradientSectionExpanded);
+    settings.Bind(L"panel.textSection", state.textSectionExpanded);
+    settings.Bind(L"panel.shapeSection", state.shapeSectionExpanded);
+    settings.Bind(L"color.viewWheel", state.colorViewWheel);
+    settings.Bind(L"color.viewHsv", state.colorViewHsv);
+    settings.Bind(L"color.viewPalette", state.colorViewPalette);
+    settings.Bind(L"view.grid", state.showGrid);
+    settings.Bind(L"view.navigator", state.showNavigator);
+    settings.Bind(L"view.canvasFollowPanel", canvasFollowPanel);
+    settings.Bind(L"view.navigatorDocked", navigatorDocked);
+
+    // ---- 颜色 ----
+    // 主色与辅色存 #RRGGBBAA；主色读回后要把色相/饱和度/明度记忆值重算一遍，
+    // 否则下次打开时色轮指示点还停在上次运行的位置。
+    settings.BindCustom(
+        L"color.primary", [&state] { return FormatColor(state.brushColor); },
+        [&state](std::wstring_view text)
+        {
+            if (ParseColor(text, state.brushColor))
+            {
+                state.SyncColorHsvFromRgb();
+            }
+        });
+    settings.BindCustom(
+        L"color.secondary", [&state] { return FormatColor(state.secondaryColor); },
+        [&state](std::wstring_view text) { ParseColor(text, state.secondaryColor); });
+    settings.BindCustom(
+        L"color.palette", [&swatches = state.swatches] { return FormatPalette(swatches); },
+        [&swatches = state.swatches](std::wstring_view text)
+        {
+            swatches = ParsePalette(text);
+        });
+
+    // ---- 导航器浮出卡片 ----
+    // 位置与停靠由布局树和宿主记录，这里只补「折叠」与「吸附角」两项自身状态。
+    NavigatorPanel& navigator = *ui.navigatorPanel;
+    settings.BindCustom(
+        L"view.navigatorCollapsed",
+        [&navigator] { return std::wstring(navigator.Collapsed() ? L"1" : L"0"); },
+        [&navigator](std::wstring_view text)
+        {
+            navigator.SetCollapsed(text == L"1" || text == L"true" || text == L"True");
+        });
+    settings.BindCustom(
+        L"view.navigatorCorner", [&navigator] { return core::FormatInt(navigator.Corner()); },
+        [&navigator](std::wstring_view text)
+        {
+            if (const std::optional<int> parsed = core::ParseInt(text))
+            {
+                navigator.SetCorner(*parsed);
+            }
+        });
+
+    // ---- 主题 ----
+    // 写语义值而不是索引：以后新增主题时旧配置仍然可读。
+    settings.BindCustom(
+        L"ui.theme",
+        [&kind = ui.themeKind]
+        {
+            return kind == ui::ThemeKind::Light ? std::wstring(L"light") : std::wstring(L"dark");
+        },
+        [&kind = ui.themeKind](std::wstring_view text)
+        {
+            kind = text == L"light" ? ui::ThemeKind::Light : ui::ThemeKind::Dark;
+        });
 
     // ---- 新建文档的默认值 ----
     // 没有打开文档时新建表单按这几项预填，避免每次都从 1920×1080 重填一遍。

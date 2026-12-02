@@ -8,7 +8,6 @@
 #include "core/Log.h"
 #include "core/Text.h"
 #include "ui/Area.h"
-#include "ui/ColorModel.h"
 #include "ui/LayoutMetrics.h"
 
 #include <algorithm>
@@ -17,10 +16,11 @@
 namespace app
 {
 
+// 只处理布局树、旧键迁移与窗口几何。工具参数、面板开关、颜色、导航器形态与主题
+// 都在 AppSettings 里登记成了绑定，配置里的值在做本函数之前就已经落到模型上了。
 bool WorkspaceIO::Restore(const core::Config& config, ui::LayoutHost& layout, EditorState& state,
-                          CommandRegistry& commands, bool& canvasFollowPanel,
-                          bool& navigatorDocked, bool& navigatorCollapsed, int& navigatorCorner,
-                          WorkspaceWindowState& window, ui::ThemeKind& theme)
+                          CommandRegistry& commands, bool navigatorDocked,
+                          WorkspaceWindowState& window)
 {
     if (config.Empty())
     {
@@ -78,58 +78,30 @@ bool WorkspaceIO::Restore(const core::Config& config, ui::LayoutHost& layout, Ed
     {
         area::InsertDefault(tree, area::kToolPanel);
     }
-    state.brushSectionExpanded =
-        config.GetBool(L"panel.brushSection", state.brushSectionExpanded);
-    state.layerSectionExpanded =
-        config.GetBool(L"panel.layerSection", state.layerSectionExpanded);
-    state.gradientSectionExpanded =
-        config.GetBool(L"panel.gradientSection", state.gradientSectionExpanded);
-    gfx::Color savedColor;
-    if (ParseColor(config.Get(L"color.primary", L""), savedColor))
+
+    // 旧版本没有独立的色板视图开关，属性面板底部那个「色板节」的展开状态就是它的前身；
+    // 迁移只在新键缺失时做一次，之后写回的就是新键。
+    if (!config.Has(L"color.viewPalette") && config.Has(L"panel.paletteSection"))
     {
-        state.brushColor = savedColor;
-        state.SyncColorHsvFromRgb();
+        state.colorViewPalette = config.GetBool(L"panel.paletteSection", state.colorViewPalette);
     }
-    if (ParseColor(config.Get(L"color.secondary", L""), savedColor))
+    // 色板旧格式是 count + 逐项编号，整表读出来交给 color.palette 那个绑定。
+    if (!config.Has(L"color.palette") && config.Has(L"color.palette.count"))
     {
-        state.secondaryColor = savedColor;
-    }
-    state.swatches.clear();
-    const int paletteCount =
-        std::clamp(config.GetInt(L"color.palette.count", 0), 0, ui::kPaletteCapacity);
-    for (int index = 0; index < paletteCount; ++index)
-    {
-        const std::wstring value = config.Get(std::format(L"color.palette.{}", index), L"");
-        if (ParseColor(value, savedColor))
+        state.swatches.clear();
+        const int count =
+            std::clamp(config.GetInt(L"color.palette.count", 0), 0, ui::kPaletteCapacity);
+        for (int index = 0; index < count; ++index)
         {
-            state.swatches.push_back(savedColor);
+            gfx::Color color{};
+            if (ParseColor(config.Get(std::format(L"color.palette.{}", index), L""), color))
+            {
+                state.swatches.push_back(color);
+            }
         }
     }
-    state.colorViewWheel = config.GetBool(L"color.viewWheel", state.colorViewWheel);
-    state.colorViewHsv = config.GetBool(L"color.viewHsv", state.colorViewHsv);
-    // panel.paletteSection 是旧版本里"属性面板底部色板节"的展开状态：
-    // 色板搬到颜色面板之后，用它的值做色板视图的初始默认，老配置不会突然少一块。
-    state.colorViewPalette = config.GetBool(
-        L"color.viewPalette", config.GetBool(L"panel.paletteSection", state.colorViewPalette));
-    state.gradientRadial = config.GetBool(L"tool.gradientRadial", state.gradientRadial);
-    state.textSectionExpanded =
-        config.GetBool(L"panel.textSection", state.textSectionExpanded);
-    state.shapeSectionExpanded =
-        config.GetBool(L"panel.shapeSection", state.shapeSectionExpanded);
-    state.textFamily = config.Get(L"tool.textFamily", state.textFamily);
-    state.textSize = std::clamp(config.GetFloat(L"tool.textSize", state.textSize),
-                                app::kTextSizeMin, app::kTextSizeMax);
-    state.textBold = config.GetBool(L"tool.textBold", state.textBold);
-    state.textItalic = config.GetBool(L"tool.textItalic", state.textItalic);
-    state.textAlign = std::clamp(config.GetInt(L"tool.textAlign", state.textAlign), 0, 2);
-    state.showGrid = config.GetBool(L"view.grid", state.showGrid);
-    canvasFollowPanel = config.GetBool(L"view.canvasFollowPanel", canvasFollowPanel);
-    // 导航器两种形态：停靠位由布局树本身记录，这里只补上"浮出/折叠/吸附角"。
-    state.showNavigator = config.GetBool(L"view.navigator", state.showNavigator);
-    navigatorDocked = config.GetBool(L"view.navigatorDocked", false) ||
-                      ui::ContainsKey(tree, area::kNavigator);
-    navigatorCollapsed = config.GetBool(L"view.navigatorCollapsed", false);
-    navigatorCorner = config.GetInt(L"view.navigatorCorner", 1);
+
+    // 导航器两种形态：停靠位由布局树本身记录，折叠与吸附角由绑定还原。
     if (navigatorDocked && state.showNavigator)
     {
         area::InsertDefault(tree, area::kNavigator);
@@ -157,8 +129,6 @@ bool WorkspaceIO::Restore(const core::Config& config, ui::LayoutHost& layout, Ed
     {
         ui::RemoveLeaf(tree, area::kColor, area::kCanvas);
     }
-    state.activeTool = std::clamp(config.GetInt(L"tool.active", state.activeTool), 0,
-                                  app::kToolCount - 1);
 
     window.left = config.GetInt(L"window.left", 0);
     window.top = config.GetInt(L"window.top", 0);
@@ -168,9 +138,6 @@ bool WorkspaceIO::Restore(const core::Config& config, ui::LayoutHost& layout, Ed
     window.maximized = config.GetBool(L"window.maximized", false);
 
     commands.LoadKeymap(config);
-    // 主题键缺失或值非法时保持启动时的深色默认值。
-    theme = config.Get(L"ui.theme", L"dark") == L"light" ? ui::ThemeKind::Light
-                                                         : ui::ThemeKind::Dark;
     SLG_LOG_INFO("workspace restored (layout {}, geometry {}x{} @ {},{})",
                 core::ToUtf8(ui::FormatLayout(tree, area::Tokens())), window.width,
                 window.height, window.left,
@@ -179,10 +146,7 @@ bool WorkspaceIO::Restore(const core::Config& config, ui::LayoutHost& layout, Ed
 }
 
 void WorkspaceIO::Store(core::Config& config, const ui::LayoutHost& layout, const ui::Area* root,
-                        const EditorState& state, const CommandRegistry& commands,
-                        bool canvasFollowPanel, bool navigatorDocked, bool navigatorCollapsed,
-                        int navigatorCorner, const WorkspaceWindowState& window,
-                        ui::ThemeKind theme)
+                        const CommandRegistry& commands, const WorkspaceWindowState& window)
 {
     // 落盘前按画布上的实际布局回写一份快照：窗口可能一次都没拖过，布局树里还是
     // 读配置时的原始值（例如旧版本留下的超限尺寸），原样写回就永远收敛不了。
@@ -221,37 +185,6 @@ void WorkspaceIO::Store(core::Config& config, const ui::LayoutHost& layout, cons
         const ui::LayoutNode* node = layout.Node(area::kColor);
         return node != nullptr ? node->fixed : 0.0f;
     }());
-    config.SetBool(L"panel.brushSection", state.brushSectionExpanded);
-    config.SetBool(L"panel.layerSection", state.layerSectionExpanded);
-    config.SetBool(L"panel.gradientSection", state.gradientSectionExpanded);
-    config.SetBool(L"color.viewWheel", state.colorViewWheel);
-    config.SetBool(L"color.viewHsv", state.colorViewHsv);
-    config.SetBool(L"color.viewPalette", state.colorViewPalette);
-    config.Set(L"color.primary", FormatColor(state.brushColor));
-    config.Set(L"color.secondary", FormatColor(state.secondaryColor));
-    config.SetInt(L"color.palette.count", static_cast<int>(state.swatches.size()));
-    for (size_t index = 0; index < state.swatches.size(); ++index)
-    {
-        config.Set(std::format(L"color.palette.{}", index),
-                   FormatColor(state.swatches[index]));
-    }
-    config.SetBool(L"view.grid", state.showGrid);
-    // 主题写语义值而不是索引：以后新增主题时旧配置仍然可读。
-    config.Set(L"ui.theme", theme == ui::ThemeKind::Light ? L"light" : L"dark");
-    config.SetBool(L"tool.gradientRadial", state.gradientRadial);
-    config.SetBool(L"panel.textSection", state.textSectionExpanded);
-    config.SetBool(L"panel.shapeSection", state.shapeSectionExpanded);
-    config.Set(L"tool.textFamily", state.textFamily);
-    config.SetFloat(L"tool.textSize", state.textSize);
-    config.SetBool(L"tool.textBold", state.textBold);
-    config.SetBool(L"tool.textItalic", state.textItalic);
-    config.SetInt(L"tool.textAlign", state.textAlign);
-    config.SetBool(L"view.canvasFollowPanel", canvasFollowPanel);
-    config.SetBool(L"view.navigator", state.showNavigator);
-    config.SetBool(L"view.navigatorDocked", navigatorDocked);
-    config.SetBool(L"view.navigatorCollapsed", navigatorCollapsed);
-    config.SetInt(L"view.navigatorCorner", navigatorCorner);
-    config.SetInt(L"tool.active", state.activeTool);
     commands.SaveKeymap(config);
 
     if (window.valid)

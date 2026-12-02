@@ -15,6 +15,8 @@ struct EditorState;
 //
 // 新增一项设置只在这里加一行 Bind，不需要同时改「读」与「写」两处流程；
 // 被绑定的成员必须活得比 settings 久（Application 的成员顺序已满足）。
-void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi& ui);
+// canvasFollowPanel / navigatorDocked 属于宿主而非 EditorState，同样按引用登记。
+void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi& ui,
+                            bool& canvasFollowPanel, bool& navigatorDocked);
 
 } // namespace app
