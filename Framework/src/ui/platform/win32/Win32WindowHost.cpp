@@ -90,12 +90,22 @@ std::wstring CompositionString(HIMC context, DWORD kind)
 //   17 | ......####......................
 //
 // 原图是「箭头头部 + 一根往右下斜的箭柄」。当前形状的做法是：去掉箭柄，
-// 把右肩 (12,12) 与左下角 (0,16.5) 用一条直线连起来闭合，只剩头部。
+// 但保留箭柄根部的内折，于是得到一个四点凹四边形：
+//
+//     尖端 (0,0) ──45° 斜边──▶ 右肩 (12,12)
+//                                    │  下缘往内收
+//                                    ▼
+//                              内折点 (7,13)
+//                                    │  再斜向左下
+//                                    ▼
+//                              左下 (0,16.5) ──竖边──▶ 回到尖端
+//
+// 内折点 (7,13) 就是凹口所在：它是凹点，靠奇偶规则判定才不会算错。
+// 画出来是线框，内部完全透明，不会挡住底下的画布。
 //
 // 编辑约定：
 //   - 顶点沿轮廓走一圈即可，顺时针、逆时针都接受；
-//   - 可以随便加点（不限于三个），内部判定用奇偶规则，凹多边形也支持，
-//     想保留箭柄根部的内折、或者做带凹口的形状都没问题；
+//   - 可以随便加点（不限于四个），内部判定用奇偶规则，凹多边形也支持；
 //   - 坐标可以带小数（例如 0.5），会按灰度边缘抗锯齿，不必强求整数。
 constexpr int kMaxCursorSize = 128;
 // 1bpp 掩码每行按 16 位对齐，最大尺寸下的行宽是固定值。
@@ -111,7 +121,8 @@ struct CursorPoint
 constexpr CursorPoint kBrushCursorShape[] = {
     { 0.0f, 0.0f },    // 尖端 / 热点
     { 12.0f, 12.0f },  // 右肩
-    { 0.0f, 16.5f },   // 左下角，与右肩连成斜边闭合
+    { 7.0f, 13.0f },   // 内折点（凹点）：原箭头箭柄的根部，去掉箭柄时留作凹口
+    { 0.0f, 16.5f },   // 左下角，由竖边回到尖端闭合
 };
 
 // 奇偶规则（射线法）：横向扫描线穿过多少条边，奇数即在形内。
@@ -157,7 +168,9 @@ float DistanceSquaredToEdges(const CursorPoint* shape, size_t count, float px, f
     return best;
 }
 
-// 生成一张白填充、黑描边的光标位图。热点固定在尖端，落笔点就是箭头尖。
+// 生成画笔光标位图：只描边、不填充，线条以外全部透明，画布不会被挡住。
+// 描边分两层——外圈黑、内圈白，这是 Windows 单色光标的老办法：浅色画布上
+// 看到黑线，深色画布上黑边融进背景、白线浮出来。热点固定在尖端。
 HCURSOR CreateBrushCursor(int targetSize)
 {
     const int size = std::clamp(targetSize, 16, kMaxCursorSize);
@@ -189,49 +202,61 @@ HCURSOR CreateBrushCursor(int targetSize)
     {
         shape[i] = { kBrushCursorShape[i].x * scale, kBrushCursorShape[i].y * scale };
     }
-    const float stroke = std::max(1.0f, scale);
-    const float strokeSquared = stroke * stroke;
+    // 只描边、不填充。宽度以 32 基准计，随 scale 一起长，各档 DPI 观感一致：
+    //   到边距离 < blackWidth → 黑（最外侧，贴着轮廓线）
+    //   到边距离 < whiteWidth → 白（紧贴黑边内侧的一圈）
+    // 再往里的全部透明——这是跟原先「白填充」唯一的差别所在。
+    const float blackWidth = std::max(1.0f, scale);
+    const float whiteWidth = blackWidth * 2.0f;
+    const float blackSquared = blackWidth * blackWidth;
+    const float whiteSquared = whiteWidth * whiteWidth;
 
-    // 每像素 4×4 超采样：覆盖数决定 alpha，暗样本过半则算描边。
+    // 每像素 4×4 超采样：落在黑/白两条带里的样本数决定 alpha，线条边缘才不锯齿。
     constexpr int kSamples = 4;
     constexpr int kSamplesSquared = kSamples * kSamples;
     const int maskStride = ((size + 15) / 16) * 2;
     std::array<uint8_t, kMaxCursorSize * kMaxMaskStride> mask{};
-    mask.fill(0xFF); // 1 = 透掉背景，先全透明，形内再清零
+    mask.fill(0xFF); // 1 = 透掉背景，先全透明，线条处再清零
 
     auto* pixels = static_cast<uint32_t*>(bits);
     for (int y = 0; y < size; ++y)
     {
         for (int x = 0; x < size; ++x)
         {
-            int covered = 0;
-            int dark = 0;
+            int black = 0;
+            int white = 0;
             for (int sy = 0; sy < kSamples; ++sy)
             {
                 for (int sx = 0; sx < kSamples; ++sx)
                 {
                     const float px = static_cast<float>(x) + (static_cast<float>(sx) + 0.5f) / kSamples;
                     const float py = static_cast<float>(y) + (static_cast<float>(sy) + 0.5f) / kSamples;
+                    // 形外的样本一律不计数：形状内部只有贴着边的一圈会上色。
                     if (!InsideShape(shape, std::size(shape), px, py))
                     {
                         continue;
                     }
-                    ++covered;
-                    if (DistanceSquaredToEdges(shape, std::size(shape), px, py) < strokeSquared)
+                    const float distance = DistanceSquaredToEdges(shape, std::size(shape), px, py);
+                    if (distance < blackSquared)
                     {
-                        ++dark;
+                        ++black;
+                    }
+                    else if (distance < whiteSquared)
+                    {
+                        ++white;
                     }
                 }
             }
             const size_t offset = static_cast<size_t>(y) * static_cast<size_t>(size) +
                                   static_cast<size_t>(x);
-            if (covered == 0)
+            const int ink = black + white;
+            if (ink == 0)
             {
-                pixels[offset] = 0;
+                pixels[offset] = 0; // 线的两侧都是透明的
                 continue;
             }
-            const uint32_t alpha = static_cast<uint32_t>(covered) * 255u / kSamplesSquared;
-            const uint32_t value = dark * 2 >= covered ? 0u : 255u; // 白填充，边上一圈压成黑
+            const uint32_t alpha = static_cast<uint32_t>(ink) * 255u / kSamplesSquared;
+            const uint32_t value = black >= white ? 0u : 255u; // 黑在外、白在内
             pixels[offset] = (alpha << 24) | (value << 16) | (value << 8) | value;
             mask[static_cast<size_t>(y) * static_cast<size_t>(maskStride) +
                  static_cast<size_t>(x / 8)] &=
