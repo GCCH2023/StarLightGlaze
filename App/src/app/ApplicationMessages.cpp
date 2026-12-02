@@ -106,6 +106,12 @@ bool Application::OnKeyDown(const ui::KeyInput& in)
         {
             return false;
         }
+        // Ctrl+Alt 是应用手势（拖动调笔刷直径等）：此时 Alt 不该把菜单条焦点抢过去，
+        // 也不能放回 DefWindowProc，否则系统会把这次按下当成激活菜单。
+        if (in.key == ui::key::Alt && in.control)
+        {
+            return true;
+        }
         if (in.key == ui::key::Alt)
         {
             if (m_appUi.contextMenu.IsOpen())

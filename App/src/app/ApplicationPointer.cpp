@@ -20,6 +20,17 @@
 namespace app
 {
 
+namespace
+{
+
+// Ctrl+Alt 拖动调笔刷直径：每 90 DIP 横向位移让直径翻倍，2→80 全程约 480 DIP，
+// 一次手腕行程刚好走完；按 DIP 定标，高分屏上不会变得“拖不动”。
+constexpr float kBrushDragDoublingDips = 90.0f;
+// 起手死区：位移不超过这个值不算拖动，免得手一抖就把直径改了。
+constexpr float kBrushDragDeadZoneDips = 4.0f;
+
+} // namespace
+
 bool Application::HandlePointerMove(const ui::PointerInput& in)
 {
     const int x = static_cast<int>(in.x);
@@ -29,6 +40,12 @@ bool Application::HandlePointerMove(const ui::PointerInput& in)
     if (m_penStrokeActive)
     {
         // 笔触期间忽略指针提升出来的重复鼠标移动。
+        return true;
+    }
+
+    // 调直径期间独占移动：不落到画笔、面板 hover 或滚轮分支上。
+    if (UpdateBrushSizeDrag(x))
+    {
         return true;
     }
 
@@ -301,6 +318,11 @@ bool Application::HandleLeftButtonDown(const ui::PointerInput& in)
     {
         return true;
     }
+    // 调直径排在落笔之前：Ctrl+Alt 一旦成立就独占这一次按下，不画也不取色。
+    if (BeginBrushSizeDrag(x, y))
+    {
+        return true;
+    }
     if (HandleCanvasPrimaryClick(x, y))
     {
         return true;
@@ -316,6 +338,12 @@ bool Application::HandleLeftButtonDown(const ui::PointerInput& in)
 
 bool Application::HandleLeftButtonUp(const ui::PointerInput& in)
 {
+    if (m_brushSizeDrag)
+    {
+        // 直径手势先结算：松手位置不影响结果，值已经在拖动过程中写好了。
+        EndBrushSizeDrag();
+        return true;
+    }
     if (m_penStrokeActive)
     {
         return true;
@@ -645,6 +673,7 @@ void Application::HandleMouseWheel(const ui::PointerInput& in)
 void Application::HandlePointerCaptureChanged()
 {
     const bool wasActive = m_uiHost.Widgets().Pressed() != ui::kNoWidget ||
+                           m_brushSizeDrag ||
                            ToolSessionActive(ToolSession::Stroke) || Gradient().Busy() ||
                            Shape().Busy() || ShapeEdit().Dragging() ||
                            ShapeEdit().PropertyEditing() ||
@@ -696,6 +725,9 @@ void Application::HandlePointerCaptureChanged()
         EndShapePropertyEdit();
     }
     m_panning = false;
+    // 直径已经写进笔刷了，捕获被抢走时只清手势状态，不回滚数值。
+    m_brushSizeDrag = false;
+    m_brushSizeDragMoved = false;
     m_appUi.navigatorPanel->CancelPointer();
     // 会话已在上面按类型结算或作废，这里兜底清掉可能残留的取色会话。
     ClearToolSession();
@@ -845,6 +877,73 @@ bool Application::HandleNavigatorPrimaryClick(int x, int y, ui::WidgetId hit)
         }
     }
     return false;
+}
+
+// 直径手势：Ctrl+Alt+左键。只认画布上的画笔/橡皮，其它组合保持原样
+// （尤其是 Alt+左键的临时取色，没有 Ctrl 就不会被这里截走）。
+bool Application::BeginBrushSizeDrag(int x, int y)
+{
+    if (!HasDocument() || !CanvasContains(x, y))
+    {
+        return false;
+    }
+    const ui::KeyModifiers modifiers = m_windowHost->Modifiers();
+    if (!modifiers.control || !modifiers.alt)
+    {
+        return false;
+    }
+    // 只有按笔刷半径描边的工具才有“直径”可调；形状类工具再用笔刷描边，
+    // 但它们的按下要开始拖画，不能拿来调直径。
+    if (m_state.activeTool != kToolBrush && m_state.activeTool != kToolEraser)
+    {
+        return false;
+    }
+
+    m_brushSizeDrag = true;
+    m_brushSizeDragMoved = false;
+    m_brushSizeDragX = x;
+    m_brushSizeDragRadius = m_brush.radius;
+    m_uiHost.Widgets().SetPressed(ui::kNoWidget);
+    m_uiHost.Widgets().SetFocused(ui::kNoWidget);
+    m_windowHost->Capture(true);
+    Invalidate();
+    return true;
+}
+
+bool Application::UpdateBrushSizeDrag(int x)
+{
+    if (!m_brushSizeDrag)
+    {
+        return false;
+    }
+
+    const float scale = std::max(1.0f, m_uiHost.DpiScale());
+    const float dx = static_cast<float>(x - m_brushSizeDragX);
+    if (!m_brushSizeDragMoved)
+    {
+        if (std::abs(dx) < kBrushDragDeadZoneDips * scale)
+        {
+            return true;
+        }
+        m_brushSizeDragMoved = true;
+    }
+
+    // 以按下时的半径为锚、按总位移换算：右拖变大、左拖变小；
+    // 拖回起点就是原值，来回拖也不累积误差。
+    SetBrushRadius(m_brushSizeDragRadius * std::exp2(dx / (kBrushDragDoublingDips * scale)));
+    return true;
+}
+
+void Application::EndBrushSizeDrag()
+{
+    if (!m_brushSizeDrag)
+    {
+        return;
+    }
+    m_brushSizeDrag = false;
+    m_brushSizeDragMoved = false;
+    m_windowHost->Capture(false);
+    Invalidate();
 }
 
 // 画布落笔：取色优先，其后按当前工具分派。每支自己决定要不要捕获鼠标。

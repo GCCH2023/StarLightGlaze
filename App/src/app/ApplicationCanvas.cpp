@@ -1106,6 +1106,22 @@ void Application::ApplyBrushSettings()
     m_state.brushColorExtend = m_brush.colorExtend;
 }
 
+void Application::SetBrushRadius(float radius)
+{
+    // 半径是唯一事实来源，滑杆位置由同一条曲线反算回去，几处入口不会对不上。
+    const float target = std::clamp(radius, kMinBrushRadius, kMaxBrushRadius);
+    if (std::abs(target - m_brush.radius) < 1e-3f)
+    {
+        return;
+    }
+
+    m_brush.radius = target;
+    const float unit = (target - kMinBrushRadius) / (kMaxBrushRadius - kMinBrushRadius);
+    m_state.brushSize = std::clamp(kBrushSizeCurve.ToPosition(unit), 0.0f, 1.0f);
+    ApplyBrushSettings();
+    Invalidate();
+}
+
 void Application::StepBrushSize(float ratio)
 {
     if (!(ratio > 0.0f))
@@ -1114,18 +1130,12 @@ void Application::StepBrushSize(float ratio)
     }
 
     // 在半径空间等比步进：2px 附近不会一步跳到 16px，80px 附近也不会磨半天。
-    const float target = std::clamp(m_brush.radius * ratio, kMinBrushRadius, kMaxBrushRadius);
-    if (std::abs(target - m_brush.radius) < 1e-4f)
+    const float before = m_brush.radius;
+    SetBrushRadius(before * ratio);
+    if (std::abs(m_brush.radius - before) >= 1e-4f)
     {
-        return;
+        SLG_LOG_INFO("brush size: {:.1f} px", static_cast<double>(m_brush.radius));
     }
-
-    // 半径是唯一事实来源，滑杆位置由同一条曲线反算回去，两处不会对不上。
-    const float unit = (target - kMinBrushRadius) / (kMaxBrushRadius - kMinBrushRadius);
-    m_state.brushSize = std::clamp(kBrushSizeCurve.ToPosition(unit), 0.0f, 1.0f);
-    ApplyBrushSettings();
-    SLG_LOG_INFO("brush size: {:.1f} px", static_cast<double>(m_brush.radius));
-    Invalidate();
 }
 
 

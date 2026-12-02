@@ -137,6 +137,11 @@ ui::CursorKind Application::CursorAt(int x, int y) const
     }
     if (CanvasContains(x, y))
     {
+        // 正在横向调直径：给左右箭头提示，松手恢复画笔箭头。
+        if (m_brushSizeDrag)
+        {
+            return ui::CursorKind::SizeWestEast;
+        }
         // 画笔落笔点就是尖端，用新做的窄箭头；其余工具仍需看清坐标，继续用十字。
         return m_state.activeTool == kToolBrush ? ui::CursorKind::Brush : ui::CursorKind::Cross;
     }
@@ -147,6 +152,18 @@ ui::CursorKind Application::CursorAt(int x, int y) const
 // Esc 一律是放弃，此时任何快捷键都不该插进来改写布局或工具。
 bool Application::HandleGestureKey(unsigned key)
 {
+    // 调直径拖到一半按 Esc：回到按下时的直径，与其它拖拽“放弃”的语义一致；
+    // 期间其它快捷键一律不理，免得手势途中被改写工具或布局。
+    if (m_brushSizeDrag)
+    {
+        if (key == ui::key::Escape)
+        {
+            SetBrushRadius(m_brushSizeDragRadius);
+            EndBrushSizeDrag();
+        }
+        return true;
+    }
+
     // 拖拽中按 Esc 放弃：布局、图层顺序、面板尺寸都不改动。
     if ((LayerListPressed() || m_appUi.layoutCtrl.SplitterSession().IsDragging()) && key == ui::key::Escape)
     {
