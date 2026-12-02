@@ -9,6 +9,10 @@ add_executable(StarLightGlaze WIN32
     ${SLG_APP_SOURCES}
     ${SLG_PAINT_SOURCES})
 
+# 与 vcxproj 的 pch.cpp（/Yc）共用同一份 pch.h。
+target_precompile_headers(StarLightGlaze PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/pch.h")
+
 # 应用自己的 include 根（app/、paint/），框架头经 PUBLIC 依赖传递。
 target_include_directories(StarLightGlaze PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src")
