@@ -34,13 +34,12 @@ struct ColorPanelModel
     std::span<const gfx::Color> swatches;
 };
 
-// 颜色面板的几何：开关条固定，中间的视图区可滚动。
+// 颜色面板的几何：视图开关固定在标题栏，中间的视图区可滚动。
 // 视图区各行的坐标是未滚动的绝对坐标，绘制与命中时再减去滚动偏移。
 struct ColorPanelLayout
 {
     gfx::Rect header;
-    // 视图开关条（固定）：每个按钮控制一个视图是否出现。
-    gfx::Rect toggleBar;
+    // 视图开关（固定）：排在标题栏右侧，每个按钮控制一个视图是否出现。
     std::array<gfx::Rect, 3> viewButtons{};
     // 可滚动视图区与滚动条轨道；为空表示面板过矮，不绘制也不命中内容。
     gfx::Rect viewport;
@@ -148,7 +147,7 @@ private:
     }
     // 第 index 个色板格子的控件 id；段未分配时为 kNoWidget。
     WidgetId PaletteAt(size_t index) const noexcept;
-    // 开关条上的三个视图按钮不随内容滚动：命中判定要与滚动内容分开处理。
+    // 标题栏上的三个视图按钮不随内容滚动：命中判定要与滚动内容分开处理。
     bool IsFixedItem(WidgetId id) const noexcept;
 
     WheelPart HitWheelPart(float x, float y) const;
