@@ -116,6 +116,13 @@ ListMetrics ListView::Measure(const gfx::Rect& area, float scale, const Theme& t
         out.contentHeight = static_cast<float>(count) * out.rowHeight +
                             static_cast<float>(count - 1) * layout::kListRowGap * scale;
     }
+
+    // 内容一屏放得下时不占滚动条窄列：行高固定，宽度变化不影响总高，直接加宽视口。
+    if (out.contentHeight <= out.viewport.Height())
+    {
+        out.viewport.right = area.right - padding;
+        out.track = {};
+    }
     return out;
 }
 
