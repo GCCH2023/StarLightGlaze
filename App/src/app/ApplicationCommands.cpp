@@ -438,12 +438,8 @@ std::vector<ui::ToolbarItem> Application::BuildToolbarItems() const
 
 void Application::UpdateRuntimeText()
 {
-    if (!HasDocument())
-    {
-        // 空白工作区没有可展示的尺寸/坐标，清空状态栏与滑块文本。
-        m_state.runtime = {};
-        return;
-    }
+    // 空白工作区只跳过状态栏与图层/选中对象这些文档级信息；
+    // 工具参数（笔刷、文字、曲线、渐变）与文档无关，照常派生，属性面板因此可操作。
     std::wstring layerName = app::kLayerFallbackName;
     if (!m_document.Layers().empty())
     {
@@ -473,11 +469,12 @@ void Application::UpdateRuntimeText()
         kMaxCornerRadius,
         kMaxShapeThickness,
         std::move(layerName),
+        HasDocument(),
     };
     app::UpdateRuntimeText(context, m_state.runtime);
 
     // 混合模式跟着当前层走：更新下拉框的显示项。
-    if (!m_document.Layers().empty())
+    if (HasDocument() && !m_document.Layers().empty())
     {
         const size_t layerIndex = static_cast<size_t>(
             std::clamp(m_document.ActiveLayer(), 0,

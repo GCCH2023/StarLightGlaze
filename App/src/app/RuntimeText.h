@@ -39,6 +39,9 @@ namespace app
         float maxCornerRadius = 64.0f;
         float maxShapeThickness = 64.0f;
         std::wstring activeLayerName;
+        // 是否打开了文档。工具参数与文档无关，空白工作区也要派生；
+        // 只有状态栏与图层/选中对象这类文档相关的文案才需要跳过。
+        bool hasDocument = false;
     };
 
     // 重新派生状态栏左右段、画布坐标、形状分节数值与属性滑杆文案。
