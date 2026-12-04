@@ -19,7 +19,7 @@ void UpdateRuntimeText(const RuntimeTextContext& context, EditorText& out)
     const int toolIndex = std::clamp(state.activeTool, 0, app::kToolCount - 1);
     out.layerOpacityValue.clear();
     out.layerOpacityPosition = 1.0f;
-    if (!document.Layers().empty())
+    if (context.hasDocument && !document.Layers().empty())
     {
         const size_t layerIndex = static_cast<size_t>(
             std::clamp(document.ActiveLayer(), 0,
@@ -61,7 +61,7 @@ void UpdateRuntimeText(const RuntimeTextContext& context, EditorText& out)
     const int shapeIndex = context.selectedShapeIndex;
     const app::LayerItem* activeLayerItem =
         activeLayer >= 0 ? &document.Layers()[static_cast<size_t>(activeLayer)] : nullptr;
-    if (shapeIndex >= 0 && activeLayerItem != nullptr &&
+    if (context.hasDocument && shapeIndex >= 0 && activeLayerItem != nullptr &&
         static_cast<size_t>(shapeIndex) < activeLayerItem->shapes.size())
     {
         const app::VectorShape& shape =
@@ -93,53 +93,59 @@ void UpdateRuntimeText(const RuntimeTextContext& context, EditorText& out)
             std::clamp(shape.thickness / context.maxShapeThickness, 0.0f, 1.0f);
     }
 
-    const std::wstring_view layerName = document.Layers().empty()
-                                            ? std::wstring_view(app::kLayerFallbackName)
-                                            : std::wstring_view(context.activeLayerName);
-    out.statusLeft = std::format(L"{}  ·  {}  ·  {}", document.Name(),
-                                 app::kToolTitles[toolIndex], layerName);
-    if (state.activeTool == app::kToolText)
-    {
-        out.statusLeft += std::format(L"  ·  {} {:.0f}px", state.textFamily,
-                                      static_cast<double>(state.textSize));
-    }
-    // 曲线收尾前给出已放下的锚点数，提示还能继续点。
-    if (state.activeTool == app::kToolCurve && context.curveBusy)
-    {
-        out.statusLeft += std::format(L"  ·  锚点 {}", context.curvePoints);
-    }
-    // 折线收尾前给出已放下的顶点数，点回首顶点即可闭合。
-    if (state.activeTool == app::kToolPolyline && context.polylineBusy)
-    {
-        out.statusLeft += std::format(L"  ·  顶点 {}", context.polylinePoints);
-    }
-    if (context.selection != nullptr)
-    {
-        const gfx::Rect& bounds = context.selection->Bounds();
-        out.statusLeft +=
-            std::format(L"  ·  选区 {:.0f}×{:.0f}", bounds.Width(), bounds.Height());
-    }
-
-    // 状态栏右段：缩放、画布尺寸、打印分辨率、色彩空间。
-    const std::wstring resolutionUnit = document.ResolutionUnit() == 0 ? L"ppi" : L"ppcm";
-    out.statusRight = std::format(L"{}  ·  {} × {}  ·  {} {}  ·  sRGB",
-                                  ui::FormatZoom(state.zoom), document.Width(),
-                                  document.Height(), document.Resolution(), resolutionUnit);
-
-    // 指针在画布上时补一段文档坐标；离开画布或落在画布外就清空。
+    // 状态栏是文档级信息：空白工作区一律留空；上面的工具参数不依赖文档，照常派生。
+    out.statusLeft.clear();
+    out.statusRight.clear();
     out.statusCursor.clear();
-    if (context.cursorOnCanvas && context.view.IsReady())
+    if (context.hasDocument)
     {
-        float docX = 0.0f;
-        float docY = 0.0f;
-        context.view.ScreenToDocument(static_cast<float>(context.cursorX),
-                                      static_cast<float>(context.cursorY), document.Width(),
-                                      document.Height(), docX, docY);
-        if (docX >= 0.0f && docY >= 0.0f && docX < static_cast<float>(document.Width()) &&
-            docY < static_cast<float>(document.Height()))
+        const std::wstring_view layerName = document.Layers().empty()
+                                                ? std::wstring_view(app::kLayerFallbackName)
+                                                : std::wstring_view(context.activeLayerName);
+        out.statusLeft = std::format(L"{}  ·  {}  ·  {}", document.Name(),
+                                     app::kToolTitles[toolIndex], layerName);
+        if (state.activeTool == app::kToolText)
         {
-            out.statusCursor =
-                std::format(L"X {}  Y {}", static_cast<int>(docX), static_cast<int>(docY));
+            out.statusLeft += std::format(L"  ·  {} {:.0f}px", state.textFamily,
+                                          static_cast<double>(state.textSize));
+        }
+        // 曲线收尾前给出已放下的锚点数，提示还能继续点。
+        if (state.activeTool == app::kToolCurve && context.curveBusy)
+        {
+            out.statusLeft += std::format(L"  ·  锚点 {}", context.curvePoints);
+        }
+        // 折线收尾前给出已放下的顶点数，点回首顶点即可闭合。
+        if (state.activeTool == app::kToolPolyline && context.polylineBusy)
+        {
+            out.statusLeft += std::format(L"  ·  顶点 {}", context.polylinePoints);
+        }
+        if (context.selection != nullptr)
+        {
+            const gfx::Rect& bounds = context.selection->Bounds();
+            out.statusLeft +=
+                std::format(L"  ·  选区 {:.0f}×{:.0f}", bounds.Width(), bounds.Height());
+        }
+
+        // 状态栏右段：缩放、画布尺寸、打印分辨率、色彩空间。
+        const std::wstring resolutionUnit = document.ResolutionUnit() == 0 ? L"ppi" : L"ppcm";
+        out.statusRight = std::format(L"{}  ·  {} × {}  ·  {} {}  ·  sRGB",
+                                      ui::FormatZoom(state.zoom), document.Width(),
+                                      document.Height(), document.Resolution(), resolutionUnit);
+
+        // 指针在画布上时补一段文档坐标；离开画布或落在画布外就清空。
+        if (context.cursorOnCanvas && context.view.IsReady())
+        {
+            float docX = 0.0f;
+            float docY = 0.0f;
+            context.view.ScreenToDocument(static_cast<float>(context.cursorX),
+                                          static_cast<float>(context.cursorY), document.Width(),
+                                          document.Height(), docX, docY);
+            if (docX >= 0.0f && docY >= 0.0f && docX < static_cast<float>(document.Width()) &&
+                docY < static_cast<float>(document.Height()))
+            {
+                out.statusCursor =
+                    std::format(L"X {}  Y {}", static_cast<int>(docX), static_cast<int>(docY));
+            }
         }
     }
 
