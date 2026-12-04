@@ -118,8 +118,10 @@ PropertyLayout MeasurePropertyLayout(const gfx::Rect& panel, float scale,
                              section.gapBefore });
     }
     out.sections.SetItems(std::move(sections));
+    // 分节标题与内容行同宽：右侧让出的那条窄列属于滚动条，折叠按钮不该跑到它下面。
     const float bottom =
-        out.sections.Layout(panel.left, panel.right, out.header.bottom + 4.0f * scale, scale);
+        out.sections.Layout(out.viewport.left, out.viewport.right,
+                            out.header.bottom + 4.0f * scale, scale);
 
     // 行按文档顺序自上而下排；折叠的分节不产生行，序号也不会在前面的节上留洞。
     for (size_t sectionIndex = 0; sectionIndex < document.size(); ++sectionIndex)
@@ -306,10 +308,9 @@ void PropertiesPanel::Draw(const PanelPaint& paint) const
         return gfx::Rect{ row.left, row.top - scroll, row.right, row.bottom - scroll };
     };
 
-    // 分节标题需要铺满面板宽度，仅按属性区的高度裁剪；滚动条随后覆盖右侧空隙。
-    const gfx::Rect headerClip{ lay.viewport.left, lay.viewport.top, paint.panel.right,
-                                lay.viewport.bottom };
-    paint.renderer.PushClip(headerClip);
+    // 分节标题与内容行共用同一个视口：滚动条占用的右列不参与内容绘制，
+    // 两者的裁剪边界一致，展开/折叠按钮不会被滚动条压住。
+    paint.renderer.PushClip(lay.viewport);
     for (size_t index = 0; index < m_document.size(); ++index)
     {
         const PropertySection& section = m_document[index];
