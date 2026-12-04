@@ -18,9 +18,9 @@ namespace
 {
 
 // 面板自己的排布尺寸。控件层不认识这些行，绘制与命中都用同一份计算。
-constexpr float kToggleBar = 32.0f;
-constexpr float kToggleButton = 26.0f;
-constexpr float kToggleGap = 4.0f;
+// 视图开关与列表页一致：24px 图标按钮排在标题栏右侧。
+constexpr float kTitleButton = 24.0f;
+constexpr float kTitleButtonGap = 6.0f;
 // 滑轨行：标签与数值占上半，渐变条在下半。
 constexpr float kBarRow = 40.0f;
 constexpr float kBarGap = 4.0f;
@@ -386,25 +386,18 @@ ColorPanelLayout MeasureColorPanel(const gfx::Rect& panel, float scale, const Th
     const float contentRight = panel.right - padding;
     const float contentBottom = panel.bottom - padding;
 
-    out.toggleBar = { contentLeft, out.header.bottom + 2.0f * scale, contentRight,
-                      out.header.bottom + (2.0f + kToggleBar) * scale };
-    if (out.toggleBar.bottom > contentBottom)
+    // 视图开关与列表页一致：右对齐排在标题栏里，与面板标题同处一行。
+    const float button = kTitleButton * scale;
+    const float buttonGap = kTitleButtonGap * scale;
+    const float buttonTop = out.header.top + (out.header.Height() - button) * 0.5f;
+    for (size_t index = 0; index < out.viewButtons.size(); ++index)
     {
-        out.toggleBar = { contentLeft, out.header.bottom, contentRight, out.header.bottom };
-    }
-    if (!out.toggleBar.IsEmpty())
-    {
-        float left = out.toggleBar.left;
-        for (size_t index = 0; index < out.viewButtons.size(); ++index)
-        {
-            const float top = out.toggleBar.top + (out.toggleBar.Height() - kToggleButton * scale) * 0.5f;
-            out.viewButtons[index] = { left, top, left + kToggleButton * scale,
-                                       top + kToggleButton * scale };
-            left += (kToggleButton + kToggleGap) * scale;
-        }
+        const float steps = static_cast<float>(out.viewButtons.size() - 1 - index);
+        const float left = contentRight - button * (steps + 1.0f) - buttonGap * steps;
+        out.viewButtons[index] = { left, buttonTop, left + button, buttonTop + button };
     }
 
-    out.viewport = { contentLeft, out.toggleBar.bottom + 4.0f * scale,
+    out.viewport = { contentLeft, out.header.bottom + 4.0f * scale,
                      contentRight - barWidth - barGap, contentBottom };
     if (out.viewport.Width() <= 0.0f || out.viewport.Height() <= 0.0f)
     {
@@ -519,7 +512,7 @@ WidgetId ColorPanel::PaletteAt(size_t index) const noexcept
                                           : m_ids.paletteBase + static_cast<WidgetId>(index);
 }
 
-// 开关条不随视图滚动，判定命中时要与滚动内容分开处理。
+// 标题栏上的开关不随视图滚动，判定命中时要与滚动内容分开处理。
 bool ColorPanel::IsFixedItem(WidgetId id) const noexcept
 {
     if (m_ids.base == kNoWidget || id == kNoWidget)
@@ -659,9 +652,8 @@ void ColorPanel::Draw(const PanelPaint& paint) const
     const ColorHsvState& hsv = m_model.hsv;
     const float hue = hsv.hue;
 
-    // 开关条固定在标题下方，不参与滚动。
-    paint.renderer.PushClip({ paint.panel.left, lay.header.bottom, paint.panel.right,
-                              paint.panel.bottom });
+    // 视图开关在标题栏里，与面板标题同一行，不参与滚动。
+    paint.renderer.PushClip(lay.header);
     DrawViewButton(paint.renderer, lay.viewButtons[0], 2, m_views.wheel,
                    state.IsHovered(IdAt(kViewWheelSlot)),
                    state.IsPressed(IdAt(kViewWheelSlot)),
