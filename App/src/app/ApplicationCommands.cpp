@@ -1931,12 +1931,12 @@ void Application::AddPaletteColor()
         SLG_LOG_INFO("palette color already stored");
         return;
     }
-    // 最近加入的排在最前；满了就挤掉末尾最早的一格。
+    // 新色块追加到末尾；满了就挤掉最前面最旧的一格。
     if (static_cast<int>(m_state.swatches.size()) >= ui::kPaletteCapacity)
     {
-        m_state.swatches.pop_back();
+        m_state.swatches.erase(m_state.swatches.begin());
     }
-    m_state.swatches.insert(m_state.swatches.begin(), color);
+    m_state.swatches.push_back(color);
     SLG_LOG_INFO("palette color added ({})", m_state.swatches.size());
     SaveWorkspace();
     BuildLayout();
