@@ -68,13 +68,13 @@ ui::AreaStyle StyleOf(ui::AreaKey key)
         return ui::AreaStyle::Header;
     case kToolbar:
         return ui::AreaStyle::Toolbar;
-    case kToolPanel:
-        return ui::AreaStyle::ToolColumn;
     case kCanvas:
         return ui::AreaStyle::Canvas;
     case kStatusBar:
         return ui::AreaStyle::StatusBar;
     // 带标题的停靠面板共用同一套骨架；谁是属性、谁是历史不影响怎么画。
+    // 工具面板也走这一套：有标题带才能被拖动重排，停到别处后外观也与其它面板一致。
+    case kToolPanel:
     case kProperties:
     case kSidePanel:
     case kNavigator:

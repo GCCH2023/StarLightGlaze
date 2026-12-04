@@ -56,6 +56,7 @@ void PanelAssembly::ConfigureArea(ui::Area& area, const PanelSet& panels,
         area.SetPanel(panels.colorChip);
         break;
     case area::kToolPanel:
+        area.SetTitle(app::kToolPanelTitle);
         area.SetPanel(panels.tool);
         break;
     case area::kProperties:

@@ -13,6 +13,22 @@
 namespace ui
 {
 
+namespace
+{
+
+// 标题带归面板骨架，图标网格排在它下面：布局、命中与绘制共用这一份几何。
+gfx::Rect GridRect(const gfx::Rect& panel, float scale)
+{
+    const float top = TitleRect(panel, scale).bottom;
+    if (top >= panel.bottom)
+    {
+        return {};
+    }
+    return { panel.left, top, panel.right, panel.bottom };
+}
+
+} // namespace
+
 IconGrid PlanIconGrid(const gfx::Rect& panel, float scale, float padding, int count)
 {
     IconGrid grid;
@@ -69,10 +85,10 @@ IconGrid PlanIconGrid(const gfx::Rect& panel, float scale, float padding, int co
 PanelFrame IconListPanel::Measure(const gfx::Rect& panel, float scale,
                                   const Theme&) const
 {
-    // 工具列不滚动、不要标题栏；整块面板就是内容区，按钮在内容区内排成网格。
-    (void)scale;
+    // 与其它停靠面板一致：顶部是标题带（拖动重排的抓手），整块内容区排图标网格。
     PanelFrame frame;
-    frame.content = panel;
+    frame.header = TitleRect(panel, scale);
+    frame.content = GridRect(panel, scale);
     return frame;
 }
 
@@ -80,7 +96,8 @@ void IconListPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme& 
                               std::vector<PanelHit>& out) const
 {
     const IconGrid grid =
-        PlanIconGrid(panel, scale, theme.padding, static_cast<int>(m_titles.size()));
+        PlanIconGrid(GridRect(panel, scale), scale, theme.padding,
+                     static_cast<int>(m_titles.size()));
     if (m_idBase == kNoWidget)
     {
         return;

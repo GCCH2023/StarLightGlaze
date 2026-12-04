@@ -113,6 +113,8 @@ inline constexpr const wchar_t* kEmptyHistoryHint = L"暂无历史";
 inline constexpr const wchar_t* kLayerFallbackName = L"图层";
 
 // ---- 面板标题 ----
+// 工具列默认只有一格宽，标题要短到窄列里也放得下。
+inline constexpr const wchar_t* kToolPanelTitle = L"工具";
 inline constexpr const wchar_t* kPropertiesTitle = L"属性";
 inline constexpr const wchar_t* kSidePanelTitle = L"图层";
 inline constexpr const wchar_t* kHistoryTitle = L"历史";
