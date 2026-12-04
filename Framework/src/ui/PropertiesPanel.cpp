@@ -91,16 +91,14 @@ PropertyLayout MeasurePropertyLayout(const gfx::Rect& panel, float scale,
     const float barWidth = theme.scrollbarWidth * scale;
     const float barGap = theme.scrollbarGap * scale;
     out.header = TitleRect(panel, scale);
+    // 先按"要滚动"预留右侧窄列，算出内容总高后再决定这条列是否真的需要。
     out.viewport = { panel.left, out.header.bottom,
                      panel.right - padding - barWidth - barGap, panel.bottom - padding };
     if (out.viewport.IsEmpty())
     {
         return out;
     }
-    out.track = { panel.right - padding - barWidth, out.viewport.top, panel.right - padding,
-                  out.viewport.bottom };
 
-    const float rowRight = out.viewport.right;
     const float contentLeft = panel.left + padding;
 
     // 分节标题只用于几何与折叠状态，文字在绘制阶段按文档顺序取。
@@ -118,8 +116,25 @@ PropertyLayout MeasurePropertyLayout(const gfx::Rect& panel, float scale,
                              section.gapBefore });
     }
     out.sections.SetItems(std::move(sections));
-    const float bottom =
-        out.sections.Layout(panel.left, panel.right, out.header.bottom + 4.0f * scale, scale);
+    // 分节标题与内容行同宽：右侧让出的那条窄列属于滚动条，折叠按钮不该跑到它下面。
+    const float sectionsTop = out.header.bottom + 4.0f * scale;
+    float bottom = out.sections.Layout(out.viewport.left, out.viewport.right, sectionsTop, scale);
+    out.contentHeight = bottom - out.viewport.top + 8.0f * scale;
+
+    if (out.contentHeight <= out.viewport.Height())
+    {
+        // 内容一屏放得下：把窄列还给内容并重排。行高与总高都不依赖宽度，
+        // 因此只需再排一次分节标题，不用迭代。
+        out.viewport.right = panel.right - padding;
+        bottom = out.sections.Layout(out.viewport.left, out.viewport.right, sectionsTop, scale);
+    }
+    else
+    {
+        out.track = { panel.right - padding - barWidth, out.viewport.top, panel.right - padding,
+                      out.viewport.bottom };
+    }
+
+    const float rowRight = out.viewport.right;
 
     // 行按文档顺序自上而下排；折叠的分节不产生行，序号也不会在前面的节上留洞。
     for (size_t sectionIndex = 0; sectionIndex < document.size(); ++sectionIndex)
@@ -306,10 +321,9 @@ void PropertiesPanel::Draw(const PanelPaint& paint) const
         return gfx::Rect{ row.left, row.top - scroll, row.right, row.bottom - scroll };
     };
 
-    // 分节标题需要铺满面板宽度，仅按属性区的高度裁剪；滚动条随后覆盖右侧空隙。
-    const gfx::Rect headerClip{ lay.viewport.left, lay.viewport.top, paint.panel.right,
-                                lay.viewport.bottom };
-    paint.renderer.PushClip(headerClip);
+    // 分节标题与内容行共用同一个视口：滚动条占用的右列不参与内容绘制，
+    // 两者的裁剪边界一致，展开/折叠按钮不会被滚动条压住。
+    paint.renderer.PushClip(lay.viewport);
     for (size_t index = 0; index < m_document.size(); ++index)
     {
         const PropertySection& section = m_document[index];
