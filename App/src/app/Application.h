@@ -1210,6 +1210,8 @@ private:
     int m_brushSizeDragX = 0;
     int m_brushSizeDragY = 0;
     float m_brushSizeDragRadius = 0.0f;
+    // 画布右键取色按住期间为真：只在按住这段时间把光标切换成滴管。
+    bool m_rightSampling = false;
     // 欢迎页当前悬停项，编码见 WelcomeHoverAt；只在无文档时有意义。
     int m_welcomeHover = 0;
 

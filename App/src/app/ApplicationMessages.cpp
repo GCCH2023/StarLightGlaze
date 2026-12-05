@@ -51,6 +51,12 @@ bool Application::OnPointerUp(const ui::PointerInput& in)
         HandleMiddleButtonUp();
         return true;
     case ui::PointerButton::Right:
+        if (m_rightSampling)
+        {
+            m_rightSampling = false;
+            m_windowHost->RefreshCursor();
+        }
+        break;
     case ui::PointerButton::None:
         break;
     }

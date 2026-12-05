@@ -125,6 +125,10 @@ public:
     WidgetId HitContent(float x, float y, const UiState& state, const PanelFrame& frame,
                         const std::vector<PanelHit>& hits) const override;
 
+    // 指针是否落在色轮的饱和度/明度方框上（会考虑滚动偏移）。
+    // 宿主用它在悬停时切换成取色光标，与"这里点下去就是取色"的语义对齐。
+    bool IsOverWheelSquare(float x, float y) const;
+
     // 色轮拖动：按下按分区认领，之后只改自己负责的那一组分量。
     bool OnPointerDown(const PointerInput& in) override;
     bool OnPointerMove(const PointerInput& in) override;

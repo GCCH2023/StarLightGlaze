@@ -468,8 +468,21 @@ void ColorPicker::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text,
 
 CursorKind ColorPicker::CursorAt(float x, float y) const
 {
-    return m_open && HitTestRegion(x, y) != Region::None ? CursorKind::Cross
-                                                        : CursorKind::Arrow;
+    if (!m_open)
+    {
+        return CursorKind::Arrow;
+    }
+    switch (HitTestRegion(x, y))
+    {
+    case Region::SaturationValue:
+        // 方块里是"取颜色"：用滴管光标提示取色，而不是普通十字。
+        return CursorKind::Eyedropper;
+    case Region::Hue:
+    case Region::Alpha:
+        return CursorKind::Cross;
+    default:
+        return CursorKind::Arrow;
+    }
 }
 
 void ColorPicker::Draw(const WidgetDrawContext& context) const

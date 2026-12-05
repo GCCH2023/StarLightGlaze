@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace ui::platform::win32
 {
@@ -281,6 +282,196 @@ HCURSOR CreateBrushCursor(int targetSize)
     return cursor;
 }
 
+// ---- 取色光标 ----
+// 斜向滴管：尖端在左下（热点），管身向右上，胶圈与球囊用强调蓝。
+// 与画笔光标同一套画法：4×4 超采样、外黑内白的描边，浅色/深色画布都看得清；
+// 球囊加一点颜色与高光，比纯单色更容易一眼认出来。
+constexpr CursorPoint kEyedropperTip[] = {
+    { 2.5f, 29.5f },
+    { 8.37f, 26.60f },
+    { 5.40f, 23.63f },
+};
+constexpr CursorPoint kEyedropperTube[] = {
+    { 7.80f, 26.60f },
+    { 19.80f, 14.60f },
+    { 17.40f, 12.20f },
+    { 5.40f, 24.20f },
+};
+constexpr CursorPoint kEyedropperCollar[] = {
+    { 15.65f, 20.45f },
+    { 13.81f, 22.29f },
+    { 9.71f, 18.19f },
+    { 11.55f, 16.35f },
+};
+
+HCURSOR CreateEyedropperCursor(int targetSize)
+{
+    const int size = std::clamp(targetSize, 16, kMaxCursorSize);
+    const float scale = static_cast<float>(size) / 32.0f;
+
+    BITMAPINFO header{};
+    header.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    header.bmiHeader.biWidth = size;
+    header.bmiHeader.biHeight = -size; // 负数 = 自上而下
+    header.bmiHeader.biPlanes = 1;
+    header.bmiHeader.biBitCount = 32;
+    header.bmiHeader.biCompression = BI_RGB;
+
+    void* bits = nullptr;
+    HDC screen = GetDC(nullptr);
+    HBITMAP color = CreateDIBSection(screen, &header, DIB_RGB_COLORS, &bits, nullptr, 0);
+    ReleaseDC(nullptr, screen);
+    if (color == nullptr || bits == nullptr)
+    {
+        if (color != nullptr)
+        {
+            DeleteObject(color);
+        }
+        return nullptr;
+    }
+
+    // 形状按 32 单位设计，随 DPI 一起缩放；描边宽度按设备像素走。
+    auto scaled = [scale](const CursorPoint* shape, size_t count, CursorPoint* out)
+    {
+        for (size_t i = 0; i < count; ++i)
+        {
+            out[i] = { shape[i].x * scale, shape[i].y * scale };
+        }
+    };
+    CursorPoint tip[std::size(kEyedropperTip)];
+    CursorPoint tube[std::size(kEyedropperTube)];
+    CursorPoint collar[std::size(kEyedropperCollar)];
+    scaled(kEyedropperTip, std::size(tip), tip);
+    scaled(kEyedropperTube, std::size(tube), tube);
+    scaled(kEyedropperCollar, std::size(collar), collar);
+
+    const float bulbX = 22.6f * scale;
+    const float bulbY = 9.4f * scale;
+    const float bulbRadius = 5.8f * scale;
+    const float glossX = 20.7f * scale;
+    const float glossY = 7.3f * scale;
+    const float glossRadius = 1.55f * scale;
+
+    const float outline = std::max(1.0f, scale);
+    const float outlineSquared = outline * outline;
+    const float bulbInner = std::max(bulbRadius - outline, 0.0f);
+    const float bulbSquared = bulbRadius * bulbRadius;
+    const float bulbInnerSquared = bulbInner * bulbInner;
+    const float glossSquared = glossRadius * glossRadius;
+
+    constexpr uint32_t kOutlineColor = 0x14161Au; // 近黑
+    constexpr uint32_t kBodyColor = 0xF7F8FAu;    // 白
+    constexpr uint32_t kAccentColor = 0x3478F6u;  // 强调蓝
+    constexpr uint32_t kGlossColor = 0xFFFFFFu;
+
+    constexpr int kSamples = 4;
+    constexpr int kSamplesSquared = kSamples * kSamples;
+    const int maskStride = ((size + 15) / 16) * 2;
+    std::array<uint8_t, kMaxCursorSize * kMaxMaskStride> mask{};
+    mask.fill(0xFF);
+
+    auto* pixels = static_cast<uint32_t*>(bits);
+    for (int y = 0; y < size; ++y)
+    {
+        for (int x = 0; x < size; ++x)
+        {
+            int ink = 0;
+            uint32_t red = 0;
+            uint32_t green = 0;
+            uint32_t blue = 0;
+            for (int sy = 0; sy < kSamples; ++sy)
+            {
+                for (int sx = 0; sx < kSamples; ++sx)
+                {
+                    const float px =
+                        static_cast<float>(x) + (static_cast<float>(sx) + 0.5f) / kSamples;
+                    const float py =
+                        static_cast<float>(y) + (static_cast<float>(sy) + 0.5f) / kSamples;
+                    bool painted = false;
+                    uint32_t value = 0;
+                    // 管身 → 尖头 → 胶圈 → 球囊 → 高光，后画的盖住先画的。
+                    if (InsideShape(tube, std::size(tube), px, py))
+                    {
+                        painted = true;
+                        value = DistanceSquaredToEdges(tube, std::size(tube), px, py) <
+                                        outlineSquared
+                                    ? kOutlineColor
+                                    : kBodyColor;
+                    }
+                    if (InsideShape(tip, std::size(tip), px, py))
+                    {
+                        painted = true;
+                        value = DistanceSquaredToEdges(tip, std::size(tip), px, py) <
+                                        outlineSquared
+                                    ? kOutlineColor
+                                    : kBodyColor;
+                    }
+                    if (InsideShape(collar, std::size(collar), px, py))
+                    {
+                        painted = true;
+                        value = DistanceSquaredToEdges(collar, std::size(collar), px, py) <
+                                        outlineSquared
+                                    ? kOutlineColor
+                                    : kAccentColor;
+                    }
+                    const float bulbDx = px - bulbX;
+                    const float bulbDy = py - bulbY;
+                    const float bulbDistance = bulbDx * bulbDx + bulbDy * bulbDy;
+                    if (bulbDistance <= bulbSquared)
+                    {
+                        painted = true;
+                        value = bulbDistance >= bulbInnerSquared ? kOutlineColor : kAccentColor;
+                    }
+                    const float glossDx = px - glossX;
+                    const float glossDy = py - glossY;
+                    if (glossDx * glossDx + glossDy * glossDy <= glossSquared)
+                    {
+                        painted = true;
+                        value = kGlossColor;
+                    }
+                    if (!painted)
+                    {
+                        continue;
+                    }
+                    ++ink;
+                    red += (value >> 16) & 0xFFu;
+                    green += (value >> 8) & 0xFFu;
+                    blue += value & 0xFFu;
+                }
+            }
+            const size_t offset = static_cast<size_t>(y) * static_cast<size_t>(size) +
+                                  static_cast<size_t>(x);
+            if (ink == 0)
+            {
+                pixels[offset] = 0;
+                continue;
+            }
+            const uint32_t alpha = static_cast<uint32_t>(ink) * 255u / kSamplesSquared;
+            const uint32_t count = static_cast<uint32_t>(ink);
+            pixels[offset] = (alpha << 24) | ((red / count) << 16) | ((green / count) << 8) |
+                             (blue / count);
+            mask[static_cast<size_t>(y) * static_cast<size_t>(maskStride) +
+                 static_cast<size_t>(x / 8)] &=
+                static_cast<uint8_t>(~(1u << (7 - (x % 8))));
+        }
+    }
+
+    HBITMAP maskBitmap = CreateBitmap(size, size, 1, 1, mask.data());
+    ICONINFO icon{};
+    icon.fIcon = FALSE;
+    icon.xHotspot = static_cast<UINT>(std::lround(2.5f * scale));
+    icon.yHotspot = static_cast<UINT>(std::lround(29.5f * scale));
+    icon.hbmMask = maskBitmap;
+    icon.hbmColor = color;
+    HCURSOR cursor = maskBitmap != nullptr ? CreateIconIndirect(&icon) : nullptr;
+    if (maskBitmap != nullptr)
+    {
+        DeleteObject(maskBitmap);
+    }
+    DeleteObject(color);
+    return cursor;
+}
+
 } // namespace
 
 intptr_t DispatchWindowMessage(Win32WindowHost& host, uint32_t message,
@@ -300,7 +491,7 @@ struct Win32WindowHost::State
         cursors[static_cast<size_t>(CursorKind::SizeAll)] = LoadCursorW(nullptr, IDC_SIZEALL);
         cursors[static_cast<size_t>(CursorKind::SizeWestEast)] = LoadCursorW(nullptr, IDC_SIZEWE);
         cursors[static_cast<size_t>(CursorKind::SizeNorthSouth)] = LoadCursorW(nullptr, IDC_SIZENS);
-        RebuildBrushCursor();
+        RebuildCustomCursors();
     }
 
     ~State()
@@ -309,12 +500,22 @@ struct Win32WindowHost::State
         {
             DestroyCursor(brushCursor);
         }
+        if (eyedropperCursor != nullptr)
+        {
+            DestroyCursor(eyedropperCursor);
+        }
     }
 
     State(const State&) = delete;
     State& operator=(const State&) = delete;
 
     // 自定义光标只在自己手里，销毁时要还；系统光标是共享资源，不能 DestroyCursor。
+    void RebuildCustomCursors()
+    {
+        RebuildBrushCursor();
+        RebuildEyedropperCursor();
+    }
+
     void RebuildBrushCursor()
     {
         // 用窗口所在显示器的 DPI 取指针尺寸：GetSystemMetrics 只反映系统 DPI，
@@ -340,6 +541,28 @@ struct Win32WindowHost::State
         cursors[static_cast<size_t>(CursorKind::Brush)] = next;
     }
 
+    void RebuildEyedropperCursor()
+    {
+        HCURSOR next = CreateEyedropperCursor(GetSystemMetricsForDpi(SM_CXCURSOR, dpi));
+        if (next == nullptr)
+        {
+            // 生成失败时用十字兜底：至少还能看清落点。
+            cursors[static_cast<size_t>(CursorKind::Eyedropper)] =
+                cursors[static_cast<size_t>(CursorKind::Cross)];
+            return;
+        }
+        if (eyedropperCursor != nullptr)
+        {
+            if (GetCursor() == eyedropperCursor)
+            {
+                SetCursor(cursors[static_cast<size_t>(CursorKind::Arrow)]);
+            }
+            DestroyCursor(eyedropperCursor);
+        }
+        eyedropperCursor = next;
+        cursors[static_cast<size_t>(CursorKind::Eyedropper)] = next;
+    }
+
     WindowHostDelegate& delegate;
     HWND window = nullptr;
     HINSTANCE instance = nullptr;
@@ -353,6 +576,7 @@ struct Win32WindowHost::State
     // 用它把「我们主动放手」与「被别的窗口抢走」区分开。
     bool selfRelease = false;
     HCURSOR brushCursor = nullptr;
+    HCURSOR eyedropperCursor = nullptr;
     std::array<HCURSOR, static_cast<size_t>(CursorKind::Count)> cursors{};
 };
 
@@ -596,6 +820,22 @@ void Win32WindowHost::Invalidate()
     }
 }
 
+void Win32WindowHost::RefreshCursor()
+{
+    if (m_state->window == nullptr)
+    {
+        return;
+    }
+    POINT point{};
+    if (GetCursorPos(&point) == FALSE)
+    {
+        return;
+    }
+    ScreenToClient(m_state->window, &point);
+    const CursorKind kind = m_state->delegate.CursorAt(point.x, point.y);
+    SetCursor(m_state->cursors[static_cast<size_t>(kind)]);
+}
+
 void Win32WindowHost::Capture(bool enabled)
 {
     if (m_state->window == nullptr)
@@ -771,7 +1011,7 @@ intptr_t Win32WindowHost::Dispatch(uint32_t messageValue, uintptr_t wParamValue,
     {
         state.dpi = LOWORD(wParam);
         // 指针尺寸跟着 DPI 走，自定义光标要按新尺寸重画，否则会比系统箭头小一圈。
-        state.RebuildBrushCursor();
+        state.RebuildCustomCursors();
         const RECT& suggested = *reinterpret_cast<const RECT*>(lParam);
         delegate.OnDpiChanged(state.dpi,
                               { static_cast<float>(suggested.left),

@@ -39,6 +39,7 @@ public:
     void SetTimer(TimerId timer, uint32_t elapsedMs) override;
     void KillTimer(TimerId timer) override;
     void Invalidate() override;
+    void RefreshCursor() override;
     void Capture(bool enabled) override;
     bool HasCapture() const override;
     void PostTaskWake() override;

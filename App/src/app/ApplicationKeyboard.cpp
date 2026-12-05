@@ -26,6 +26,11 @@ ui::CursorKind Application::CursorAt(int x, int y) const
     {
         return ui::CursorKind::Cross;
     }
+    // 画布右键取色按住期间：即便当前是画笔工具，也切到滴管光标。
+    if (m_rightSampling && CanvasContains(x, y))
+    {
+        return ui::CursorKind::Eyedropper;
+    }
     if (m_appUi.keymap.IsOpen())
     {
         return m_appUi.keymap.IsOverFilter(static_cast<float>(x), static_cast<float>(y))
@@ -37,6 +42,11 @@ ui::CursorKind Application::CursorAt(int x, int y) const
         return m_appUi.palette.IsOverQuery(static_cast<float>(x), static_cast<float>(y))
                    ? ui::CursorKind::IBeam
                    : ui::CursorKind::Arrow;
+    }
+    if (m_appUi.colorPicker.IsOpen() &&
+        m_appUi.colorPicker.Bounds().Contains(static_cast<float>(x), static_cast<float>(y)))
+    {
+        return m_appUi.colorPicker.CursorAt(static_cast<float>(x), static_cast<float>(y));
     }
     if (m_appUi.dialog.IsOpen())
     {
@@ -122,6 +132,13 @@ ui::CursorKind Application::CursorAt(int x, int y) const
         // 欢迎页上的入口都是可点的，鼠标移上去给手型而不是画布的十字。
         return ui::CursorKind::Hand;
     }
+    // 色轮的饱和度/明度方框是取色区：悬停时用滴管光标，提示这里点下去就是取颜色，
+    // 与色板格子、滚轮等普通控件区分开。
+    if (m_appUi.colorPanel != nullptr && m_appUi.layoutCtrl.Visible(area::kColor) &&
+        m_appUi.colorPanel->IsOverWheelSquare(static_cast<float>(x), static_cast<float>(y)))
+    {
+        return ui::CursorKind::Eyedropper;
+    }
     if (m_uiHost.HitTestAt(x, y) != ui::kNoWidget || NavigatorContains(x, y))
     {
         return ui::CursorKind::Hand;
@@ -143,6 +160,11 @@ ui::CursorKind Application::CursorAt(int x, int y) const
     }
     if (CanvasContains(x, y))
     {
+        // 吸管工具本身就是取色：画布上直接用滴管光标。
+        if (m_state.activeTool == kToolEyedropper)
+        {
+            return ui::CursorKind::Eyedropper;
+        }
         // 画笔落笔点就是尖端，用新做的窄箭头；其余工具仍需看清坐标，继续用十字。
         return m_state.activeTool == kToolBrush ? ui::CursorKind::Brush : ui::CursorKind::Cross;
     }

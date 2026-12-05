@@ -769,6 +769,17 @@ void ColorPanel::Draw(const PanelPaint& paint) const
     DrawScrollbar(paint.renderer, state, paint.theme);
 }
 
+bool ColorPanel::IsOverWheelSquare(float x, float y) const
+{
+    if (!m_views.wheel || m_layout.viewport.IsEmpty() || m_layout.wheelSquare.IsEmpty())
+    {
+        return false;
+    }
+    // 与绘制同一套坐标：内容按滚动偏移上移，视口本身不动。
+    return m_layout.viewport.Contains(x, y) &&
+           ShiftUp(m_layout.wheelSquare, Scroll().Offset()).Contains(x, y);
+}
+
 ColorPanel::WheelPart ColorPanel::HitWheelPart(float x, float y) const
 {
     const ColorPanelLayout& lay = m_layout;

@@ -131,6 +131,8 @@ public:
     virtual void SetTimer(TimerId timer, uint32_t elapsedMs) = 0;
     virtual void KillTimer(TimerId timer) = 0;
     virtual void Invalidate() = 0;
+    // 立即按当前位置重设光标：右键取色这类“按下就要换形态”的操作不等鼠标移动。
+    virtual void RefreshCursor() = 0;
     virtual void Capture(bool enabled) = 0;
     virtual bool HasCapture() const = 0;
     virtual void PostTaskWake() = 0;

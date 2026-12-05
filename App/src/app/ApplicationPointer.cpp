@@ -253,6 +253,7 @@ bool Application::HandlePointerLeave()
         m_cursorInCanvas = false;
         Invalidate();
     }
+    m_rightSampling = false;
     m_appUi.popups.PointerLeave();
     m_appUi.layoutCtrl.SplitterSession().PointerLeave();
     ResetTooltip();
@@ -594,7 +595,12 @@ void Application::HandleRightButtonDown(const ui::PointerInput& in)
             return;
         }
         // 画布右键是取色，不再弹上下文菜单；视图类命令走菜单栏/工具栏。
-        PickCanvasColorAt(x, y);
+        // 取到色后进入右键取色态：按住期间光标显示为滴管，抬起恢复原工具光标。
+        if (PickCanvasColorAt(x, y))
+        {
+            m_rightSampling = true;
+            m_windowHost->RefreshCursor();
+        }
     }
     else
     {
