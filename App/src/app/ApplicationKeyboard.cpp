@@ -165,6 +165,13 @@ ui::CursorKind Application::CursorAt(int x, int y) const
         {
             return ui::CursorKind::Eyedropper;
         }
+        // 画笔/橡皮按住 Alt 是临时取色；取色会话从按下持续到抬笔，
+        // 中途即使松开 Alt 也保持滴管，避免取色过程中光标来回跳。
+        if ((m_state.activeTool == kToolBrush || m_state.activeTool == kToolEraser) &&
+            (m_windowHost->Modifiers().alt || ToolSessionActive(ToolSession::Sampling)))
+        {
+            return ui::CursorKind::Eyedropper;
+        }
         // 画笔落笔点就是尖端，用新做的窄箭头；其余工具仍需看清坐标，继续用十字。
         return m_state.activeTool == kToolBrush ? ui::CursorKind::Brush : ui::CursorKind::Cross;
     }

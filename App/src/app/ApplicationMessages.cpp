@@ -122,6 +122,7 @@ bool Application::OnKeyDown(const ui::KeyInput& in)
         // 也不能放回 DefWindowProc，否则系统会把这次按下当成激活菜单。
         if (in.key == ui::key::Alt && in.control)
         {
+            m_windowHost->RefreshCursor();
             return true;
         }
         if (in.key == ui::key::Alt)
@@ -135,6 +136,8 @@ bool Application::OnKeyDown(const ui::KeyInput& in)
                 m_appUi.menu.HandleKey(ui::key::Alt);
                 m_appUi.popups.NotifyOpened(&m_appUi.menu);
             }
+            // Alt 单独按下就切到临时取色态：光标立刻变成滴管，不等鼠标移动。
+            m_windowHost->RefreshCursor();
             return true;
         }
         int index = -1;
@@ -185,8 +188,13 @@ bool Application::OnKeyDown(const ui::KeyInput& in)
            HandleMenuKey(in) || HandlePanelWidgetKey(in);
 }
 
-bool Application::OnKeyUp(const ui::KeyInput&)
+bool Application::OnKeyUp(const ui::KeyInput& in)
 {
+    // 松开 Alt 退出临时取色：立刻恢复工具光标，不等下一次鼠标移动。
+    if (in.key == ui::key::Alt)
+    {
+        m_windowHost->RefreshCursor();
+    }
     return false;
 }
 
