@@ -1092,7 +1092,9 @@ private:
     static constexpr int kBlurRowSummary = 1;
     static constexpr float kMinZoom = 0.02f;
     static constexpr float kMaxZoom = 64.0f;
-    static constexpr float kMinBrushRadius = 2.0f;
+    // 半径下限 0.5px 对应直径 1px：Dab 对亚像素半径做落点像素实心填充，
+    // 1px 画笔也能画出连续细线。
+    static constexpr float kMinBrushRadius = 0.5f;
     static constexpr float kMaxBrushRadius = 80.0f;
     // 矩形/折线圆角半径的滑杆上限（文档像素）。
     static constexpr float kMaxCornerRadius = 64.0f;

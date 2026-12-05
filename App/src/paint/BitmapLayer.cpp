@@ -88,6 +88,11 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
 
     const float radius = brush.RadiusAt(pressure);
     const float inner = radius * std::clamp(brush.hardness, 0.0f, 1.0f);
+    // 半径不足 1px 时按像素中心采样会漏掉落点所在像素，1px 画笔会出现断点；
+    // 改为只把落点所在像素按满覆盖填充，沿笔迹连续落点即可画出连续细线。
+    const bool subPixel = radius < 0.75f;
+    const int centerX = static_cast<int>(std::floor(x));
+    const int centerY = static_cast<int>(std::floor(y));
     float alpha = std::clamp(brush.OpacityAt(pressure) * brush.color.a, 0.0f, 1.0f);
     // 稀释按比例压低这一笔的覆盖度，底下的纸色会更多地透出来。
     alpha *= 1.0f - std::clamp(brush.dilution, 0.0f, 1.0f) * 0.7f;
@@ -160,13 +165,24 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
         for (int px = left; px < right; ++px)
         {
             const float dx = (static_cast<float>(px) + 0.5f) - x;
-            const float distance = std::sqrt(dx * dx + dy * dy);
-            if (distance >= radius)
+            float coverage = 0.0f;
+            if (subPixel)
             {
-                continue;
+                if (px != centerX || py != centerY)
+                {
+                    continue;
+                }
+                coverage = 1.0f;
             }
-
-            const float coverage = 1.0f - SmoothStep(inner, radius, distance);
+            else
+            {
+                const float distance = std::sqrt(dx * dx + dy * dy);
+                if (distance >= radius)
+                {
+                    continue;
+                }
+                coverage = 1.0f - SmoothStep(inner, radius, distance);
+            }
             // 纹理只调制覆盖度：笔尖纹理给出笔毛疏密，纸纹给出画布颗粒，
             // 两者都按"1 为无影响"做插值，强度为 0 时结果与纯色圆点完全一致。
             float texture = 1.0f;
