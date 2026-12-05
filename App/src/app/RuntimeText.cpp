@@ -5,6 +5,7 @@
 #include "app/Tools.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 
 namespace app
@@ -66,8 +67,8 @@ void UpdateRuntimeText(const RuntimeTextContext& context, EditorText& out)
     {
         const app::VectorShape& shape =
             activeLayerItem->shapes[static_cast<size_t>(shapeIndex)];
-        out.shapeSizeValue =
-            std::format(L"{:.0f} px", static_cast<double>(shape.brush.radius));
+        // 描边粗细与画笔大小同一口径：按直径显示，与画布上的直径读数一致。
+        out.shapeSizeValue = std::format(L"{} px", std::lround(shape.brush.radius * 2.0f));
         const float unit = std::clamp(
             (shape.brush.radius - context.minBrushRadius) /
                 (context.maxBrushRadius - context.minBrushRadius), 0.0f,
@@ -150,8 +151,9 @@ void UpdateRuntimeText(const RuntimeTextContext& context, EditorText& out)
     }
 
     // 属性面板滑块：顺序与 app::kSliderLabels 一致。
+    // 画笔大小按直径显示：与圆环直径、拖动读数同一口径，避免面板与 HUD 差 2 倍。
     out.sliderValues = {
-        std::format(L"{:.0f} px", static_cast<double>(state.brushRadius)),
+        std::format(L"{} px", std::lround(state.brushRadius * 2.0f)),
         std::format(L"{:.0f}%", static_cast<double>(state.brushOpacity) * 100.0),
         std::format(L"{:.0f}%", static_cast<double>(state.brushHardness) * 100.0),
         std::format(L"{:.0f}%", static_cast<double>(state.brushPressureSize) * 100.0),
