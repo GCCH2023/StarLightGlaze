@@ -32,26 +32,11 @@ std::wstring Application::TooltipText(ui::WidgetId id) const
     }
     if (id >= app::widget::kToolBase && id < app::widget::kToolBase + app::kToolCount)
     {
-        static constexpr Command kToolCommands[app::kToolCount] = {
-            Command::ToolBrush,
-            Command::ToolEraser,
-            Command::ToolSelect,
-            Command::ToolLasso,
-            Command::ToolEyedropper,
-            Command::ToolTransform,
-            Command::ToolGradient,
-            Command::ToolText,
-            Command::ToolMagicWand,
-            Command::ToolBucket,
-            Command::ToolLine,
-            Command::ToolRect,
-            Command::ToolEllipse,
-            Command::ToolCurve,
-            Command::ToolShapeEdit,
-            Command::ToolPolyline,
-        };
+        // 工具命令与 kTools 同序连续（见 ApplicationCommands.cpp 的断言），
+        // 这里按工具序号直接算出命令号，不再抄一份命令数组。
         const size_t index = id - app::widget::kToolBase;
-        const std::wstring key = ShortcutText(static_cast<int>(kToolCommands[index]));
+        const int command = static_cast<int>(Command::ToolBrush) + static_cast<int>(index);
+        const std::wstring key = ShortcutText(command);
         const std::wstring name = app::kToolTitles[index];
         return key.empty() ? name : std::format(L"{} ({})", name, key);
     }

@@ -52,11 +52,15 @@ struct ToolSpec
     wchar_t shortcut = 0;
 };
 
+// 表序同时就是工具命令的顺序：Command::ToolBrush 起连续排列，命令号减 ToolBrush
+// 即工具下标（断言见 ApplicationCommands.cpp）。加工具时在末尾追加一行，
+// 再到 Command.h 的 ToolPolyline 后面补一个枚举值即可。
 inline constexpr ToolSpec kTools[] = {
     // id            标题         图形                    参数行         曲线平滑 第一节                  快捷键
     { L"brush",      L"画笔",     ui::Glyph::Pen,         kBrushRowsAll, false, kBrushSectionTitle,     L'B' },
     { L"eraser",     L"橡皮",     ui::Glyph::ChiselBlock, kEraserRows,   false, kEraserSectionTitle,    L'E' },
-    { L"marquee",    L"选区",     ui::Glyph::DashedFrame, {},            false, kBrushSectionTitle,     L'M' },
+    // id 沿用 "select"：命令键仍是 tool.select，改名会让旧快捷键配置失效。
+    { L"select",     L"选区",     ui::Glyph::DashedFrame, {},            false, kBrushSectionTitle,     L'M' },
     { L"lasso",      L"套索",     ui::Glyph::Loop,        {},            false, kBrushSectionTitle,     L'L' },
     { L"eyedropper", L"吸管",     ui::Glyph::Dropper,     {},            false, kBrushSectionTitle,     L'I' },
     { L"transform",  L"变换",     ui::Glyph::HandleFrame, {},            false, kBrushSectionTitle,     L'V' },
@@ -107,7 +111,7 @@ inline constexpr const wchar_t* ToolTitleAt(int tool) noexcept
 static_assert(kToolCount == 16, "工具个数变了：同步上面那组下标常量");
 static_assert(kTools[kToolBrush].id == L"brush");
 static_assert(kTools[kToolEraser].id == L"eraser");
-static_assert(kTools[kToolMarquee].id == L"marquee");
+static_assert(kTools[kToolMarquee].id == L"select");
 static_assert(kTools[kToolLasso].id == L"lasso");
 static_assert(kTools[kToolEyedropper].id == L"eyedropper");
 static_assert(kTools[kToolTransform].id == L"transform");

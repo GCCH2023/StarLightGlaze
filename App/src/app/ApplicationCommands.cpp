@@ -271,22 +271,24 @@ void Application::BuildCommands()
     registry.Add(Command::ToggleNavigator, L"view.navigator", L"导航器", view);
     registry.Add(Command::DockNavigator, L"view.navigatorDock", L"停靠导航器", view);
 
-    registry.Add(Command::ToolBrush, L"tool.brush", L"画笔", tool, { chord(L'B') });
-    registry.Add(Command::ToolEraser, L"tool.eraser", L"橡皮", tool, { chord(L'E') });
-    registry.Add(Command::ToolSelect, L"tool.select", L"选择", tool, { chord(L'M') });
-    registry.Add(Command::ToolLasso, L"tool.lasso", L"套索", tool, { chord(L'L') });
-    registry.Add(Command::ToolEyedropper, L"tool.eyedropper", L"吸管", tool, { chord(L'I') });
-    registry.Add(Command::ToolTransform, L"tool.transform", L"变换", tool, { chord(L'V') });
-    registry.Add(Command::ToolGradient, L"tool.gradient", L"渐变", tool, { chord(L'G') });
-    registry.Add(Command::ToolText, L"tool.text", L"文字", tool, { chord(L'T') });
-    registry.Add(Command::ToolMagicWand, L"tool.magicWand", L"魔棒", tool, { chord(L'W') });
-    registry.Add(Command::ToolBucket, L"tool.bucket", L"油漆桶", tool, { chord(L'F') });
-    registry.Add(Command::ToolLine, L"tool.line", L"直线", tool, { chord(L'S') });
-    registry.Add(Command::ToolRect, L"tool.rect", L"矩形", tool, { chord(L'R') });
-    registry.Add(Command::ToolEllipse, L"tool.ellipse", L"椭圆", tool, { chord(L'O') });
-    registry.Add(Command::ToolCurve, L"tool.curve", L"曲线", tool, { chord(L'Q') });
-    registry.Add(Command::ToolShapeEdit, L"tool.shapeEdit", L"形状编辑", tool, { chord(L'A') });
-    registry.Add(Command::ToolPolyline, L"tool.polyline", L"折线", tool, { chord(L'P') });
+    // 工具命令在枚举里与 kTools 同序连续：命令号减去 ToolBrush 就是工具下标。
+    // 注册、分派与悬停提示都靠这一条对应，不再各维护一份工具名单。
+    static_assert(static_cast<int>(Command::ToolPolyline) - static_cast<int>(Command::ToolBrush) ==
+                      app::kToolCount - 1,
+                  "工具命令与 kTools 不再一一对应：同步 Command 枚举或工具表");
+    for (int index = 0; index < app::kToolCount; ++index)
+    {
+        const app::ToolSpec& spec = app::kTools[index];
+        std::wstring key = L"tool.";
+        key.append(spec.id);
+        std::vector<ui::KeyChord> chords;
+        if (spec.shortcut != 0)
+        {
+            chords.push_back(chord(spec.shortcut));
+        }
+        registry.Add(static_cast<Command>(static_cast<int>(Command::ToolBrush) + index),
+                     std::move(key), spec.title, tool, std::move(chords));
+    }
 
     // `[` / `]` 是画布聚焦时最常按的两个键，只调半径、不动工具；
     // 按住 Shift 走细调比例（见 ExecuteMenuCommand 里的 kBrushStepFine）。
@@ -988,88 +990,17 @@ bool Application::ExecuteEditLayerCommand(Command command)
 
 bool Application::ExecuteToolCommand(Command command, ui::KeyModifiers modifiers)
 {
+    // 工具命令连续排列：落在区间内就按偏移选工具，不再逐个枚举。
+    const int toolIndex = static_cast<int>(command) - static_cast<int>(Command::ToolBrush);
+    if (toolIndex >= 0 && toolIndex < app::kToolCount)
+    {
+        SelectTool(toolIndex);
+
+        return true;
+    }
+
     switch (command)
     {
-    case Command::ToolBrush:
-        SelectTool(app::kToolBrush);
-
-        return true;
-
-    case Command::ToolEraser:
-        SelectTool(app::kToolEraser);
-
-        return true;
-
-    case Command::ToolSelect:
-        SelectTool(app::kToolMarquee);
-
-        return true;
-
-    case Command::ToolLasso:
-        SelectTool(app::kToolLasso);
-
-        return true;
-
-    case Command::ToolEyedropper:
-        SelectTool(app::kToolEyedropper);
-
-        return true;
-
-    case Command::ToolTransform:
-        SelectTool(app::kToolTransform);
-
-        return true;
-
-    case Command::ToolGradient:
-        SelectTool(app::kToolGradient);
-
-        return true;
-
-    case Command::ToolText:
-        SelectTool(app::kToolText);
-
-        return true;
-
-    case Command::ToolMagicWand:
-        SelectTool(app::kToolMagicWand);
-
-        return true;
-
-    case Command::ToolBucket:
-        SelectTool(app::kToolBucket);
-
-        return true;
-
-    case Command::ToolLine:
-        SelectTool(app::kToolLine);
-
-        return true;
-
-    case Command::ToolRect:
-        SelectTool(app::kToolRect);
-
-        return true;
-
-    case Command::ToolEllipse:
-        SelectTool(app::kToolEllipse);
-
-        return true;
-
-    case Command::ToolCurve:
-        SelectTool(app::kToolCurve);
-
-        return true;
-
-    case Command::ToolShapeEdit:
-        SelectTool(app::kToolShapeEdit);
-
-        return true;
-
-    case Command::ToolPolyline:
-        SelectTool(app::kToolPolyline);
-
-        return true;
-
     case Command::BrushSizeDecrease:
         StepBrushSize(modifiers.shift ? 1.0f / kBrushStepFine
                                                             : 1.0f / kBrushStepCoarse);
