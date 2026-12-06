@@ -413,8 +413,10 @@ void CanvasSizeDialogState::UpdateSummary(ui::Dialog& dialog, size_t row, int do
                          std::format(L"当前尺寸：{} × {} 像素", documentWidth, documentHeight));
 }
 
-void BackgroundColorDialogState::Begin(const gfx::Color& current)
+void BackgroundColorDialogState::Begin(const gfx::Color& current,
+                                       const gfx::Color& foregroundColor)
 {
+    foreground = foregroundColor;
     // 透明背景没有可展示的 RGB：把自定义色换成白色，切到“指定色”时取色器不至于全透明。
     color = current.a <= 0.0f ? gfx::Color{ 1.0f, 1.0f, 1.0f, 1.0f } : current;
     if (current.a <= 0.0f)
@@ -444,13 +446,18 @@ void BackgroundColorDialogState::Reset()
 std::vector<ui::DialogField> BackgroundColorDialogState::Fields()
 {
     return {
-        { L"背景", nullptr, false, {}, { L"白色", L"黑色", L"指定色", L"透明" }, &background,
-          {}, nullptr, 0.0f, 44.0f },
+        { L"背景", nullptr, false, {},
+          { L"白色", L"黑色", L"指定色", L"透明", L"前景色" }, &background, {}, nullptr, 0.0f,
+          44.0f },
     };
 }
 
 gfx::Color BackgroundColorDialogState::SwatchColor() const
 {
+    if (background == kBackgroundChoiceForeground)
+    {
+        return foreground;
+    }
     return BackgroundChoiceColor(background, color);
 }
 

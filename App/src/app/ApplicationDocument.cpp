@@ -1066,7 +1066,7 @@ void Application::ShowBackgroundColorDialog()
 
     const gfx::Rect windowBounds = m_windowHost->ClientBounds();
 
-    m_appUi.background.Begin(m_document.Background());
+    m_appUi.background.Begin(m_document.Background(), m_state.brushColor);
 
     m_appUi.popups.Open(&m_appUi.dialog, [&]
     {

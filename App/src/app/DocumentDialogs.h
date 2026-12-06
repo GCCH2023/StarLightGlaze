@@ -52,6 +52,9 @@ namespace app
     inline constexpr int kNewDocBackgroundCustom = 2;
     inline constexpr int kNewDocBackgroundTransparent = 3;
 
+    // 「背景色」对话框在新建文档的四项之后追加“前景色”快捷项。
+    inline constexpr int kBackgroundChoiceForeground = 4;
+
     // 背景选项对应的实际颜色：新建文档与「背景色」对话框共用同一套映射。
     // custom 只在选择“指定色”时参与返回，其余选项忽略它。
     gfx::Color BackgroundChoiceColor(int choice, const gfx::Color& custom);
@@ -187,12 +190,14 @@ namespace app
         int background = kNewDocBackgroundWhite;
         // 上次“指定色”的颜色；切换选项不会清掉它。
         gfx::Color color{ 1.0f, 1.0f, 1.0f, 1.0f };
+        // 打开时的前景色：“前景色”选项的取值，也用于色块预览。
+        gfx::Color foreground{ 0.0f, 0.0f, 0.0f, 1.0f };
         // 行尾色块打开了取色器：取色结果写回 color。
         bool colorPick = false;
         bool open = false;
 
         // 按当前文档背景反推选项与自定义色。
-        void Begin(const gfx::Color& current);
+        void Begin(const gfx::Color& current, const gfx::Color& foregroundColor);
         void Reset();
         std::vector<ui::DialogField> Fields();
         gfx::Color SwatchColor() const;
