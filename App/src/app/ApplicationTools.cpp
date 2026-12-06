@@ -43,6 +43,8 @@ const std::array<ToolFactory, static_cast<size_t>(kToolCount)> kToolFactories = 
     // 所以单独一个类：拖动会话要备份整层像素、按脏区重画、结算时补齐几何历史。
     []() -> std::unique_ptr<Tool> { return std::make_unique<ShapeEditTool>(); },                 // 形状编辑
     []() -> std::unique_ptr<Tool> { return std::make_unique<PolylineTool>(); },                  // 折线
+    // 喷枪按下同样是一笔，喷雾的颗粒与持续落色由宿主的笔画状态机处理。
+    []() -> std::unique_ptr<Tool> { return std::make_unique<StrokeTool>(); },                    // 喷枪
 };
 
 static_assert(std::size(kToolFactories) == static_cast<size_t>(kToolCount),

@@ -315,6 +315,24 @@ void DrawVertexChain(const IconPen& pen)
     }
 }
 
+void DrawSpray(const IconPen& pen)
+{
+    // 喷罐：竖向罐身接右上方的喷嘴，右下角散开一串大小不一的点，
+    // 与画笔的"笔"形、吸管的管形区分开。
+    pen.Outline(3.8f, 6.6f, 8.0f, 15.8f, 1.2f);
+    pen.Stroke(8.0f, 8.2f, 10.4f, 7.4f, 1.4f);
+    pen.Disc(10.9f, 7.2f, 0.7f);
+    constexpr float kDots[][3] = {
+        { 12.6f, 5.6f, 0.55f }, { 15.0f, 7.2f, 0.75f }, { 17.2f, 9.2f, 0.55f },
+        { 12.2f, 9.6f, 0.70f }, { 14.6f, 11.4f, 0.60f }, { 16.8f, 13.6f, 0.70f },
+        { 12.8f, 13.2f, 0.55f }, { 14.8f, 15.6f, 0.60f }, { 17.2f, 16.2f, 0.45f },
+    };
+    for (const auto& dot : kDots)
+    {
+        pen.Disc(dot[0], dot[1], dot[2]);
+    }
+}
+
 void DrawNodePath(const IconPen& pen)
 {
     // 一段折线路径，两端与拐点各放一个方块控制点，表示"选中后可以拖点改形"。
@@ -389,6 +407,9 @@ void DrawGlyph(gfx::UiRenderer& renderer, const gfx::Rect& bounds, Glyph glyph, 
         break;
     case Glyph::VertexChain:
         DrawVertexChain(pen);
+        break;
+    case Glyph::Spray:
+        DrawSpray(pen);
         break;
     }
 }

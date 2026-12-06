@@ -273,7 +273,7 @@ void Application::BuildCommands()
 
     // 工具命令在枚举里与 kTools 同序连续：命令号减去 ToolBrush 就是工具下标。
     // 注册、分派与悬停提示都靠这一条对应，不再各维护一份工具名单。
-    static_assert(static_cast<int>(Command::ToolPolyline) - static_cast<int>(Command::ToolBrush) ==
+    static_assert(static_cast<int>(Command::ToolAirbrush) - static_cast<int>(Command::ToolBrush) ==
                       app::kToolCount - 1,
                   "工具命令与 kTools 不再一一对应：同步 Command 枚举或工具表");
     for (int index = 0; index < app::kToolCount; ++index)

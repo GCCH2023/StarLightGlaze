@@ -30,6 +30,8 @@ inline constexpr int kEraserRows[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 10 };
 inline constexpr int kFillRows[] = { 12 };
 // 形状按当前笔刷参数描边：笔压与抖动只作用于手绘笔迹，不列出。
 inline constexpr int kShapeRows[] = { 0, 1, 2, 7, 8, 9, 10, 11 };
+// 喷枪按颗粒落色：不需要抖动修正，容差只属于填充类工具。
+inline constexpr int kAirbrushRows[] = { 0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11 };
 
 // 属性面板第一节的标题。多数工具叫「笔刷」，只有真正换了一套参数的才另起名字。
 inline constexpr const wchar_t* kBrushSectionTitle = L"笔刷";
@@ -37,6 +39,7 @@ inline constexpr const wchar_t* kEraserSectionTitle = L"橡皮";
 inline constexpr const wchar_t* kMagicWandSectionTitle = L"魔棒";
 inline constexpr const wchar_t* kBucketSectionTitle = L"油漆桶";
 inline constexpr const wchar_t* kShapeSectionTitle = L"形状";
+inline constexpr const wchar_t* kAirbrushSectionTitle = L"喷枪";
 
 struct ToolSpec
 {
@@ -57,7 +60,7 @@ struct ToolSpec
 
 // 表序同时就是工具命令的顺序：Command::ToolBrush 起连续排列，命令号减 ToolBrush
 // 即工具下标（断言见 ApplicationCommands.cpp）。加工具时在末尾追加一行，
-// 再到 Command.h 的 ToolPolyline 后面补一个枚举值即可。
+// 再到 Command.h 的 ToolAirbrush 后面补一个枚举值即可。
 inline constexpr ToolSpec kTools[] = {
     // id            标题         图形                    参数行         曲线平滑 第一节                  快捷键  光标
     { L"brush",      L"画笔",     ui::Glyph::Pen,         kBrushRowsAll, false, kBrushSectionTitle,     L'B', ui::CursorKind::Brush },
@@ -77,6 +80,7 @@ inline constexpr ToolSpec kTools[] = {
     { L"curve",      L"曲线",     ui::Glyph::Bezier,      kShapeRows,    true,  kShapeSectionTitle,     L'Q' },
     { L"shapeEdit",  L"形状编辑", ui::Glyph::NodePath,    {},            false, kShapeSectionTitle,     L'A' },
     { L"polyline",   L"折线",     ui::Glyph::VertexChain, kShapeRows,    false, kShapeSectionTitle,     L'P' },
+    { L"airbrush",   L"喷枪",     ui::Glyph::Spray,       kAirbrushRows, false, kAirbrushSectionTitle,  L'K', ui::CursorKind::Brush },
 };
 
 inline constexpr int kToolCount = static_cast<int>(std::size(kTools));
@@ -99,6 +103,7 @@ inline constexpr int kToolEllipse = 12;
 inline constexpr int kToolCurve = 13;
 inline constexpr int kToolShapeEdit = 14;
 inline constexpr int kToolPolyline = 15;
+inline constexpr int kToolAirbrush = 16;
 
 inline constexpr bool IsShapeTool(int tool) noexcept
 {
@@ -111,7 +116,7 @@ inline constexpr const wchar_t* ToolTitleAt(int tool) noexcept
     return tool >= 0 && tool < kToolCount ? kTools[static_cast<size_t>(tool)].title : L"编辑";
 }
 
-static_assert(kToolCount == 16, "工具个数变了：同步上面那组下标常量");
+static_assert(kToolCount == 17, "工具个数变了：同步上面那组下标常量");
 static_assert(kTools[kToolBrush].id == L"brush");
 static_assert(kTools[kToolEraser].id == L"eraser");
 static_assert(kTools[kToolMarquee].id == L"select");
@@ -128,6 +133,7 @@ static_assert(kTools[kToolEllipse].id == L"ellipse");
 static_assert(kTools[kToolCurve].id == L"curve");
 static_assert(kTools[kToolShapeEdit].id == L"shapeEdit");
 static_assert(kTools[kToolPolyline].id == L"polyline");
+static_assert(kTools[kToolAirbrush].id == L"airbrush");
 
 // 工具标题的扁平视图：给「按序号取标题」的调用点用，不必再抄一份名单。
 inline constexpr auto kToolTitles = []

@@ -46,6 +46,8 @@ enum class Glyph
     NodePath,
     // 折线，圆点节点。
     VertexChain,
+    // 喷罐：罐身与喷嘴，前方散开一串越来越疏的点。
+    Spray,
 };
 
 // 在 bounds 内居中绘制图形。形状按 20×20 的设计网格定义，随 DPI 缩放，
