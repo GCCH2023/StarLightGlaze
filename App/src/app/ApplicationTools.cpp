@@ -9,6 +9,7 @@
 #include "app/ToolShapeEdit.h"
 #include "app/Tools.h"
 
+#include <array>
 #include <memory>
 
 namespace app
@@ -16,49 +17,40 @@ namespace app
 namespace
 {
 
-// 按工具下标造对象。所有画布工具都在这张表里定死身份：
-// 宿主按下时只问当前工具，不再按 activeTool 逐种分派。
-std::unique_ptr<Tool> MakeTool(int index)
-{
-    switch (index)
-    {
-    case kToolBrush:
-    case kToolEraser:
-        return std::make_unique<StrokeTool>();
-    case kToolEyedropper:
-        return std::make_unique<EyedropperTool>();
-    case kToolMarquee:
-    case kToolLasso:
-        return std::make_unique<SelectionTool>();
-    case kToolCurve:
-        return std::make_unique<CurveTool>();
-    case kToolPolyline:
-        return std::make_unique<PolylineTool>();
-    case kToolGradient:
-        return std::make_unique<GradientTool>();
+// 工具构造器：每行对应 kTools 的一支工具，顺序必须一致。
+// 新增工具在这里补一行即可，宿主按下时只按当前工具下标取构造器。
+// 返回类型显式写成 unique_ptr<Tool>，无捕获 lambda 才能转成函数指针。
+using ToolFactory = std::unique_ptr<Tool> (*)();
+
+const std::array<ToolFactory, static_cast<size_t>(kToolCount)> kToolFactories = {
+    []() -> std::unique_ptr<Tool> { return std::make_unique<StrokeTool>(); },                    // 画笔
+    []() -> std::unique_ptr<Tool> { return std::make_unique<StrokeTool>(); },                    // 橡皮
+    []() -> std::unique_ptr<Tool> { return std::make_unique<SelectionTool>(); },                 // 选区
+    []() -> std::unique_ptr<Tool> { return std::make_unique<SelectionTool>(); },                 // 套索
+    []() -> std::unique_ptr<Tool> { return std::make_unique<EyedropperTool>(); },                // 吸管
+    []() -> std::unique_ptr<Tool> { return std::make_unique<Tool>(); },                          // 变换
+    []() -> std::unique_ptr<Tool> { return std::make_unique<GradientTool>(); },                  // 渐变
+    []() -> std::unique_ptr<Tool> { return std::make_unique<ClickTool>(ClickKind::Text); },      // 文字
+    []() -> std::unique_ptr<Tool> { return std::make_unique<ClickTool>(ClickKind::MagicWand); }, // 魔棒
+    []() -> std::unique_ptr<Tool> { return std::make_unique<ClickTool>(ClickKind::Bucket); },    // 油漆桶
     // 三个绘制类形状各持一个实例：工具 id 定死在构造参数里，
     // 轮廓与历史标签都按它算，不用回头问宿主"现在是哪个工具"。
-    case kToolLine:
-        return std::make_unique<ShapeTool>(kToolLine);
-    case kToolRect:
-        return std::make_unique<ShapeTool>(kToolRect);
-    case kToolEllipse:
-        return std::make_unique<ShapeTool>(kToolEllipse);
+    []() -> std::unique_ptr<Tool> { return std::make_unique<ShapeTool>(kToolLine); },            // 直线
+    []() -> std::unique_ptr<Tool> { return std::make_unique<ShapeTool>(kToolRect); },            // 矩形
+    []() -> std::unique_ptr<Tool> { return std::make_unique<ShapeTool>(kToolEllipse); },         // 椭圆
+    []() -> std::unique_ptr<Tool> { return std::make_unique<CurveTool>(); },                     // 曲线
     // 形状编辑不是"画新对象"，它改的是已有矢量对象的几何，
     // 所以单独一个类：拖动会话要备份整层像素、按脏区重画、结算时补齐几何历史。
-    case kToolShapeEdit:
-        return std::make_unique<ShapeEditTool>();
-    // 按下即完的三支：魔棒换选区、油漆桶填充、文字开编辑。
-    // 它们不进入会话，宿主按这一下就当结束。
-    case kToolMagicWand:
-        return std::make_unique<ClickTool>(ClickKind::MagicWand);
-    case kToolBucket:
-        return std::make_unique<ClickTool>(ClickKind::Bucket);
-    case kToolText:
-        return std::make_unique<ClickTool>(ClickKind::Text);
-    default:
-        return std::make_unique<Tool>();
-    }
+    []() -> std::unique_ptr<Tool> { return std::make_unique<ShapeEditTool>(); },                 // 形状编辑
+    []() -> std::unique_ptr<Tool> { return std::make_unique<PolylineTool>(); },                  // 折线
+};
+
+static_assert(std::size(kToolFactories) == static_cast<size_t>(kToolCount),
+              "工具构造器与 kTools 个数不一致");
+
+std::unique_ptr<Tool> MakeTool(int index)
+{
+    return kToolFactories[static_cast<size_t>(index)]();
 }
 
 } // namespace
