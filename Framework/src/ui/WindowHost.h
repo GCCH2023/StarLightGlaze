@@ -18,6 +18,8 @@ enum class TimerId
     Autosave,
     // 选区边界走马灯：只在有可见边界时运转，停止后不再占定时器。
     SelectionAnts,
+    // 喷枪喷雾：按住期间按固定节拍在光标处落一簇颗粒。
+    Airbrush,
 };
 
 enum class WindowChromeHit

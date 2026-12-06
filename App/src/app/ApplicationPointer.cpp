@@ -899,7 +899,8 @@ bool Application::BeginBrushSizeDrag(int x, int y)
     }
     // 只有按笔刷半径描边的工具才有“直径”可调；形状类工具再用笔刷描边，
     // 但它们的按下要开始拖画，不能拿来调直径。
-    if (m_state.activeTool != kToolBrush && m_state.activeTool != kToolEraser)
+    if (m_state.activeTool != kToolBrush && m_state.activeTool != kToolEraser &&
+        m_state.activeTool != kToolAirbrush)
     {
         return false;
     }

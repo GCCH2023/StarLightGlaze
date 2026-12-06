@@ -257,6 +257,12 @@ private:
     // 笔画收尾：把覆盖范围与落笔前的备份折算成一步像素补丁，压入历史。
     void EndStroke();
     void GrowStrokeBounds(float fromX, float fromY, float toX, float toY);
+    // 指定覆盖半径的版本：喷枪的颗粒散在喷雾圆盘里，覆盖范围要按圆盘算。
+    void GrowStrokeBoundsWithReach(float fromX, float fromY, float toX, float toY, float reach);
+    // 喷枪：在光标周围按颗粒落色；计时器按住期间持续调用，原地不动也会积色。
+    void SprayStrokeAt(float documentX, float documentY, int particles);
+    void SprayStrokeTick();
+    void SyncAirbrushTimer();
     // 渐变工具：按下记起点，拖动实时预览（先把上一帧覆盖区从备份还原），
     // 松开时把最终覆盖范围折算成一步像素补丁。会话状态在 GradientTool 里，
     // 下面三个入口只按文档坐标转发，自检与消息路径共用。
@@ -1177,6 +1183,10 @@ private:
     // 拖动面板分割条时是否让画布缩放适配（true）；关闭时保持缩放、只按视口中心裁切。
     bool m_canvasFollowPanel = true;
     bool m_strokeErase = false;
+    // 喷枪笔画：颗粒喷洒与计时器补色走这一支，普通画笔仍走实心笔迹。
+    bool m_strokeAirbrush = false;
+    // 喷雾颗粒的随机源：xorshift，种子非零即可，不需要可复现。
+    uint32_t m_airbrushSeed = 0x9E3779B9u;
     float m_strokeX = 0.0f;
     float m_strokeY = 0.0f;
     // 落笔采样：鼠标固定满压，数位笔按 pressure/1024 归一化；范围用于日志与后续笔压映射。
