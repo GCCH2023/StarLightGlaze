@@ -160,11 +160,6 @@ ui::CursorKind Application::CursorAt(int x, int y) const
     }
     if (CanvasContains(x, y))
     {
-        // 吸管工具本身就是取色：画布上直接用滴管光标。
-        if (m_state.activeTool == kToolEyedropper)
-        {
-            return ui::CursorKind::Eyedropper;
-        }
         // 画笔/橡皮按住 Alt 是临时取色；取色会话从按下持续到抬笔，
         // 中途即使松开 Alt 也保持滴管，避免取色过程中光标来回跳。
         if ((m_state.activeTool == kToolBrush || m_state.activeTool == kToolEraser) &&
@@ -172,8 +167,8 @@ ui::CursorKind Application::CursorAt(int x, int y) const
         {
             return ui::CursorKind::Eyedropper;
         }
-        // 画笔落笔点就是尖端，用新做的窄箭头；其余工具仍需看清坐标，继续用十字。
-        return m_state.activeTool == kToolBrush ? ui::CursorKind::Brush : ui::CursorKind::Cross;
+        // 工具自己的光标写在工具表里：画笔是窄箭头，吸管是滴管，其余用十字看清坐标。
+        return app::CursorForTool(m_state.activeTool);
     }
     return ui::CursorKind::Arrow;
 }

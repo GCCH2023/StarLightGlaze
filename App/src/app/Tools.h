@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui/Glyphs.h"
+#include "ui/Widgets.h"
 
 #include <array>
 #include <iterator>
@@ -12,8 +13,8 @@ namespace app
 
 // ---- 工具表 ----
 //
-// 一个工具的「表格类」信息只在这里出现一次：标题、图标、单键快捷键、属性面板
-// 要显示哪些参数行、第一节叫什么名字。工具列、命令表、属性面板都从这张表读，
+// 一个工具的「表格类」信息只在这里出现一次：标题、图标、单键快捷键、画布光标、
+// 属性面板要显示哪些参数行、第一节叫什么名字。工具列、命令表、属性面板都从这张表读，
 // 不再各维护一份名单。
 //
 // 新增工具：在 kTools 里加一行，再补它自己的落笔/移动/抬起行为。
@@ -50,19 +51,21 @@ struct ToolSpec
     const wchar_t* section = kBrushSectionTitle;
     // 单键快捷键；0 表示没有。命令表按这里注册，界面上不再另写一份。
     wchar_t shortcut = 0;
+    // 落在画布上时的光标。多数工具用十字看清坐标，只有画笔与吸管特殊。
+    ui::CursorKind cursor = ui::CursorKind::Cross;
 };
 
 // 表序同时就是工具命令的顺序：Command::ToolBrush 起连续排列，命令号减 ToolBrush
 // 即工具下标（断言见 ApplicationCommands.cpp）。加工具时在末尾追加一行，
 // 再到 Command.h 的 ToolPolyline 后面补一个枚举值即可。
 inline constexpr ToolSpec kTools[] = {
-    // id            标题         图形                    参数行         曲线平滑 第一节                  快捷键
-    { L"brush",      L"画笔",     ui::Glyph::Pen,         kBrushRowsAll, false, kBrushSectionTitle,     L'B' },
+    // id            标题         图形                    参数行         曲线平滑 第一节                  快捷键  光标
+    { L"brush",      L"画笔",     ui::Glyph::Pen,         kBrushRowsAll, false, kBrushSectionTitle,     L'B', ui::CursorKind::Brush },
     { L"eraser",     L"橡皮",     ui::Glyph::ChiselBlock, kEraserRows,   false, kEraserSectionTitle,    L'E' },
     // id 沿用 "select"：命令键仍是 tool.select，改名会让旧快捷键配置失效。
     { L"select",     L"选区",     ui::Glyph::DashedFrame, {},            false, kBrushSectionTitle,     L'M' },
     { L"lasso",      L"套索",     ui::Glyph::Loop,        {},            false, kBrushSectionTitle,     L'L' },
-    { L"eyedropper", L"吸管",     ui::Glyph::Dropper,     {},            false, kBrushSectionTitle,     L'I' },
+    { L"eyedropper", L"吸管",     ui::Glyph::Dropper,     {},            false, kBrushSectionTitle,     L'I', ui::CursorKind::Eyedropper },
     { L"transform",  L"变换",     ui::Glyph::HandleFrame, {},            false, kBrushSectionTitle,     L'V' },
     { L"gradient",   L"渐变",     ui::Glyph::Ramp,        {},            false, kBrushSectionTitle,     L'G' },
     { L"text",       L"文字",     ui::Glyph::LetterT,     {},            false, kBrushSectionTitle,     L'T' },
@@ -163,6 +166,12 @@ inline constexpr const wchar_t* ToolSectionTitleForTool(int tool) noexcept
 inline constexpr ui::Glyph GlyphForTool(int tool) noexcept
 {
     return tool >= 0 && tool < kToolCount ? kTools[tool].glyph : ui::Glyph::DashedFrame;
+}
+
+// 画布光标：读工具表里的 cursor；越界时退回普通箭头。
+inline constexpr ui::CursorKind CursorForTool(int tool) noexcept
+{
+    return tool >= 0 && tool < kToolCount ? kTools[tool].cursor : ui::CursorKind::Arrow;
 }
 
 } // namespace app
