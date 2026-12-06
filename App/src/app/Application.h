@@ -759,6 +759,10 @@ private:
                                  const std::wstring& historyLabel);
     // 按当前选区包围盒裁切整幅文档；没有选区时不做任何事。
     void CropDocumentToSelection();
+    // 按所有可见图层非透明像素的并集边界裁切；没有内容时不做任何事。
+    void CropDocumentToContent();
+    // 可见图层非透明像素的并集边界，返回 false 表示整幅透明。
+    bool DocumentContentBounds(int& left, int& top, int& width, int& height) const;
     // 重采样到新尺寸；尺寸不变视为成功但不记历史。
     bool ResizeDocumentImage(int width, int height, std::wstring& error);
     // 按锚点重设画布尺寸，旧内容在画布内移动，多出来的区域透明。

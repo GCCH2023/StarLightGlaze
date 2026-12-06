@@ -1011,6 +1011,88 @@ void Application::CropDocumentToSelection()
     }
 }
 
+bool Application::DocumentContentBounds(int& left, int& top, int& width, int& height) const
+{
+    const int documentWidth = m_document.Width();
+    const int documentHeight = m_document.Height();
+    left = documentWidth;
+    top = documentHeight;
+    int right = 0;
+    int bottom = 0;
+
+    const auto& layers = m_document.Layers();
+    const int count = static_cast<int>(layers.size());
+    for (int index = 0; index < count; ++index)
+    {
+        const LayerItem& layer = layers[static_cast<size_t>(index)];
+        if (layer.group || layer.pixels == nullptr || !LayerEffectivelyVisible(index))
+        {
+            continue;
+        }
+        const paint::BitmapLayer& pixels = *layer.pixels;
+        const uint8_t* base = pixels.Pixels();
+        if (base == nullptr)
+        {
+            continue;
+        }
+        const int layerWidth = std::min(pixels.Width(), documentWidth);
+        const int layerHeight = std::min(pixels.Height(), documentHeight);
+        for (int y = 0; y < layerHeight; ++y)
+        {
+            const uint8_t* row = base + static_cast<size_t>(y) * pixels.RowPitch();
+            const auto alphaAt = [row](int x)
+            { return row[static_cast<size_t>(x) * 4 + 3]; };
+            int first = 0;
+            while (first < layerWidth && alphaAt(first) == 0)
+            {
+                ++first;
+            }
+            if (first >= layerWidth)
+            {
+                continue;
+            }
+            int last = layerWidth - 1;
+            while (last > first && alphaAt(last) == 0)
+            {
+                --last;
+            }
+            left = std::min(left, first);
+            top = std::min(top, y);
+            right = std::max(right, last + 1);
+            bottom = std::max(bottom, y + 1);
+        }
+    }
+
+    width = right - left;
+    height = bottom - top;
+    return right > left && bottom > top;
+}
+
+void Application::CropDocumentToContent()
+{
+    int left = 0;
+    int top = 0;
+    int width = 0;
+    int height = 0;
+    if (!DocumentContentBounds(left, top, width, height))
+    {
+        SLG_LOG_INFO("crop to content skipped: document is empty");
+        return;
+    }
+    // 内容已经铺满画布时没有可裁的部分，避免白记一步历史。
+    if (left == 0 && top == 0 && width == m_document.Width() &&
+        height == m_document.Height())
+    {
+        SLG_LOG_INFO("crop to content skipped: content covers whole document");
+        return;
+    }
+    if (!TransformDocument(width, height, DocumentTransform::Crop,
+                           paint::CanvasAnchor::TopLeft, left, top, L"裁剪到内容边界"))
+    {
+        ShowFileError(L"无法启动裁剪任务");
+    }
+}
+
 void Application::ShowImageSizeDialog()
 {
     if (!m_windowHost->NativeWindow() || m_processingTask)

@@ -34,6 +34,8 @@ enum class Command : int
     ImageBackgroundColor,
     // 按当前选区包围盒裁切画布；没有选区时在菜单里置灰。
     ImageCropToSelection,
+    // 按可见图层非透明像素的并集边界裁切画布。
+    ImageCropToContent,
     RotateDocumentClockwise,
     RotateDocumentCounterClockwise,
     RotateDocument180,

@@ -62,6 +62,7 @@ namespace
         case Command::CanvasSize:
         case Command::ImageBackgroundColor:
         case Command::ImageCropToSelection:
+        case Command::ImageCropToContent:
         case Command::RotateDocumentClockwise:
         case Command::RotateDocumentCounterClockwise:
         case Command::RotateDocument180:
@@ -189,6 +190,8 @@ void Application::BuildCommands()
     registry.Add(Command::CanvasSize, L"image.canvasSize", L"画布大小", L"图像");
     registry.Add(Command::ImageBackgroundColor, L"image.backgroundColor", L"背景色", L"图像");
     registry.Add(Command::ImageCropToSelection, L"image.cropToSelection", L"裁剪到选区",
+                 L"图像");
+    registry.Add(Command::ImageCropToContent, L"image.cropToContent", L"裁剪到内容边界",
                  L"图像");
     registry.Add(Command::RotateDocumentClockwise, L"image.rotateClockwise",
                  L"顺时针旋转文档 90°", L"图像");
@@ -761,6 +764,11 @@ bool Application::ExecuteImageCommand(Command command)
     case Command::ImageCropToSelection:
 
         CropDocumentToSelection();
+        return true;
+
+    case Command::ImageCropToContent:
+
+        CropDocumentToContent();
         return true;
 
     case Command::RotateDocumentClockwise:
