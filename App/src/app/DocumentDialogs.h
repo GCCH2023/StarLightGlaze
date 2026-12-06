@@ -52,6 +52,10 @@ namespace app
     inline constexpr int kNewDocBackgroundCustom = 2;
     inline constexpr int kNewDocBackgroundTransparent = 3;
 
+    // 背景选项对应的实际颜色：新建文档与「背景色」对话框共用同一套映射。
+    // custom 只在选择“指定色”时参与返回，其余选项忽略它。
+    gfx::Color BackgroundChoiceColor(int choice, const gfx::Color& custom);
+
     // 一次待确认的文档操作：确认框用途、要继续的动作与目标路径。
     struct PendingDocumentRequest
     {
@@ -175,6 +179,23 @@ namespace app
         Request ReadRequest() const;
         void UpdateSummary(ui::Dialog& dialog, size_t row, int documentWidth,
                            int documentHeight);
+    };
+
+    // 「背景色」对话框：选项与新建文档一致，提交后写入当前文档的背景。
+    struct BackgroundColorDialogState
+    {
+        int background = kNewDocBackgroundWhite;
+        // 上次“指定色”的颜色；切换选项不会清掉它。
+        gfx::Color color{ 1.0f, 1.0f, 1.0f, 1.0f };
+        // 行尾色块打开了取色器：取色结果写回 color。
+        bool colorPick = false;
+        bool open = false;
+
+        // 按当前文档背景反推选项与自定义色。
+        void Begin(const gfx::Color& current);
+        void Reset();
+        std::vector<ui::DialogField> Fields();
+        gfx::Color SwatchColor() const;
     };
 
     // 滤镜对话框的种类：三份表单共用一组参数控件，打开哪份由 kind 决定。

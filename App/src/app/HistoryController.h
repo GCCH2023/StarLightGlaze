@@ -36,6 +36,8 @@ namespace app
         // 整层替换（翻转、旋转 180°）也可能结构与内容都对不上旧状态。
         int documentWidth = 0;
         int documentHeight = 0;
+        // 背景色随文档保存，也随撤销回退；它不是像素，单独记一份。
+        gfx::Color background{ 1.0f, 1.0f, 1.0f, 1.0f };
         // 选区与图层一样按指针进快照：每次选区操作都换新掩码，撤销就是换回旧对象。
         std::shared_ptr<paint::SelectionMask> selection;
     };

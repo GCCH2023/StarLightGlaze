@@ -1055,6 +1055,36 @@ void Application::ShowCanvasSizeDialog()
     SLG_LOG_INFO("dialog opened: canvas size");
 }
 
+void Application::ShowBackgroundColorDialog()
+{
+    if (!m_windowHost->NativeWindow() || m_processingTask)
+    {
+        return;
+    }
+    CommitLayerRename();
+    CloseColorPicker();
+
+    const gfx::Rect windowBounds = m_windowHost->ClientBounds();
+
+    m_appUi.background.Begin(m_document.Background());
+
+    m_appUi.popups.Open(&m_appUi.dialog, [&]
+    {
+        m_appUi.dialog.Open(L"背景色", { L"修改整幅图像的背景色，透明区域在导出时保留 alpha。" },
+                      {
+                          { L"取消", static_cast<int>(Command::DialogCancel), false },
+                          { L"确定", static_cast<int>(Command::DialogConfirm), true },
+                      },
+                      m_uiHost.DpiScale(), m_uiHost.ThemeRef(), m_uiHost.Text(), windowBounds,
+                      m_appUi.background.Fields());
+    });
+    m_appUi.background.open = true;
+    m_appUi.dialog.FocusField(kBackgroundRowColor);
+    ResetTooltip();
+    Invalidate();
+    SLG_LOG_INFO("dialog opened: background color");
+}
+
 void Application::UpdateImageSizeSummary()
 {
     m_appUi.imageSize.UpdateSummary(m_appUi.dialog, static_cast<size_t>(kImageSizeRowCurrent),
@@ -1103,6 +1133,25 @@ bool Application::ApplyCanvasSizeDialog()
         return ReportSizeDialogFailure(m_appUi.canvasSize.error, std::move(error), L"canvas size",
                                        &Application::UpdateCanvasSizeSummary);
     }
+    return true;
+}
+
+bool Application::ApplyBackgroundColorDialog()
+{
+    if (!m_appUi.background.open)
+    {
+        return false;
+    }
+    const gfx::Color color = m_appUi.background.SwatchColor();
+    const gfx::Color& current = m_document.Background();
+    if (color.r != current.r || color.g != current.g || color.b != current.b ||
+        color.a != current.a)
+    {
+        m_document.SetBackground(color);
+        // 背景随文档保存，也属于文档内容：记一步历史，Ctrl+Z 能回到旧底色。
+        RecordHistory(L"背景色");
+    }
+    Invalidate();
     return true;
 }
 
@@ -2065,11 +2114,14 @@ gfx::Color Application::NewDocumentSwatchColor() const
     return m_appUi.newDoc.SwatchColor();
 }
 
-void Application::OpenNewDocumentColorPicker()
+void Application::OpenDialogColorPicker()
 {
+    // 同一时刻只有一份文档对话框，按打开的表单决定色块所在行与结果去向。
+    const bool backgroundDialog = m_appUi.background.open;
+    const int row = backgroundDialog ? kBackgroundRowColor : kNewDocRowBackground;
     gfx::Rect swatch{};
-    if (!m_appUi.dialog.IsOpen() || !m_appUi.dialog.FieldTrailingBounds(
-                                 static_cast<size_t>(kNewDocRowBackground), &swatch))
+    if (!m_appUi.dialog.IsOpen() ||
+        !m_appUi.dialog.FieldTrailingBounds(static_cast<size_t>(row), &swatch))
     {
         return;
     }
@@ -2080,8 +2132,16 @@ void Application::OpenNewDocumentColorPicker()
     }
 
     const gfx::Rect windowBounds = m_windowHost->ClientBounds();
-    m_appUi.newDoc.colorPick = true;
-    m_appUi.colorPicker.SetColor(NewDocumentSwatchColor());
+    if (backgroundDialog)
+    {
+        m_appUi.background.colorPick = true;
+        m_appUi.colorPicker.SetColor(m_appUi.background.SwatchColor());
+    }
+    else
+    {
+        m_appUi.newDoc.colorPick = true;
+        m_appUi.colorPicker.SetColor(NewDocumentSwatchColor());
+    }
     m_appUi.popups.Open(&m_appUi.colorPicker, [&] { m_appUi.colorPicker.Open(swatch, m_uiHost.DpiScale(), windowBounds); });
     Invalidate();
 }
@@ -2126,6 +2186,20 @@ void Application::SelectDialogChoice(int row, bool trailing, int item)
         return;
     }
 
+    if (m_appUi.background.open)
+    {
+        if (!trailing && row == kBackgroundRowColor)
+        {
+            m_appUi.background.background = item;
+            if (item == kNewDocBackgroundCustom)
+            {
+                OpenDialogColorPicker();
+            }
+        }
+        Invalidate();
+        return;
+    }
+
     if (!trailing && row == kNewDocRowPreset)
     {
         m_appUi.newDoc.preset = item;
@@ -2146,7 +2220,7 @@ void Application::SelectDialogChoice(int row, bool trailing, int item)
         m_appUi.newDoc.background = item;
         if (item == kNewDocBackgroundCustom)
         {
-            OpenNewDocumentColorPicker();
+            OpenDialogColorPicker();
         }
     }
     m_appUi.newDoc.error.clear();
@@ -2162,7 +2236,7 @@ void Application::CloseDialog()
     }
     CancelImeComposition();
     NormalizeDialogFields();
-    if (m_appUi.newDoc.colorPick)
+    if (m_appUi.newDoc.colorPick || m_appUi.background.colorPick)
     {
         CloseColorPicker();
     }
@@ -2173,6 +2247,7 @@ void Application::CloseDialog()
     m_appUi.newDoc.Reset();
     m_appUi.imageSize.Reset();
     m_appUi.canvasSize.Reset();
+    m_appUi.background.Reset();
     m_appUi.filter.Reset();
     m_appUi.pending.Clear();
     StopCaretBlink();

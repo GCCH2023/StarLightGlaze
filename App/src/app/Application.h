@@ -767,8 +767,10 @@ private:
     bool FlipDocument(bool horizontal);
     void ShowImageSizeDialog();
     void ShowCanvasSizeDialog();
+    void ShowBackgroundColorDialog();
     bool ApplyImageSizeDialog();
     bool ApplyCanvasSizeDialog();
+    bool ApplyBackgroundColorDialog();
     void UpdateImageSizeSummary();
     void UpdateCanvasSizeSummary();
     // 尺寸对话框失败的统一出口：写入错误、刷新摘要、记日志并重绘，始终返回 false。
@@ -931,7 +933,8 @@ private:
     void UpdateNewDocumentSummary();
     void OnDialogFieldEdited();
     gfx::Color NewDocumentSwatchColor() const;
-    void OpenNewDocumentColorPicker();
+    // 对话框行尾色块的取色器：按当前打开的表单决定锚点与结果去向。
+    void OpenDialogColorPicker();
     // 表单里的下拉弹层由 Dialog 维护交互，这里只提交选中的业务值。
     void SelectDialogChoice(int row, bool trailing, int item);
     bool HandleColorPickerKey(const ui::KeyInput& in);
@@ -1070,6 +1073,8 @@ private:
     static constexpr int kCanvasSizeRowHeight = 1;
     static constexpr int kCanvasSizeRowAnchor = 2;
     static constexpr int kCanvasSizeRowCurrent = 3;
+    // 「背景色」对话框只有一行背景选项，行尾是颜色预览块。
+    static constexpr int kBackgroundRowColor = 0;
     // 滤镜对话框的行序（参数行 + 摘要行）。
     static constexpr int kBrightnessRowBrightness = 0;
     static constexpr int kBrightnessRowContrast = 1;

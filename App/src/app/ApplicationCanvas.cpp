@@ -210,7 +210,8 @@ bool Application::PickCanvasColorAt(int x, int y)
     m_state.brushColor.g = sampled.g;
     m_state.brushColor.b = sampled.b;
     ApplyBrushSettings();
-    if (m_appUi.colorPicker.IsOpen() && !m_appUi.newDoc.colorPick)
+    if (m_appUi.colorPicker.IsOpen() && !m_appUi.newDoc.colorPick &&
+        !m_appUi.background.colorPick)
     {
         m_appUi.colorPicker.SetColor(m_state.brushColor);
     }

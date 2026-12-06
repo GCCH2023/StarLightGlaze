@@ -65,9 +65,10 @@ struct AppUi
     NewDocumentForm newDoc;
     // 确认类对话框的用途与待执行操作。
     PendingDocumentRequest pending;
-    // 图像/画布大小对话框与滤镜对话框的表单状态。
+    // 图像/画布大小、背景色与滤镜对话框的表单状态。
     ImageSizeDialogState imageSize;
     CanvasSizeDialogState canvasSize;
+    BackgroundColorDialogState background;
     FilterDialogState filter;
     // 右键菜单：面板/图层/文档标签/输入框共用，点锚定、不参与菜单栏焦点。
     ui::ContextMenu contextMenu;

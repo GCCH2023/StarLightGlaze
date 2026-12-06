@@ -30,6 +30,8 @@ enum class Command : int
     // 图像与画布：像素级重采样/裁剪与文档旋转翻转，都会改动文档内容。
     ImageSize,
     CanvasSize,
+    // 修改整幅图像的背景色；更改进历史，并可随文档保存。
+    ImageBackgroundColor,
     RotateDocumentClockwise,
     RotateDocumentCounterClockwise,
     RotateDocument180,

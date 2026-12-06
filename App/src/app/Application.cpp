@@ -262,7 +262,7 @@ Application::Application()
         {
             BeginTextSelection(static_cast<int>(x), static_cast<int>(y), shift);
         },
-        [this](int) { OpenNewDocumentColorPicker(); },
+        [this](int) { OpenDialogColorPicker(); },
         [this](int command) { ExecuteMenuCommand(command); },
         [this]() { ExecuteMenuCommand(static_cast<int>(Command::DialogCancel)); },
         [this](bool captured) { m_windowHost->Capture(captured); },
@@ -488,6 +488,11 @@ void Application::ConfigurePopups()
             {
                 m_appUi.dialog.SetFieldSwatch(kNewDocRowBackground, NewDocumentSwatchColor(),
                                         m_appUi.newDoc.colorPick && m_appUi.colorPicker.IsOpen());
+            }
+            else if (m_appUi.background.open)
+            {
+                m_appUi.dialog.SetFieldSwatch(kBackgroundRowColor, m_appUi.background.SwatchColor(),
+                                        m_appUi.background.colorPick && m_appUi.colorPicker.IsOpen());
             }
             m_appUi.dialog.SetCaretVisible(m_appUi.caretVisible);
             m_appUi.dialog.Draw(context);
@@ -886,6 +891,7 @@ EditorSnapshot Application::CaptureSnapshot() const
     snapshot.nextLayerNumber = m_document.NextLayerNumber();
     snapshot.documentWidth = m_document.Width();
     snapshot.documentHeight = m_document.Height();
+    snapshot.background = m_document.Background();
     // 掩码一经写入就不再原地修改，共享指针足以代表这一步的选区。
     snapshot.selection = m_selection;
     return snapshot;
@@ -973,6 +979,7 @@ void Application::RestoreSnapshot(const EditorSnapshot& snapshot)
     {
         m_document.SetSize(snapshot.documentWidth, snapshot.documentHeight);
     }
+    m_document.SetBackground(snapshot.background);
     if (documentSizeChanged)
     {
         m_viewInitialized = false;

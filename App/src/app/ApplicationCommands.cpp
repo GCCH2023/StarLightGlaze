@@ -60,6 +60,7 @@ namespace
         case Command::ExportDocument:
         case Command::ImageSize:
         case Command::CanvasSize:
+        case Command::ImageBackgroundColor:
         case Command::RotateDocumentClockwise:
         case Command::RotateDocumentCounterClockwise:
         case Command::RotateDocument180:
@@ -185,6 +186,7 @@ void Application::BuildCommands()
 
     registry.Add(Command::ImageSize, L"image.size", L"图像大小", L"图像");
     registry.Add(Command::CanvasSize, L"image.canvasSize", L"画布大小", L"图像");
+    registry.Add(Command::ImageBackgroundColor, L"image.backgroundColor", L"背景色", L"图像");
     registry.Add(Command::RotateDocumentClockwise, L"image.rotateClockwise",
                  L"顺时针旋转文档 90°", L"图像");
     registry.Add(Command::RotateDocumentCounterClockwise, L"image.rotateCounterClockwise",
@@ -746,6 +748,11 @@ bool Application::ExecuteImageCommand(Command command)
         ShowCanvasSizeDialog();
         return true;
 
+    case Command::ImageBackgroundColor:
+
+        ShowBackgroundColorDialog();
+        return true;
+
     case Command::RotateDocumentClockwise:
 
         RotateDocument(true);
@@ -857,6 +864,10 @@ bool Application::ExecuteDialogCommand(Command command)
             return true;
         }
         if (m_appUi.canvasSize.open && !ApplyCanvasSizeDialog())
+        {
+            return true;
+        }
+        if (m_appUi.background.open && !ApplyBackgroundColorDialog())
         {
             return true;
         }
@@ -1590,6 +1601,7 @@ void Application::OpenColorPicker()
 void Application::CloseColorPicker()
 {
     m_appUi.newDoc.colorPick = false;
+    m_appUi.background.colorPick = false;
     m_appUi.quickColorPick = false;
     if (!m_appUi.colorPicker.IsOpen())
     {
@@ -1826,7 +1838,8 @@ void Application::SwapColors()
     std::swap(m_state.brushColor, m_state.secondaryColor);
     m_state.SyncColorHsvFromRgb();
     ApplyBrushSettings();
-    if (m_appUi.colorPicker.IsOpen() && !m_appUi.newDoc.colorPick)
+    if (m_appUi.colorPicker.IsOpen() && !m_appUi.newDoc.colorPick &&
+        !m_appUi.background.colorPick)
     {
         m_appUi.colorPicker.SetColor(TargetColor());
     }
@@ -1840,7 +1853,8 @@ void Application::ResetColors()
     m_state.secondaryColor = { 1.0f, 1.0f, 1.0f, 1.0f };
     m_state.SyncColorHsvFromRgb();
     ApplyBrushSettings();
-    if (m_appUi.colorPicker.IsOpen() && !m_appUi.newDoc.colorPick)
+    if (m_appUi.colorPicker.IsOpen() && !m_appUi.newDoc.colorPick &&
+        !m_appUi.background.colorPick)
     {
         m_appUi.colorPicker.SetColor(TargetColor());
     }
@@ -1898,6 +1912,14 @@ void Application::RemovePaletteColor(int index)
 
 void Application::ApplyColorToBrush()
 {
+    if (m_appUi.background.colorPick)
+    {
+        // 「背景色」对话框里的取色器改的是对话框中的自定义色，不动画笔。
+        m_appUi.background.color = m_appUi.colorPicker.Color();
+        m_appUi.background.background = kNewDocBackgroundCustom;
+        Invalidate();
+        return;
+    }
     if (m_appUi.newDoc.colorPick)
     {
         // 对话框里的取色器改的是新建画布的背景色，不动画笔。

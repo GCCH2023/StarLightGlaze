@@ -12,6 +12,32 @@
 namespace app
 {
 
+// 颜色按显示精度比较：取色器只动浮点通道，肉眼相同即可认为是同一个颜色。
+namespace
+{
+    bool SameBackgroundColor(const gfx::Color& a, const gfx::Color& b)
+    {
+        constexpr float kEpsilon = 1.0f / 512.0f;
+        return std::abs(a.r - b.r) < kEpsilon && std::abs(a.g - b.g) < kEpsilon &&
+               std::abs(a.b - b.b) < kEpsilon && std::abs(a.a - b.a) < kEpsilon;
+    }
+} // namespace
+
+gfx::Color BackgroundChoiceColor(int choice, const gfx::Color& custom)
+{
+    switch (choice)
+    {
+    case kNewDocBackgroundWhite:
+        return { 1.0f, 1.0f, 1.0f, 1.0f };
+    case kNewDocBackgroundBlack:
+        return { 0.0f, 0.0f, 0.0f, 1.0f };
+    case kNewDocBackgroundTransparent:
+        return { 1.0f, 1.0f, 1.0f, 0.0f };
+    default:
+        return custom;
+    }
+}
+
 DialogSpec NewDocumentDialogSpec()
 {
     return { L"新建文档",
@@ -223,17 +249,7 @@ void NewDocumentForm::PixelSize(int& pixelWidth, int& pixelHeight) const
 
 gfx::Color NewDocumentForm::SwatchColor() const
 {
-    switch (background)
-    {
-    case kNewDocBackgroundWhite:
-        return { 1.0f, 1.0f, 1.0f, 1.0f };
-    case kNewDocBackgroundBlack:
-        return { 0.0f, 0.0f, 0.0f, 1.0f };
-    case kNewDocBackgroundTransparent:
-        return { 1.0f, 1.0f, 1.0f, 0.0f };
-    default:
-        return backgroundColor;
-    }
+    return BackgroundChoiceColor(background, backgroundColor);
 }
 
 void NewDocumentForm::UpdateSummary(ui::Dialog& dialog, size_t pixelRow, size_t printRow) const
@@ -395,6 +411,47 @@ void CanvasSizeDialogState::UpdateSummary(ui::Dialog& dialog, size_t row, int do
     }
     dialog.SetFieldValue(row,
                          std::format(L"当前尺寸：{} × {} 像素", documentWidth, documentHeight));
+}
+
+void BackgroundColorDialogState::Begin(const gfx::Color& current)
+{
+    // 透明背景没有可展示的 RGB：把自定义色换成白色，切到“指定色”时取色器不至于全透明。
+    color = current.a <= 0.0f ? gfx::Color{ 1.0f, 1.0f, 1.0f, 1.0f } : current;
+    if (current.a <= 0.0f)
+    {
+        background = kNewDocBackgroundTransparent;
+    }
+    else if (SameBackgroundColor(current, { 1.0f, 1.0f, 1.0f, 1.0f }))
+    {
+        background = kNewDocBackgroundWhite;
+    }
+    else if (SameBackgroundColor(current, { 0.0f, 0.0f, 0.0f, 1.0f }))
+    {
+        background = kNewDocBackgroundBlack;
+    }
+    else
+    {
+        background = kNewDocBackgroundCustom;
+    }
+}
+
+void BackgroundColorDialogState::Reset()
+{
+    open = false;
+    colorPick = false;
+}
+
+std::vector<ui::DialogField> BackgroundColorDialogState::Fields()
+{
+    return {
+        { L"背景", nullptr, false, {}, { L"白色", L"黑色", L"指定色", L"透明" }, &background,
+          {}, nullptr, 0.0f, 44.0f },
+    };
+}
+
+gfx::Color BackgroundColorDialogState::SwatchColor() const
+{
+    return BackgroundChoiceColor(background, color);
 }
 
 DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName)

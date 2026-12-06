@@ -139,7 +139,9 @@ bool HistoryController::SameSnapshot(const EditorSnapshot& a, const EditorSnapsh
 {
     if (a.activeLayer != b.activeLayer || a.nextLayerNumber != b.nextLayerNumber ||
         a.layers.size() != b.layers.size() ||
-        a.documentWidth != b.documentWidth || a.documentHeight != b.documentHeight)
+        a.documentWidth != b.documentWidth || a.documentHeight != b.documentHeight ||
+        a.background.r != b.background.r || a.background.g != b.background.g ||
+        a.background.b != b.background.b || a.background.a != b.background.a)
     {
         return false;
     }
