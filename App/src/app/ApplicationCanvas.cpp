@@ -41,6 +41,9 @@ constexpr int kAirbrushPressParticles = 24;
 constexpr float kAirbrushParticleScale = 0.09f;
 constexpr float kAirbrushParticleAlpha = 0.20f;
 constexpr float kAirbrushSpread = 0.92f;
+// 抖动修正的"短绳"：平滑点最多落后指针这么多屏幕 DIP，
+// 快速拖动时笔迹不会整段落在圆圈后面等松手才补上。
+constexpr float kStabilizerLeashDips = 24.0f;
 
 // xorshift32：喷枪只要"看起来随机"的散点，不参与任何可复现逻辑。
 uint32_t NextRandom(uint32_t& state) noexcept
@@ -427,6 +430,22 @@ void Application::ContinueStrokeAt(float documentX, float documentY, float press
         const float follow = 1.0f / (1.0f + m_stabilizerLevel * 0.9f);
         m_stabilizedX += (documentX - m_stabilizedX) * follow;
         m_stabilizedY += (documentY - m_stabilizedY) * follow;
+        // 平滑点不能被指针甩开太远：快速拖动时每来一个移动事件只追一小步，
+        // 按原来的比例追会越落越远，看起来像丢了整段笔画，松手才补上。
+        // 这里拉一根短绳，把落后距离压到"一小段屏幕距离"且不超过笔刷半径的八成，
+        // 笔迹端点始终落在圆圈里；慢速移动时平滑效果不变。
+        const float zoom = m_view.IsReady() ? std::max(m_view.zoom, 1e-4f) : 1.0f;
+        const float leash =
+            std::min(kStabilizerLeashDips * m_uiHost.DpiScale() / zoom, m_brush.radius * 0.8f);
+        const float gapX = documentX - m_stabilizedX;
+        const float gapY = documentY - m_stabilizedY;
+        const float gap = std::sqrt(gapX * gapX + gapY * gapY);
+        if (gap > leash && gap > 0.0f)
+        {
+            const float pull = leash / gap;
+            m_stabilizedX = documentX - gapX * pull;
+            m_stabilizedY = documentY - gapY * pull;
+        }
         targetX = m_stabilizedX;
         targetY = m_stabilizedY;
     }
