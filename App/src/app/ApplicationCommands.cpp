@@ -61,6 +61,7 @@ namespace
         case Command::ImageSize:
         case Command::CanvasSize:
         case Command::ImageBackgroundColor:
+        case Command::ImageCropToSelection:
         case Command::RotateDocumentClockwise:
         case Command::RotateDocumentCounterClockwise:
         case Command::RotateDocument180:
@@ -187,6 +188,8 @@ void Application::BuildCommands()
     registry.Add(Command::ImageSize, L"image.size", L"图像大小", L"图像");
     registry.Add(Command::CanvasSize, L"image.canvasSize", L"画布大小", L"图像");
     registry.Add(Command::ImageBackgroundColor, L"image.backgroundColor", L"背景色", L"图像");
+    registry.Add(Command::ImageCropToSelection, L"image.cropToSelection", L"裁剪到选区",
+                 L"图像");
     registry.Add(Command::RotateDocumentClockwise, L"image.rotateClockwise",
                  L"顺时针旋转文档 90°", L"图像");
     registry.Add(Command::RotateDocumentCounterClockwise, L"image.rotateCounterClockwise",
@@ -509,7 +512,9 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
                                   HasDocument() && CanRedo());
     case 2:
         return app::BuildImageMenu(shortcut,
-                                   HasDocument() && !m_processingTask.has_value());
+                                   HasDocument() && !m_processingTask.has_value(),
+                                   HasDocument() && !m_processingTask.has_value() &&
+                                       HasSelection());
     case 3:
     {
         LayerMenuState state;
@@ -751,6 +756,11 @@ bool Application::ExecuteImageCommand(Command command)
     case Command::ImageBackgroundColor:
 
         ShowBackgroundColorDialog();
+        return true;
+
+    case Command::ImageCropToSelection:
+
+        CropDocumentToSelection();
         return true;
 
     case Command::RotateDocumentClockwise:

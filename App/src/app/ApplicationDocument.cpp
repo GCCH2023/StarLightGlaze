@@ -788,7 +788,8 @@ void Application::ResetDocumentSessionsForSmoke()
 }
 
 bool Application::TransformDocument(int width, int height, DocumentTransform transform,
-                                    paint::CanvasAnchor anchor)
+                                    paint::CanvasAnchor anchor, int cropLeft, int cropTop,
+                                    std::wstring historyLabel)
 {
     if (!m_windowHost->NativeWindow() || m_processingTask)
     {
@@ -817,7 +818,7 @@ bool Application::TransformDocument(int width, int height, DocumentTransform tra
         CaptureDocumentTaskStamp(m_document, m_documentGeneration, m_contentRevision, m_selection,
                                  stamp);
         if (!CaptureDocumentTransform(m_document, width, height, transform, anchor, snapshot,
-                                      error))
+                                      error, cropLeft, cropTop))
         {
             SLG_LOG_WARN("document transform capture rejected: {}", core::ToUtf8(error));
             return false;
@@ -839,13 +840,14 @@ bool Application::TransformDocument(int width, int height, DocumentTransform tra
                 throw std::runtime_error(core::ToUtf8(result->error));
             }
         },
-        [this, stamp, result](const core::TaskCompletion& completion)
+        [this, stamp, result, historyLabel = std::move(historyLabel)](
+            const core::TaskCompletion& completion)
         {
             if (!FinishProcessingTask(completion.handle))
             {
                 return;
             }
-            CompleteDocumentTransformTask(stamp, *result, completion);
+            CompleteDocumentTransformTask(stamp, *result, completion, historyLabel);
         });
     if (!handle.IsValid())
     {
@@ -857,7 +859,8 @@ bool Application::TransformDocument(int width, int height, DocumentTransform tra
 
 void Application::CompleteDocumentTransformTask(const DocumentTaskStamp& stamp,
                                                 const DocumentTransformResult& result,
-                                                const core::TaskCompletion& completion)
+                                                const core::TaskCompletion& completion,
+                                                const std::wstring& historyLabel)
 {
     if (completion.status == core::TaskStatus::Canceled)
     {
@@ -889,12 +892,13 @@ void Application::CompleteDocumentTransformTask(const DocumentTaskStamp& stamp,
         ShowFileError(L"图像变换结果无法应用到当前文档");
         return;
     }
-    FinishDocumentTransform(stamp.width, stamp.height);
+    FinishDocumentTransform(stamp.width, stamp.height, historyLabel);
     SLG_LOG_INFO("document transform committed: {}x{} -> {}x{}", stamp.width, stamp.height,
                 m_document.Width(), m_document.Height());
 }
 
-void Application::FinishDocumentTransform(int oldWidth, int oldHeight)
+void Application::FinishDocumentTransform(int oldWidth, int oldHeight,
+                                           const std::wstring& historyLabel)
 {
     // 变换会改尺寸或翻转坐标，旧选区不再对应任何内容，一并清掉。
     m_selection.reset();
@@ -910,7 +914,7 @@ void Application::FinishDocumentTransform(int oldWidth, int oldHeight)
         m_viewInitialized = false;
         m_viewAutoFit = true;
     }
-    RecordHistory(L"图像变换");
+    RecordHistory(historyLabel);
     BuildLayout();
     Invalidate();
 }
@@ -975,6 +979,36 @@ bool Application::FlipDocument(bool horizontal)
     return TransformDocument(m_document.Width(), m_document.Height(),
                              horizontal ? DocumentTransform::FlipHorizontal
                                         : DocumentTransform::FlipVertical);
+}
+
+void Application::CropDocumentToSelection()
+{
+    const paint::SelectionMask* selection = CurrentSelection();
+    if (selection == nullptr)
+    {
+        return;
+    }
+    const gfx::Rect& bounds = selection->Bounds();
+    const int left = static_cast<int>(std::floor(bounds.left));
+    const int top = static_cast<int>(std::floor(bounds.top));
+    const int width = static_cast<int>(std::ceil(bounds.right)) - left;
+    const int height = static_cast<int>(std::ceil(bounds.bottom)) - top;
+    if (width <= 0 || height <= 0)
+    {
+        return;
+    }
+    // 选区覆盖整幅文档时没有可裁的部分，避免白记一步历史。
+    if (left == 0 && top == 0 && width == m_document.Width() &&
+        height == m_document.Height())
+    {
+        SLG_LOG_INFO("crop skipped: selection covers whole document");
+        return;
+    }
+    if (!TransformDocument(width, height, DocumentTransform::Crop,
+                           paint::CanvasAnchor::TopLeft, left, top, L"裁剪到选区"))
+    {
+        ShowFileError(L"无法启动裁剪任务");
+    }
 }
 
 void Application::ShowImageSizeDialog()

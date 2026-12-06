@@ -61,12 +61,14 @@ std::vector<ui::MenuEntry> BuildEditMenu(const MenuShortcutFn& shortcut, bool ca
     };
 }
 
-std::vector<ui::MenuEntry> BuildImageMenu(const MenuShortcutFn& shortcut, bool canTransform)
+std::vector<ui::MenuEntry> BuildImageMenu(const MenuShortcutFn& shortcut, bool canTransform,
+                                          bool canCrop)
 {
     (void)shortcut;
     return {
         MenuItem(L"图像大小…", L"", Command::ImageSize, canTransform, false, L'I'),
         MenuItem(L"画布大小…", L"", Command::CanvasSize, canTransform, false, L'C'),
+        MenuItem(L"裁剪到选区", L"", Command::ImageCropToSelection, canCrop, false, L'T'),
         MenuItem(L"背景色…", L"", Command::ImageBackgroundColor, canTransform, false, L'B'),
         MenuSeparator(),
         MenuSubmenu(L"旋转文档",

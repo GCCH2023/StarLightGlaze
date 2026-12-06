@@ -249,6 +249,48 @@ bool ResizeCanvasLayer(const BitmapLayer& source, int width, int height, CanvasA
     return true;
 }
 
+bool CropLayer(const BitmapLayer& source, int left, int top, int width, int height,
+               BitmapLayer& out, const core::CancellationToken& token,
+               const core::TaskProgressCallback& progress)
+{
+    token.ThrowIfCancellationRequested();
+    ReportProgress(progress, 0.0f);
+    if (width <= 0 || height <= 0 || !out.Reset(width, height))
+    {
+        return false;
+    }
+    const int sourceWidth = source.Width();
+    const int sourceHeight = source.Height();
+    if (sourceWidth <= 0 || sourceHeight <= 0 || source.Pixels() == nullptr)
+    {
+        ReportProgress(progress, 1.0f);
+        return true;
+    }
+
+    // 只复制裁剪框与源图的交集：裁剪框外的目标区域保持透明。
+    const int sourceLeft = std::max(left, 0);
+    const int sourceTop = std::max(top, 0);
+    const int sourceRight = std::min(left + width, sourceWidth);
+    const int sourceBottom = std::min(top + height, sourceHeight);
+    if (sourceRight <= sourceLeft || sourceBottom <= sourceTop)
+    {
+        ReportProgress(progress, 1.0f);
+        return true;
+    }
+    const size_t bytes = static_cast<size_t>(sourceRight - sourceLeft) * 4;
+    for (int y = sourceTop; y < sourceBottom; ++y)
+    {
+        token.ThrowIfCancellationRequested();
+        const uint8_t* sourceRow = source.Pixels() + static_cast<size_t>(y) * source.RowPitch() +
+                                   static_cast<size_t>(sourceLeft) * 4;
+        uint8_t* destinationRow = PixelAt(out, sourceLeft - left, y - top);
+        std::memcpy(destinationRow, sourceRow, bytes);
+        ReportProgress(progress, static_cast<float>(y - sourceTop + 1) /
+                                  static_cast<float>(sourceBottom - sourceTop));
+    }
+    return true;
+}
+
 bool RotateLayer90(const BitmapLayer& source, bool clockwise, BitmapLayer& out,
                    const core::CancellationToken& token,
                    const core::TaskProgressCallback& progress)

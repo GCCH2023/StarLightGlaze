@@ -32,6 +32,8 @@ enum class Command : int
     CanvasSize,
     // 修改整幅图像的背景色；更改进历史，并可随文档保存。
     ImageBackgroundColor,
+    // 按当前选区包围盒裁切画布；没有选区时在菜单里置灰。
+    ImageCropToSelection,
     RotateDocumentClockwise,
     RotateDocumentCounterClockwise,
     RotateDocument180,

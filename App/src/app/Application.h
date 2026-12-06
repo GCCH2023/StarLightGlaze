@@ -750,10 +750,15 @@ private:
     // 采集整份文档的深拷贝快照并提交后台变换；结果在 UI 线程校验后整体替换。
     // 返回 true 只表示任务已入队，像素、历史与界面收尾在完成回调中落位。
     bool TransformDocument(int width, int height, DocumentTransform transform,
-                           paint::CanvasAnchor anchor = paint::CanvasAnchor::Center);
+                           paint::CanvasAnchor anchor = paint::CanvasAnchor::Center,
+                           int cropLeft = 0, int cropTop = 0,
+                           std::wstring historyLabel = L"图像变换");
     // 变换落位后的收尾：旧选区、纹理/缩略图/合成缓存、视图适配、历史与界面。
     // oldWidth/oldHeight 是变换前的尺寸，用来判断是否需要重新适配视图。
-    void FinishDocumentTransform(int oldWidth, int oldHeight);
+    void FinishDocumentTransform(int oldWidth, int oldHeight,
+                                 const std::wstring& historyLabel);
+    // 按当前选区包围盒裁切整幅文档；没有选区时不做任何事。
+    void CropDocumentToSelection();
     // 重采样到新尺寸；尺寸不变视为成功但不记历史。
     bool ResizeDocumentImage(int width, int height, std::wstring& error);
     // 按锚点重设画布尺寸，旧内容在画布内移动，多出来的区域透明。
@@ -865,7 +870,8 @@ private:
                                  const core::TaskCompletion& completion);
     void CompleteDocumentTransformTask(const DocumentTaskStamp& stamp,
                                        const DocumentTransformResult& result,
-                                       const core::TaskCompletion& completion);
+                                       const core::TaskCompletion& completion,
+                                       const std::wstring& historyLabel);
 
     // ---- 图像文件 ----
     // 纯逻辑入口：不弹对话框，供菜单命令与自检共用；失败时 error 给出原因。

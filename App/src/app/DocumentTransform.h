@@ -14,6 +14,8 @@ namespace app
     {
         Resample,
         Canvas,
+        // 按裁剪框截取；框的位置由 CaptureDocumentTransform 的 cropLeft/cropTop 给出。
+        Crop,
         RotateClockwise,
         RotateCounterClockwise,
         Rotate180,

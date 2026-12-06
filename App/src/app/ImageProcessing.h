@@ -64,6 +64,9 @@ namespace app
         int height = 0;
         DocumentTransform transform = DocumentTransform::Resample;
         paint::CanvasAnchor anchor = paint::CanvasAnchor::TopLeft;
+        // Crop 的左上角；其它变换忽略。
+        int cropLeft = 0;
+        int cropTop = 0;
         std::vector<std::shared_ptr<paint::BitmapLayer>> layers;
     };
 
@@ -77,7 +80,8 @@ namespace app
 
     bool CaptureDocumentTransform(const Document& document, int width, int height,
                                   DocumentTransform transform, paint::CanvasAnchor anchor,
-                                  DocumentTransformSnapshot& snapshot, std::wstring& error);
+                                  DocumentTransformSnapshot& snapshot, std::wstring& error,
+                                  int cropLeft = 0, int cropTop = 0);
     bool ComputeDocumentTransform(const DocumentTransformSnapshot& snapshot,
                                   const core::CancellationToken& token,
                                   DocumentTransformResult& result,

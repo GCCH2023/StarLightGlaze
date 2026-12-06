@@ -208,13 +208,16 @@ bool ComputeLayerFilter(const LayerFilterSnapshot& snapshot,
 
 bool CaptureDocumentTransform(const Document& document, int width, int height,
                               DocumentTransform transform, paint::CanvasAnchor anchor,
-                              DocumentTransformSnapshot& snapshot, std::wstring& error)
+                              DocumentTransformSnapshot& snapshot, std::wstring& error,
+                              int cropLeft, int cropTop)
 {
     error.clear();
     snapshot.width = width;
     snapshot.height = height;
     snapshot.transform = transform;
     snapshot.anchor = anchor;
+    snapshot.cropLeft = cropLeft;
+    snapshot.cropTop = cropTop;
     snapshot.layers.clear();
     snapshot.layers.reserve(document.Layers().size());
     for (const LayerItem& layer : document.Layers())
@@ -287,6 +290,11 @@ bool ComputeDocumentTransform(const DocumentTransformSnapshot& snapshot,
             case DocumentTransform::Canvas:
                 ok = paint::ResizeCanvasLayer(*source, snapshot.width, snapshot.height,
                                               snapshot.anchor, *output, token, layerProgress);
+                break;
+            case DocumentTransform::Crop:
+                ok = paint::CropLayer(*source, snapshot.cropLeft, snapshot.cropTop,
+                                      snapshot.width, snapshot.height, *output, token,
+                                      layerProgress);
                 break;
             case DocumentTransform::RotateClockwise:
                 ok = paint::RotateLayer90(*source, true, *output, token, layerProgress);

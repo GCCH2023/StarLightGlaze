@@ -53,7 +53,8 @@ namespace app
                                              int documentCount);
     std::vector<ui::MenuEntry> BuildEditMenu(const MenuShortcutFn& shortcut, bool canUndo,
                                              bool canRedo);
-    std::vector<ui::MenuEntry> BuildImageMenu(const MenuShortcutFn& shortcut, bool canTransform);
+    std::vector<ui::MenuEntry> BuildImageMenu(const MenuShortcutFn& shortcut, bool canTransform,
+                                              bool canCrop);
     std::vector<ui::MenuEntry> BuildFilterMenu(const MenuShortcutFn& shortcut, bool canFilter);
     std::vector<ui::MenuEntry> BuildSelectionMenu(const MenuShortcutFn& shortcut,
                                                   bool hasSelection, bool showOutline,

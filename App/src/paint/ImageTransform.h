@@ -31,6 +31,11 @@ bool ResizeCanvasLayer(const BitmapLayer& source, int width, int height, CanvasA
                        BitmapLayer& out, const core::CancellationToken& token = {},
                        const core::TaskProgressCallback& progress = {});
 
+// 从 source 的 (left, top) 开始截取 width×height 的一块；越界部分填透明。
+bool CropLayer(const BitmapLayer& source, int left, int top, int width, int height,
+               BitmapLayer& out, const core::CancellationToken& token = {},
+               const core::TaskProgressCallback& progress = {});
+
 // 以下变换均重新分配像素，成功返回 true。
 bool RotateLayer90(const BitmapLayer& source, bool clockwise, BitmapLayer& out,
                    const core::CancellationToken& token = {},
