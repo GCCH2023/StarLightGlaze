@@ -48,6 +48,8 @@ namespace app
         std::vector<uint8_t> before;
         std::vector<uint8_t> after;
         std::wstring error;
+        // 历史面板里的操作名：描边与普通滤镜区分开。
+        std::wstring historyLabel;
     };
 
     bool CaptureLayerFilter(const Document& document,

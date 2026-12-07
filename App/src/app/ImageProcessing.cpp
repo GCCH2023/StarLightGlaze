@@ -134,6 +134,8 @@ bool ComputeLayerFilter(const LayerFilterSnapshot& snapshot,
     result.before.clear();
     result.after.clear();
     result.error.clear();
+    result.historyLabel =
+        snapshot.settings.kind == paint::FilterKind::Outline ? L"描边" : L"滤镜";
     if (!snapshot.source)
     {
         result.error = L"滤镜处理快照无效";
@@ -158,7 +160,11 @@ bool ComputeLayerFilter(const LayerFilterSnapshot& snapshot,
     try
     {
         paint::BitmapLayer output;
-        if (!paint::ApplyFilter(*snapshot.source, snapshot.settings, output, token, reportFilter))
+        const paint::SelectionMask* outlineSelection =
+            snapshot.settings.kind == paint::FilterKind::Outline ? snapshot.selection.get()
+                                                                 : nullptr;
+        if (!paint::ApplyFilter(*snapshot.source, snapshot.settings, output, token, reportFilter,
+                                outlineSelection))
         {
             result.error = L"滤镜计算失败";
             return false;
@@ -167,7 +173,8 @@ bool ComputeLayerFilter(const LayerFilterSnapshot& snapshot,
 
         uint8_t* target = output.WritablePixels();
         const uint8_t* source = snapshot.source->Pixels();
-        if (snapshot.selection)
+        // 描边自己决定选区边界与外侧范围，不能再按选区把结果裁回原图。
+        if (snapshot.selection && snapshot.settings.kind != paint::FilterKind::Outline)
         {
             const paint::SelectionMask& selection = *snapshot.selection;
             for (int y = 0; y < output.Height(); ++y)

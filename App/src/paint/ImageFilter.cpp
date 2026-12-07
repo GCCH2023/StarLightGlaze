@@ -1,5 +1,7 @@
 #include "paint/ImageFilter.h"
 
+#include "paint/SelectionMask.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -450,11 +452,246 @@ bool ApplyGaussianBlur(const BitmapLayer& source, float blurRadius, BitmapLayer&
     return true;
 }
 
+// 两遍倒角距离变换：先把目标像素记为 0，再正向/反向各扫一遍，
+// 得到每个像素到最近目标像素的近似欧氏距离。对 1~100px 的描边足够稳。
+void DistanceTransform(const std::vector<uint8_t>& mask, uint8_t target, int width, int height,
+                       const core::CancellationToken& token, std::vector<float>& distance,
+                       float progressStart, float progressEnd,
+                       const core::TaskProgressCallback& progress)
+{
+    constexpr float kInfinity = 1.0e9f;
+    constexpr float kDiagonal = 1.41421356f;
+    distance.assign(static_cast<size_t>(width) * static_cast<size_t>(height), kInfinity);
+    for (size_t index = 0; index < mask.size(); ++index)
+    {
+        if (mask[index] == target)
+        {
+            distance[index] = 0.0f;
+        }
+    }
+
+    for (int y = 0; y < height; ++y)
+    {
+        token.ThrowIfCancellationRequested();
+        const size_t row = static_cast<size_t>(y) * static_cast<size_t>(width);
+        for (int x = 0; x < width; ++x)
+        {
+            const size_t index = row + static_cast<size_t>(x);
+            float value = distance[index];
+            if (x > 0)
+            {
+                value = std::min(value, distance[index - 1] + 1.0f);
+            }
+            if (y > 0)
+            {
+                value = std::min(value, distance[index - static_cast<size_t>(width)] + 1.0f);
+                if (x > 0)
+                {
+                    value = std::min(value,
+                                     distance[index - static_cast<size_t>(width) - 1] + kDiagonal);
+                }
+                if (x + 1 < width)
+                {
+                    value = std::min(value,
+                                     distance[index - static_cast<size_t>(width) + 1] + kDiagonal);
+                }
+            }
+            distance[index] = value;
+        }
+        ReportProgress(progress,
+                       progressStart + (progressEnd - progressStart) * 0.5f *
+                                           static_cast<float>(y + 1) / static_cast<float>(height));
+    }
+
+    for (int y = height - 1; y >= 0; --y)
+    {
+        token.ThrowIfCancellationRequested();
+        const size_t row = static_cast<size_t>(y) * static_cast<size_t>(width);
+        for (int x = width - 1; x >= 0; --x)
+        {
+            const size_t index = row + static_cast<size_t>(x);
+            float value = distance[index];
+            if (x + 1 < width)
+            {
+                value = std::min(value, distance[index + 1] + 1.0f);
+            }
+            if (y + 1 < height)
+            {
+                value = std::min(value, distance[index + static_cast<size_t>(width)] + 1.0f);
+                if (x + 1 < width)
+                {
+                    value = std::min(value,
+                                     distance[index + static_cast<size_t>(width) + 1] + kDiagonal);
+                }
+                if (x > 0)
+                {
+                    value = std::min(value,
+                                     distance[index + static_cast<size_t>(width) - 1] + kDiagonal);
+                }
+            }
+            distance[index] = value;
+        }
+        const float fraction =
+            1.0f - static_cast<float>(y) / static_cast<float>(std::max(height, 1));
+        ReportProgress(progress,
+                       progressStart + (progressEnd - progressStart) * (0.5f + 0.5f * fraction));
+    }
+}
+
+bool ApplyOutline(const BitmapLayer& source, const SelectionMask* selection,
+                  const FilterSettings& settings, BitmapLayer& out,
+                  const core::CancellationToken& token,
+                  const core::TaskProgressCallback& progress)
+{
+    token.ThrowIfCancellationRequested();
+    if (!out.CopyFrom(source))
+    {
+        return false;
+    }
+    const int width = source.Width();
+    const int height = source.Height();
+    if (width <= 0 || height <= 0)
+    {
+        ReportProgress(progress, 1.0f);
+        return true;
+    }
+    const int outlineWidth = std::clamp(settings.outlineWidth, 0, kMaxOutlineWidth);
+    if (outlineWidth <= 0)
+    {
+        ReportProgress(progress, 1.0f);
+        return true;
+    }
+
+    const bool useSelection =
+        settings.outlineSelectionBoundary && selection != nullptr && !selection->Empty();
+    std::vector<uint8_t> inside(static_cast<size_t>(width) * static_cast<size_t>(height), 0);
+    const uint8_t* sourcePixels = source.Pixels();
+    const int sourcePitch = source.RowPitch();
+    bool hasContent = false;
+    for (int y = 0; y < height; ++y)
+    {
+        token.ThrowIfCancellationRequested();
+        const size_t row = static_cast<size_t>(y) * static_cast<size_t>(width);
+        const uint8_t* sourceRow =
+            sourcePixels + static_cast<size_t>(y) * static_cast<size_t>(sourcePitch);
+        for (int x = 0; x < width; ++x)
+        {
+            uint8_t value = 0;
+            if (useSelection)
+            {
+                value = selection->At(x, y) >= 128 ? 1 : 0;
+            }
+            else
+            {
+                value = sourceRow[static_cast<size_t>(x) * 4 + 3] > 0 ? 1 : 0;
+            }
+            inside[row + static_cast<size_t>(x)] = value;
+            hasContent = hasContent || value != 0;
+        }
+    }
+    if (!hasContent)
+    {
+        ReportProgress(progress, 1.0f);
+        return true;
+    }
+
+    const bool needInsideDistance = settings.outlinePosition != OutlinePosition::Inside;
+    const bool needOutsideDistance = settings.outlinePosition != OutlinePosition::Outside;
+    std::vector<float> distanceToInside;
+    std::vector<float> distanceToOutside;
+    if (needInsideDistance)
+    {
+        DistanceTransform(inside, 1, width, height, token, distanceToInside, 0.0f,
+                          needOutsideDistance ? 0.4f : 0.8f, progress);
+    }
+    if (needOutsideDistance)
+    {
+        DistanceTransform(inside, 0, width, height, token, distanceToOutside,
+                          needInsideDistance ? 0.4f : 0.0f, 0.8f, progress);
+    }
+
+    uint8_t* target = out.WritablePixels();
+    const int targetPitch = out.RowPitch();
+    const float halfWidth = static_cast<float>(outlineWidth) * 0.5f;
+    const gfx::Color& color = settings.outlineColor;
+    for (int y = 0; y < height; ++y)
+    {
+        token.ThrowIfCancellationRequested();
+        const size_t row = static_cast<size_t>(y) * static_cast<size_t>(width);
+        for (int x = 0; x < width; ++x)
+        {
+            const size_t index = row + static_cast<size_t>(x);
+            float coverage = 0.0f;
+            if (settings.outlinePosition == OutlinePosition::Outside)
+            {
+                if (inside[index] == 0)
+                {
+                    coverage = std::clamp(static_cast<float>(outlineWidth) -
+                                              distanceToInside[index] + 1.0f,
+                                          0.0f, 1.0f);
+                }
+            }
+            else if (settings.outlinePosition == OutlinePosition::Inside)
+            {
+                if (inside[index] != 0)
+                {
+                    coverage = std::clamp(static_cast<float>(outlineWidth) -
+                                              distanceToOutside[index] + 1.0f,
+                                          0.0f, 1.0f);
+                }
+            }
+            else
+            {
+                const float signedDistance =
+                    inside[index] != 0 ? distanceToOutside[index] : -distanceToInside[index];
+                coverage = std::clamp(halfWidth - std::fabs(signedDistance) + 1.0f, 0.0f, 1.0f);
+            }
+            if (coverage <= 0.0f)
+            {
+                continue;
+            }
+
+            const float sourceAlpha = color.a * coverage;
+            if (sourceAlpha <= 0.0f)
+            {
+                continue;
+            }
+            uint8_t* pixel =
+                target + static_cast<size_t>(y) * static_cast<size_t>(targetPitch) +
+                static_cast<size_t>(x) * 4;
+            const float destinationAlpha = static_cast<float>(pixel[3]) / 255.0f;
+            const float outAlpha = sourceAlpha + destinationAlpha * (1.0f - sourceAlpha);
+            if (outAlpha <= 0.0001f)
+            {
+                pixel[0] = pixel[1] = pixel[2] = pixel[3] = 0;
+                continue;
+            }
+            const float channels[3] = { color.r, color.g, color.b };
+            for (int channel = 0; channel < 3; ++channel)
+            {
+                const float destination =
+                    static_cast<float>(pixel[channel]) / 255.0f;
+                const float value =
+                    (channels[channel] * sourceAlpha +
+                     destination * destinationAlpha * (1.0f - sourceAlpha)) /
+                    outAlpha;
+                pixel[channel] =
+                    static_cast<uint8_t>(std::lround(std::clamp(value, 0.0f, 1.0f) * 255.0f));
+            }
+            pixel[3] = static_cast<uint8_t>(std::lround(std::clamp(outAlpha, 0.0f, 1.0f) * 255.0f));
+        }
+        ReportProgress(progress,
+                       0.8f + 0.2f * static_cast<float>(y + 1) / static_cast<float>(height));
+    }
+    return true;
+}
+
 } // namespace
 
 bool ApplyFilter(const BitmapLayer& source, const FilterSettings& settings, BitmapLayer& out,
                  const core::CancellationToken& token,
-                 const core::TaskProgressCallback& progress)
+                 const core::TaskProgressCallback& progress,
+                 const SelectionMask* selection)
 {
     switch (settings.kind)
     {
@@ -468,6 +705,8 @@ bool ApplyFilter(const BitmapLayer& source, const FilterSettings& settings, Bitm
         return ApplyInvert(source, out, token, progress);
     case FilterKind::GaussianBlur:
         return ApplyGaussianBlur(source, settings.blurRadius, out, token, progress);
+    case FilterKind::Outline:
+        return ApplyOutline(source, selection, settings, out, token, progress);
     }
     return false;
 }

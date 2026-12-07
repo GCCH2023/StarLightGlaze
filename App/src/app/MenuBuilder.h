@@ -45,6 +45,7 @@ namespace app
         bool canMergeVisible = false;
         bool canFlatten = false;
         bool canRasterize = false;
+        bool canOutline = false;
     };
 
     std::vector<ui::MenuEntry> BuildFileMenu(const MenuShortcutFn& shortcut,

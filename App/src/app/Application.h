@@ -793,6 +793,7 @@ private:
     void ShowBrightnessContrastDialog();
     void ShowHueSaturationDialog();
     void ShowGaussianBlurDialog();
+    void ShowOutlineDialog();
     // 当前打开的滤镜对话框按表单值执行；失败时把原因写进摘要行并保留对话框。
     bool ApplyFilterDialog();
     void UpdateFilterSummary();
@@ -1088,6 +1089,13 @@ private:
     static constexpr int kHueRowSummary = 2;
     static constexpr int kBlurRowRadius = 0;
     static constexpr int kBlurRowSummary = 1;
+    // 描边：范围、宽度、位置、颜色、不透明度、摘要。
+    static constexpr int kOutlineRowScope = 0;
+    static constexpr int kOutlineRowWidth = 1;
+    static constexpr int kOutlineRowPosition = 2;
+    static constexpr int kOutlineRowColor = 3;
+    static constexpr int kOutlineRowOpacity = 4;
+    static constexpr int kOutlineRowSummary = 5;
     static constexpr float kMinZoom = 0.02f;
     static constexpr float kMaxZoom = 64.0f;
     // 半径下限 0.5px 对应直径 1px：Dab 对亚像素半径做落点像素实心填充，

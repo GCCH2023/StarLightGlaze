@@ -142,7 +142,10 @@ enum class Command : int
     TextPaste,
     TextSelectAll,
     // 菜单内部命令：路径由 MenuEntry::tag 携带，不进命令注册表与快捷键绑定。
-    OpenRecent
+    OpenRecent,
+    // 沿当前图层内容或选区边界添加描边，结果写回当前图层。
+    // 放在末尾，避免新增命令改变已有命令的整数 id 与已保存的快捷键绑定。
+    LayerOutline
 };
 
 struct CommandInfo

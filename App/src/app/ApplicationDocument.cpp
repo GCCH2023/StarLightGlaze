@@ -2218,7 +2218,8 @@ void Application::OnDialogFieldEdited()
         m_appUi.canvasSize.error.clear();
         UpdateCanvasSizeSummary();
     }
-    if (m_appUi.filter.IsBrightness() || m_appUi.filter.IsHue() || m_appUi.filter.IsBlur())
+    if (m_appUi.filter.IsBrightness() || m_appUi.filter.IsHue() || m_appUi.filter.IsBlur() ||
+        m_appUi.filter.IsOutline())
     {
         m_appUi.filter.error.clear();
         UpdateFilterSummary();
@@ -2234,7 +2235,9 @@ void Application::OpenDialogColorPicker()
 {
     // 同一时刻只有一份文档对话框，按打开的表单决定色块所在行与结果去向。
     const bool backgroundDialog = m_appUi.background.open;
-    const int row = backgroundDialog ? kBackgroundRowColor : kNewDocRowBackground;
+    const bool outlineDialog = m_appUi.filter.IsOutline();
+    const int row = backgroundDialog ? kBackgroundRowColor
+                                    : outlineDialog ? kOutlineRowColor : kNewDocRowBackground;
     gfx::Rect swatch{};
     if (!m_appUi.dialog.IsOpen() ||
         !m_appUi.dialog.FieldTrailingBounds(static_cast<size_t>(row), &swatch))
@@ -2252,6 +2255,11 @@ void Application::OpenDialogColorPicker()
     {
         m_appUi.background.colorPick = true;
         m_appUi.colorPicker.SetColor(m_appUi.background.SwatchColor());
+    }
+    else if (outlineDialog)
+    {
+        m_appUi.filter.outlineColorPick = true;
+        m_appUi.colorPicker.SetColor(m_appUi.filter.outlineColor);
     }
     else
     {
@@ -2316,6 +2324,22 @@ void Application::SelectDialogChoice(int row, bool trailing, int item)
         return;
     }
 
+    if (m_appUi.filter.IsOutline())
+    {
+        if (!trailing && row == kOutlineRowPosition)
+        {
+            m_appUi.filter.outlinePosition = std::clamp(item, 0, 2);
+        }
+        else if (!trailing && row == kOutlineRowScope)
+        {
+            m_appUi.filter.outlineScope = std::clamp(item, 0, 1);
+        }
+        m_appUi.filter.error.clear();
+        UpdateFilterSummary();
+        Invalidate();
+        return;
+    }
+
     if (!trailing && row == kNewDocRowPreset)
     {
         m_appUi.newDoc.preset = item;
@@ -2352,7 +2376,8 @@ void Application::CloseDialog()
     }
     CancelImeComposition();
     NormalizeDialogFields();
-    if (m_appUi.newDoc.colorPick || m_appUi.background.colorPick)
+    if (m_appUi.newDoc.colorPick || m_appUi.background.colorPick ||
+        m_appUi.filter.outlineColorPick)
     {
         CloseColorPicker();
     }

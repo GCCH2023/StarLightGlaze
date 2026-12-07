@@ -115,7 +115,8 @@ bool Application::ApplyLayerFilter(const paint::FilterSettings& settings, std::w
         error = L"无法启动滤镜处理任务";
         return false;
     }
-    BeginProcessingTask(L"滤镜", std::move(handle));
+    BeginProcessingTask(settings.kind == paint::FilterKind::Outline ? L"描边" : L"滤镜",
+                        std::move(handle));
     return true;
 }
 
@@ -182,7 +183,9 @@ void Application::CompleteLayerFilterTask(const DocumentTaskStamp& stamp, LayerF
     patch.after = std::move(result.after);
     std::vector<PixelPatch> patches;
     patches.push_back(std::move(patch));
-    RecordHistory(std::move(patches), L"滤镜");
+    const std::wstring historyLabel =
+        result.historyLabel.empty() ? L"滤镜" : result.historyLabel;
+    RecordHistory(std::move(patches), historyLabel);
     Invalidate();
     SLG_LOG_INFO("filter applied: layer {} ({}x{})", layer.id, width, height);
 }
@@ -295,6 +298,35 @@ void Application::ShowGaussianBlurDialog()
     SLG_LOG_INFO("dialog opened: gaussian blur");
 }
 
+void Application::ShowOutlineDialog()
+{
+    if (!m_windowHost->NativeWindow() || !CanFilterActiveLayer())
+    {
+        return;
+    }
+    CommitLayerRename();
+    CloseColorPicker();
+
+    const gfx::Rect windowBounds = m_windowHost->ClientBounds();
+
+    const std::wstring layerName =
+        ActiveLayerName(m_document.Layers(), m_document.ActiveLayer());
+    m_appUi.filter.Begin(FilterDialogKind::Outline, m_state.brushColor, HasSelection());
+    const DialogSpec spec = FilterDialogSpec(FilterDialogKind::Outline, layerName);
+    m_appUi.popups.Open(&m_appUi.dialog, [&]
+    {
+        m_appUi.dialog.Open(spec.title, spec.lines, spec.buttons, m_uiHost.DpiScale(),
+                            m_uiHost.ThemeRef(), m_uiHost.Text(), windowBounds,
+                            m_appUi.filter.Fields());
+    });
+    UpdateFilterSummary();
+    m_appUi.dialog.FocusField(kOutlineRowWidth);
+    m_appUi.filter.outlineWidth.Edit().SelectAll();
+    ResetTooltip();
+    Invalidate();
+    SLG_LOG_INFO("dialog opened: outline");
+}
+
 void Application::UpdateFilterSummary()
 {
     int row = -1;
@@ -308,6 +340,9 @@ void Application::UpdateFilterSummary()
         break;
     case FilterDialogKind::GaussianBlur:
         row = kBlurRowSummary;
+        break;
+    case FilterDialogKind::Outline:
+        row = kOutlineRowSummary;
         break;
     case FilterDialogKind::None:
         return;

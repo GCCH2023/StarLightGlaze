@@ -234,6 +234,7 @@ void Application::BuildCommands()
     registry.Add(Command::LayerNewVector, L"layer.newVector", L"新建矢量图层", layer,
                  { chord(L'N', true, false, true) });
     registry.Add(Command::LayerRasterize, L"layer.rasterize", L"栅格化图层", layer);
+    registry.Add(Command::LayerOutline, L"layer.outline", L"描边", layer);
     registry.Add(Command::LayerDuplicate, L"layer.duplicate", L"创建图层副本", layer,
                  { chord(L'J', true) });
     registry.Add(Command::LayerMergeDown, L"layer.mergeDown", L"向下合并", layer,
@@ -532,6 +533,7 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
         state.canMergeVisible = HasDocument() && CanMergeVisibleLayers();
         state.canFlatten = HasDocument() && CanFlattenImage();
         state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
+        state.canOutline = HasDocument() && CanFilterActiveLayer();
         return app::BuildLayerMenu(shortcut, state);
     }
     case 4:
@@ -595,6 +597,7 @@ std::vector<ui::MenuEntry> Application::BuildLayerContextEntries() const
     state.canMergeVisible = HasDocument() && CanMergeVisibleLayers();
     state.canFlatten = HasDocument() && CanFlattenImage();
     state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
+    state.canOutline = HasDocument() && CanFilterActiveLayer();
     return app::BuildLayerContextMenu(
         [this](int command) { return ShortcutText(command); }, state,
         HasDocument() && m_document.Layers().size() > 1);
@@ -981,6 +984,11 @@ bool Application::ExecuteEditLayerCommand(Command command)
 
     case Command::LayerRasterize:
         RasterizeActiveLayer();
+
+        return true;
+
+    case Command::LayerOutline:
+        ShowOutlineDialog();
 
         return true;
 
@@ -1622,6 +1630,7 @@ void Application::CloseColorPicker()
 {
     m_appUi.newDoc.colorPick = false;
     m_appUi.background.colorPick = false;
+    m_appUi.filter.outlineColorPick = false;
     m_appUi.quickColorPick = false;
     if (!m_appUi.colorPicker.IsOpen())
     {
@@ -1945,6 +1954,14 @@ void Application::ApplyColorToBrush()
         // 对话框里的取色器改的是新建画布的背景色，不动画笔。
         m_appUi.newDoc.backgroundColor = m_appUi.colorPicker.Color();
         m_appUi.newDoc.background = kNewDocBackgroundCustom;
+        Invalidate();
+        return;
+    }
+    if (m_appUi.filter.outlineColorPick)
+    {
+        // 描边对话框里的取色器只改描边颜色，不动画笔。
+        m_appUi.filter.outlineColor = m_appUi.colorPicker.Color();
+        UpdateFilterSummary();
         Invalidate();
         return;
     }

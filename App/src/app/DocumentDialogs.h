@@ -209,7 +209,8 @@ namespace app
         None,
         BrightnessContrast,
         HueSaturation,
-        GaussianBlur
+        GaussianBlur,
+        Outline
     };
 
     // 滤镜表单：参数保留上次使用值，字段提交、摘要与滤镜设置都收在这里。
@@ -220,6 +221,14 @@ namespace app
         ui::NumberField hue{ -180, 180 };
         ui::NumberField saturation{ -100, 100 };
         ui::NumberField blurRadius{ 0, paint::kMaxBlurRadius };
+        ui::NumberField outlineWidth{ 1, paint::kMaxOutlineWidth };
+        ui::NumberField outlineOpacity{ 0, 100 };
+        // 0 外侧、1 居中、2 内侧；0 选区边界、1 图层内容。
+        int outlinePosition = 0;
+        int outlineScope = 1;
+        bool outlineHasSelection = false;
+        gfx::Color outlineColor{ 0.0f, 0.0f, 0.0f, 1.0f };
+        bool outlineColorPick = false;
         std::wstring error;
         FilterDialogKind kind = FilterDialogKind::None;
 
@@ -227,9 +236,11 @@ namespace app
         bool IsBrightness() const noexcept { return kind == FilterDialogKind::BrightnessContrast; }
         bool IsHue() const noexcept { return kind == FilterDialogKind::HueSaturation; }
         bool IsBlur() const noexcept { return kind == FilterDialogKind::GaussianBlur; }
+        bool IsOutline() const noexcept { return kind == FilterDialogKind::Outline; }
 
         // 打开前清错误并丢弃该表单的历史。
         void Begin(FilterDialogKind dialogKind);
+        void Begin(FilterDialogKind dialogKind, const gfx::Color& foreground, bool hasSelection);
         void Commit();
         void Reset();
         std::vector<ui::DialogField> Fields();
