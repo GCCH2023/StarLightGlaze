@@ -255,7 +255,7 @@ namespace app
     };
 
     DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName,
-                                bool imageOutline = false);
+                                bool imageOutline = false, bool targetHidden = false);
 
     // 当前打开的是哪一份文档表单；宿主据此决定提交与刷新哪一份摘要。
     enum class DocumentDialogKind

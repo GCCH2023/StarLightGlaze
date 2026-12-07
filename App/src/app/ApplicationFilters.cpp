@@ -247,6 +247,19 @@ void Application::CompleteLayerFilterTask(const DocumentTaskStamp& stamp, LayerF
     layer.text.reset();
     layer.shapes.clear();
     layer.kind = LayerKind::Raster;
+    if (result.revealLayer && !LayerEffectivelyVisible(index))
+    {
+        // 图像描边可以写进隐藏图层；把该层连同所在组一起显示出来，
+        // 可见性会随这一步历史一起撤销。
+        layer.visible = true;
+        int parentIndex = layer.parent != 0 ? LayerIndexOfId(layer.parent) : -1;
+        while (parentIndex >= 0)
+        {
+            LayerItem& ancestor = m_document.Layers()[static_cast<size_t>(parentIndex)];
+            ancestor.visible = true;
+            parentIndex = ancestor.parent != 0 ? LayerIndexOfId(ancestor.parent) : -1;
+        }
+    }
 
     PixelPatch patch;
     patch.layerId = layer.id;
@@ -415,8 +428,13 @@ void Application::ShowImageOutlineDialog()
 
     const std::wstring layerName =
         ActiveLayerName(m_document.Layers(), m_document.ActiveLayer());
+    const int activeIndex =
+        std::clamp(m_document.ActiveLayer(), 0,
+                   static_cast<int>(m_document.Layers().size()) - 1);
+    const bool targetHidden = !LayerEffectivelyVisible(activeIndex);
     m_appUi.filter.Begin(FilterDialogKind::Outline, m_state.brushColor, false, true);
-    const DialogSpec spec = FilterDialogSpec(FilterDialogKind::Outline, layerName, true);
+    const DialogSpec spec = FilterDialogSpec(FilterDialogKind::Outline, layerName, true,
+                                             targetHidden);
     m_appUi.popups.Open(&m_appUi.dialog, [&]
     {
         m_appUi.dialog.Open(spec.title, spec.lines, spec.buttons, m_uiHost.DpiScale(),

@@ -178,6 +178,7 @@ bool ComputeLayerFilter(const LayerFilterSnapshot& snapshot,
                               ? L"图像描边"
                               : (snapshot.settings.kind == paint::FilterKind::Outline ? L"描边"
                                                                                       : L"滤镜");
+    result.revealLayer = snapshot.settings.outlineOnly;
     if (!snapshot.source)
     {
         result.error = L"滤镜处理快照无效";

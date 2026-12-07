@@ -61,6 +61,8 @@ namespace app
         std::wstring error;
         // 历史面板里的操作名：描边与普通滤镜区分开。
         std::wstring historyLabel;
+        // 图像描边写进隐藏图层时，提交后把目标层显示出来，否则结果不可见。
+        bool revealLayer = false;
     };
 
     bool CaptureLayerFilter(const Document& document,

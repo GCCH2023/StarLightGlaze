@@ -462,7 +462,7 @@ gfx::Color BackgroundColorDialogState::SwatchColor() const
 }
 
 DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName,
-                            bool imageOutline)
+                            bool imageOutline, bool targetHidden)
 {
     switch (kind)
     {
@@ -484,9 +484,15 @@ DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName
     case FilterDialogKind::Outline:
         if (imageOutline)
         {
+            // 目标图层不可见时描边写进去也看不到，提前说明并会在完成后显示该层。
             return { L"图像描边",
-                     { std::format(L"沿整幅图像内容添加描边，结果写入当前图层「{}」。",
-                                   layerName) },
+                     { targetHidden
+                           ? std::format(
+                                 L"沿整幅图像内容添加描边，结果写入当前图层「{}」。"
+                                 L"该图层当前不可见，完成后会自动显示。",
+                                 layerName)
+                           : std::format(L"沿整幅图像内容添加描边，结果写入当前图层「{}」。",
+                                         layerName) },
                      { { L"取消", static_cast<int>(Command::DialogCancel), false },
                        { L"确定", static_cast<int>(Command::DialogConfirm), true } } };
         }
