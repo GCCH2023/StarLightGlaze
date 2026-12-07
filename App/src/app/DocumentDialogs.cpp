@@ -667,11 +667,12 @@ bool FilterDialogState::FillSettings(paint::FilterSettings& settings) const
         return true;
     case FilterDialogKind::Outline:
         settings.kind = paint::FilterKind::Outline;
-        settings.outlineWidth = outlineWidth.Value();
+        settings.outlineWidth = std::max(1, outlineWidth.Value());
         settings.outlinePosition = static_cast<paint::OutlinePosition>(
             std::clamp(outlinePosition, 0, 2));
         settings.outlineColor = outlineColor;
-        settings.outlineColor.a *= static_cast<float>(outlineOpacity.Value()) / 100.0f;
+        settings.outlineColor.a *=
+            static_cast<float>(std::clamp(outlineOpacity.Value(), 0, 100)) / 100.0f;
         settings.outlineSelectionBoundary = outlineHasSelection && outlineScope == 0;
         return true;
     case FilterDialogKind::None:
