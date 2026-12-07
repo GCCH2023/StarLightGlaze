@@ -2,7 +2,10 @@
 
 #include "paint/SelectionMask.h"
 
+#include "core/Log.h"
+
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <new>
@@ -20,6 +23,20 @@ namespace
         const float t = std::clamp((value - edge0) / (edge1 - edge0), 0.0f, 1.0f);
         return t * t * (3.0f - 2.0f * t);
     }
+
+    // 单段落点预算：一帧里铺多少个落点是安全的。
+    //
+    // 步数按 length / spacing 线性增长，快速甩笔叠上小间距（面板最小 1%）时，
+    // 一段就能算出上千个落点；落点又是一次 (2r)² 的逐像素循环，于是出现
+    // "细笔尖点数爆炸" 与 "大笔刷面积爆炸" 两种极端。两道闸各自挡住一边：
+    // 点数上限兜住极细笔尖的长度，面积预算（约等于一次百万元素的重绘）
+    // 兜住大笔刷的小间距——两者都是按一帧的量级定的，不是按手感定的。
+    // 超预算时不丢覆盖：步距整体放稀，落点仍均匀铺满整段，只是密度低于设定。
+    constexpr int kMaxDabsPerSegment = 512;
+    constexpr long long kMaxDabPixelsPerSegment = 1LL * 1024 * 1024;
+
+    // 限流只在第一次触发时记一条日志：极端参数下每段都会命中，刷屏没有新信息。
+    std::atomic<bool> g_dabBudgetWarned{ false };
 }
 
 bool BitmapLayer::Reset(int width, int height)
@@ -260,9 +277,27 @@ void BitmapLayer::StrokeTo(float fromX, float fromY, float toX, float toY, const
     }
 
     const int steps = std::max(1, static_cast<int>(std::ceil(length / spacing)));
-    for (int step = 1; step <= steps; ++step)
+    // 每点覆盖面积按外接方形 (2r)² 估：软掩码是逐像素循环，代价基本跟面积成正比；
+    // 两道闸取小，取值理由见上面的常量注释。
+    const float dabExtent = radius * 2.0f;
+    const long long stepsByArea =
+        kMaxDabPixelsPerSegment /
+        std::max(1LL, static_cast<long long>(dabExtent * dabExtent));
+    const int budget = static_cast<int>(
+        std::clamp(stepsByArea, 1LL, static_cast<long long>(kMaxDabsPerSegment)));
+    const int effectiveSteps = std::min(steps, budget);
+    if (effectiveSteps < steps && !g_dabBudgetWarned.exchange(true))
     {
-        const float t = static_cast<float>(step) / static_cast<float>(steps);
+        // 超预算：落点均匀撒满整段，省掉的是中间那些；覆盖不变，密度低于设定。
+        // 只记一次——参数设成这样之后每一段都会命中，刷屏没有新信息。
+        SLG_LOG_WARN(
+            "stroke dab budget hit: {} dabs -> {} (radius {:.1f}px, spacing {:.2f}px); "
+            "segments this long are drawn sparser than the spacing setting",
+            steps, effectiveSteps, static_cast<double>(radius), static_cast<double>(spacing));
+    }
+    for (int step = 1; step <= effectiveSteps; ++step)
+    {
+        const float t = static_cast<float>(step) / static_cast<float>(effectiveSteps);
         Dab(fromX + dx * t, fromY + dy * t, brush, erase, pressure, tip, paper, pickup,
             sampleFrom, selection);
     }
