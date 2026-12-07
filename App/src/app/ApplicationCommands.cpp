@@ -524,7 +524,7 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
                                    HasDocument() && !m_processingTask.has_value() &&
                                        HasSelection(),
                                    HasDocument() && !m_processingTask.has_value() &&
-                                       CanFilterActiveLayer());
+                                       CanImageOutline());
     case 3:
     {
         LayerMenuState state;

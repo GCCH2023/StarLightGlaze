@@ -105,22 +105,36 @@ bool CaptureLayerFilter(const Document& document,
         return false;
     }
     const LayerItem& layer = document.Layers()[static_cast<size_t>(active)];
-    if (layer.pixels == nullptr)
+    // 图像描边允许当前图层还没有像素，先按文档尺寸造一张全透明底片。
+    if (layer.pixels == nullptr && scope != FilterScope::ImageOutline)
     {
         error = L"空图层无需应用滤镜";
         return false;
     }
-    if (layer.pixels->Width() != document.Width() || layer.pixels->Height() != document.Height())
+    if (layer.pixels != nullptr &&
+        (layer.pixels->Width() != document.Width() || layer.pixels->Height() != document.Height()))
     {
         error = L"图层尺寸与文档不一致";
         return false;
     }
 
     auto before = std::make_shared<paint::BitmapLayer>();
-    if (!before->CopyFrom(*layer.pixels))
+    if (layer.pixels != nullptr)
     {
-        error = L"无法创建滤镜处理快照";
-        return false;
+        if (!before->CopyFrom(*layer.pixels))
+        {
+            error = L"无法创建滤镜处理快照";
+            return false;
+        }
+    }
+    else
+    {
+        if (!before->Reset(document.Width(), document.Height()))
+        {
+            error = L"无法创建滤镜处理快照";
+            return false;
+        }
+        before->Clear();
     }
     snapshot.layerId = layer.id;
     snapshot.settings = settings;

@@ -786,6 +786,9 @@ private:
     // ---- 滤镜 ----
     // 当前图层能否作为滤镜目标：必须是已分配像素、未锁定的普通图层。
     bool CanFilterActiveLayer() const;
+    // 当前图层能否作为“图像描边”目标：允许空白图层（提交时再分配像素），
+    // 但至少要有一层可见像素提供轮廓。
+    bool CanImageOutline() const;
     // 对当前图层整层提交一次后台滤镜；成功入队后由完成回调记像素历史。
     bool ApplyLayerFilter(const paint::FilterSettings& settings, std::wstring& error);
     bool ApplyLayerFilter(const paint::FilterSettings& settings, FilterScope scope,

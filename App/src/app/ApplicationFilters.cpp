@@ -32,6 +32,33 @@ bool Application::CanFilterActiveLayer() const
     return !LayerEffectivelyLocked(index);
 }
 
+bool Application::CanImageOutline() const
+{
+    if (m_processingTask || DocumentEditInProgress() || m_document.Layers().empty())
+    {
+        return false;
+    }
+    const int index = std::clamp(m_document.ActiveLayer(), 0,
+                                 static_cast<int>(m_document.Layers().size()) - 1);
+    const app::LayerItem& layer = m_document.Layers()[static_cast<size_t>(index)];
+    // 目标可以是空白图层：描边写入时才分配像素。
+    if (layer.group || LayerEffectivelyLocked(index))
+    {
+        return false;
+    }
+    // 轮廓来自所有可见图层的合成结果，至少要有一层可见像素。
+    for (size_t i = 0; i < m_document.Layers().size(); ++i)
+    {
+        const app::LayerItem& candidate = m_document.Layers()[i];
+        if (!candidate.group && candidate.pixels != nullptr &&
+            LayerEffectivelyVisible(static_cast<int>(i)))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool Application::ApplyLayerFilter(const paint::FilterSettings& settings, std::wstring& error)
 {
     return ApplyLayerFilter(settings, FilterScope::ActiveLayer, error);
@@ -80,7 +107,13 @@ bool Application::ApplyLayerFilter(const paint::FilterSettings& settings, Filter
         return false;
     }
     paint::BitmapLayer* pixels = layer.pixels.get();
-    if (pixels == nullptr || pixels->Width() <= 0 || pixels->Height() <= 0)
+    if (pixels != nullptr && (pixels->Width() <= 0 || pixels->Height() <= 0))
+    {
+        error = L"当前图层没有可处理的像素";
+        return false;
+    }
+    // 图像描边可以写进空白图层，提交结果时再按文档尺寸分配像素。
+    if (pixels == nullptr && scope != FilterScope::ImageOutline)
     {
         error = L"当前图层是空白图层，没有可处理的像素";
         return false;
@@ -182,8 +215,7 @@ void Application::CompleteLayerFilterTask(const DocumentTaskStamp& stamp, LayerF
         return;
     }
     LayerItem& layer = m_document.Layers()[static_cast<size_t>(index)];
-    paint::BitmapLayer* pixels = layer.pixels.get();
-    if (pixels == nullptr || LayerEffectivelyLocked(index))
+    if (LayerEffectivelyLocked(index))
     {
         SLG_LOG_WARN("layer filter commit rejected: target is no longer editable");
         return;
@@ -191,6 +223,22 @@ void Application::CompleteLayerFilterTask(const DocumentTaskStamp& stamp, LayerF
     if (result.before == result.after)
     {
         return;
+    }
+    paint::BitmapLayer* pixels = layer.pixels.get();
+    if (pixels == nullptr)
+    {
+        // 图像描边允许写进空白图层：此时才分配像素。
+        if (!EnsureLayerPixels(layer))
+        {
+            SLG_LOG_ERROR("layer filter commit rejected: pixel allocation failed");
+            ShowFileError(L"无法为图层分配像素，滤镜结果未应用");
+            return;
+        }
+        pixels = layer.pixels.get();
+        if (pixels == nullptr)
+        {
+            return;
+        }
     }
 
     const int width = pixels->Width();
@@ -356,7 +404,7 @@ void Application::ShowOutlineDialog()
 
 void Application::ShowImageOutlineDialog()
 {
-    if (!m_windowHost->NativeWindow() || !CanFilterActiveLayer())
+    if (!m_windowHost->NativeWindow() || !CanImageOutline())
     {
         return;
     }
