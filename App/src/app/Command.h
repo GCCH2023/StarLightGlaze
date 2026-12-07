@@ -114,6 +114,7 @@ enum class Command : int
     ToolShapeEdit,
     ToolPolyline,
     ToolAirbrush,
+    ToolBinPen,
     // 笔刷半径按固定比例步进：按住 Shift 走细调比例。
     BrushSizeDecrease,
     BrushSizeIncrease,

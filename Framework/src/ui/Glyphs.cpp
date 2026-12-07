@@ -315,6 +315,29 @@ void DrawVertexChain(const IconPen& pen)
     }
 }
 
+void DrawHardSquare(const IconPen& pen)
+{
+    // 3×3 像素格：对角与中心三格实心、其余留淡，表示"边缘只有满与零两档"的像素笔。
+    // 方格比圆更像"硬边"，与画笔的笔杆、喷枪的罐身一眼就能分开。
+    constexpr float kCell = 4.4f;
+    constexpr float kStep = 5.4f;
+    for (int gy = 0; gy < 3; ++gy)
+    {
+        for (int gx = 0; gx < 3; ++gx)
+        {
+            const bool solid = (gx == gy) || (gx == 1 && gy == 1);
+            gfx::Color color = pen.Color();
+            if (!solid)
+            {
+                color.a *= 0.28f;
+            }
+            const float left = 2.0f + static_cast<float>(gx) * kStep;
+            const float top = 2.0f + static_cast<float>(gy) * kStep;
+            pen.Fill(left, top, left + kCell, top + kCell, 0.35f, color);
+        }
+    }
+}
+
 void DrawSpray(const IconPen& pen)
 {
     // 喷罐：竖向罐身接右上方的喷嘴，右下角散开一串大小不一的点，
@@ -410,6 +433,9 @@ void DrawGlyph(gfx::UiRenderer& renderer, const gfx::Rect& bounds, Glyph glyph, 
         break;
     case Glyph::Spray:
         DrawSpray(pen);
+        break;
+    case Glyph::HardSquare:
+        DrawHardSquare(pen);
         break;
     }
 }

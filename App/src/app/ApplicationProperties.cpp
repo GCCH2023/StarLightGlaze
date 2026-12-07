@@ -88,7 +88,7 @@ void Application::OnSliderEdit(ui::WidgetId id, float position)
     switch (index)
     {
     case 0:
-        m_state.brushSize = t;
+        m_state.SizeSlot() = t;
         break;
     case 1:
         m_state.brushOpacity = t;

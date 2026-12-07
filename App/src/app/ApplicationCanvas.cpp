@@ -233,9 +233,7 @@ bool Application::CanBeginPenStroke(int x, int y) const
     {
         return false;
     }
-    return CanvasContains(x, y) &&
-           (m_state.activeTool == kToolBrush || m_state.activeTool == kToolEraser ||
-            m_state.activeTool == kToolAirbrush);
+    return CanvasContains(x, y) && IsBrushTool(m_state.activeTool);
 }
 
 bool Application::HandlePenPointer(const ui::PenPointerInput& in)
@@ -1041,11 +1039,9 @@ void Application::DrawCanvasView()
     // 调直径时圆环固定在按下点（圆心不动、半径跟着光标），其它时候跟着光标走。
     const bool sizing = m_brushSizeDrag;
     const bool ringTool =
-        m_state.activeTool == kToolBrush || m_state.activeTool == kToolEraser ||
-        m_state.activeTool == kToolAirbrush ||
-        m_state.activeTool == kToolLine || m_state.activeTool == kToolRect ||
-        m_state.activeTool == kToolEllipse || m_state.activeTool == kToolCurve ||
-        m_state.activeTool == kToolPolyline;
+        IsBrushTool(m_state.activeTool) || m_state.activeTool == kToolLine ||
+        m_state.activeTool == kToolRect || m_state.activeTool == kToolEllipse ||
+        m_state.activeTool == kToolCurve || m_state.activeTool == kToolPolyline;
     if (sizing ||
         (m_cursorInCanvas && !NavigatorContains(m_cursorX, m_cursorY) && ringTool))
     {
@@ -1158,16 +1154,25 @@ void Application::DrawDocumentBackground(const gfx::Rect& document)
 
 void Application::ApplyBrushSettings()
 {
-    // 换算只在 StrokeRadiusAt 里写一份：StepBrushSize 反算滑杆位置、
-    // 属性面板改选中形状的粗细，用的都是同一条曲线与同一组端点。
-    m_brush.radius = StrokeRadiusAt(m_state.brushSize);
+    // 位置→半径与半径→位置的换算各只有一处（StrokeRadiusForTool 与 SetBrushRadius），
+    // StepBrushSize、Ctrl+Alt 拖直径、属性面板都走同一条曲线。
+    // 半径按工具自己的量程换算：二值笔只在 1~10px 直径这一档，
+    // 其余工具走全范围。
+    m_brush.radius = StrokeRadiusForTool(m_state.activeTool, m_state.SizeSlot());
     m_brush.opacity = std::clamp(m_state.brushOpacity, 0.05f, 1.0f);
+    // 二值笔没有独立管线，只换三个算子；这一个开关决定 Dab/StrokeTo 走哪条分支。
+    m_brush.binary = m_state.activeTool == kToolBinPen;
     // 硬度按工具取：喷枪是它自己那份（默认 0，柔边），其余工具用画笔的。
-    m_brush.hardness = std::clamp(m_state.HardnessSlot(), 0.0f, 1.0f);
+    // 二值笔的"硬度"就是硬掩码本身，取值不参与计算，给满值让语义直观。
+    m_brush.hardness =
+        m_brush.binary ? 1.0f : std::clamp(m_state.HardnessSlot(), 0.0f, 1.0f);
     // 间距是相邻落点的距离占直径的比例：Brush 里按直径换算，喷枪靠它把柔边叠出来。
     // 与硬度一样按工具取，喷枪调过的间距不会带到画笔上。
-    m_brush.spacing =
-        std::clamp(m_state.SpacingSlot(), kBrushSpacingMin, kBrushSpacingMax);
+    // 二值笔的间距不是用户参数（按尺寸在 0.2 / 0.06 两档之间插值），固定取中间值；
+    // 共用画笔那份会让用户把它的线调到断续，与二值笔"实心线"的手感相反。
+    m_brush.spacing = m_brush.binary
+                          ? kBinPenSpacing
+                          : std::clamp(m_state.SpacingSlot(), kBrushSpacingMin, kBrushSpacingMax);
     m_brush.color = m_state.brushColor;
     m_brush.pressureSize = std::clamp(m_state.brushPressureSize, 0.0f, 1.0f);
     m_brush.pressureOpacity = std::clamp(m_state.brushPressureOpacity, 0.0f, 1.0f);
@@ -1182,8 +1187,12 @@ void Application::ApplyBrushSettings()
     m_brush.colorExtend = std::clamp(m_state.brushColorExtend, 0.0f, 1.0f);
     m_state.brushRadius = m_brush.radius;
     m_state.brushOpacity = m_brush.opacity;
-    m_state.HardnessSlot() = m_brush.hardness;
-    m_state.SpacingSlot() = m_brush.spacing;
+    // 二值笔的硬度与间距是派生的固定值，不是用户参数，写回会改掉画笔那一份。
+    if (!m_brush.binary)
+    {
+        m_state.HardnessSlot() = m_brush.hardness;
+        m_state.SpacingSlot() = m_brush.spacing;
+    }
     m_state.brushPressureSize = m_brush.pressureSize;
     m_state.brushPressureOpacity = m_brush.pressureOpacity;
     m_state.brushTipTexture = m_brush.tipTexture;
@@ -1196,15 +1205,18 @@ void Application::ApplyBrushSettings()
 void Application::SetBrushRadius(float radius)
 {
     // 半径是唯一事实来源，滑杆位置由同一条曲线反算回去，几处入口不会对不上。
-    const float target = std::clamp(radius, kMinBrushRadius, kMaxBrushRadius);
+    // 量程按当前工具取：二值笔只有 1~10px，反算出的位置才不会落到别的档位。
+    const BrushRadiusRange range = BrushRadiusRangeFor(m_state.activeTool);
+    const float target = std::clamp(radius, range.min, range.max);
     if (std::abs(target - m_brush.radius) < 1e-3f)
     {
         return;
     }
 
     m_brush.radius = target;
-    const float unit = (target - kMinBrushRadius) / (kMaxBrushRadius - kMinBrushRadius);
-    m_state.brushSize = std::clamp(kBrushSizeCurve.ToPosition(unit), 0.0f, 1.0f);
+    const float unit = (target - range.min) / (range.max - range.min);
+    // 位置写回当前工具那一份：二值笔的刻度与画笔不同，共用会把画笔尺寸一起改掉。
+    m_state.SizeSlot() = std::clamp(kBrushSizeCurve.ToPosition(unit), 0.0f, 1.0f);
     ApplyBrushSettings();
     Invalidate();
 }

@@ -1314,10 +1314,18 @@ void Application::EndShapePropertyEdit()
 
 // 滑杆位置 → 描边参数：笔刷大小、形状粗细、圆角与挤出厚度共用这三条换算。
 // 放在宿主而不是工具里，是因为侧栏控件、快捷键步进与属性面板都要用同一份量程。
+// 笔刷大小这一条按工具取端点：二值笔只有 1~10px，其余工具走全范围。
+float Application::StrokeRadiusForTool(int tool, float position) noexcept
+{
+    const BrushRadiusRange range = BrushRadiusRangeFor(tool);
+    const float unit = kBrushSizeCurve.ToValue(std::clamp(position, 0.0f, 1.0f));
+    return range.min + unit * (range.max - range.min);
+}
+
 float Application::StrokeRadiusAt(float position) noexcept
 {
-    const float unit = kBrushSizeCurve.ToValue(std::clamp(position, 0.0f, 1.0f));
-    return kMinBrushRadius + unit * (kMaxBrushRadius - kMinBrushRadius);
+    // 描边类工具（含形状）一律按全量程换算，与画笔共用同一条曲线。
+    return StrokeRadiusForTool(kToolBrush, position);
 }
 
 float Application::CornerRadiusAt(float position) noexcept

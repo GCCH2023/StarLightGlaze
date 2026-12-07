@@ -1094,6 +1094,25 @@ private:
     // 1px 画笔也能画出连续细线。
     static constexpr float kMinBrushRadius = 0.5f;
     static constexpr float kMaxBrushRadius = 80.0f;
+    // 二值笔的半径量程：直径 1~10px（下限钳位 + 滑杆上限），
+    // 对应半径 0.5~5px。像素笔在大尺寸下没有意义，超出这一档只会画出巨大色块。
+    static constexpr float kBinPenRadiusMin = 0.5f;
+    static constexpr float kBinPenRadiusMax = 5.0f;
+    // 半径量程按工具取：位置↔半径的两处换算（滑杆→半径、拖直径→位置）都读这一份，
+    // 否则二值笔的滑杆位置与落笔半径会各算一套，改完工具就错位。
+    struct BrushRadiusRange
+    {
+        float min;
+        float max;
+    };
+    static constexpr BrushRadiusRange BrushRadiusRangeFor(int tool) noexcept
+    {
+        static_assert(kBinPenRadiusMax > kBinPenRadiusMin, "二值笔量程端点必须递增");
+        return tool == app::kToolBinPen ? BrushRadiusRange{ kBinPenRadiusMin, kBinPenRadiusMax }
+                                        : BrushRadiusRange{ kMinBrushRadius, kMaxBrushRadius };
+    }
+    // 滑杆位置 → 半径：同一条尺寸曲线，只换端点，两种工具的位置语义因此一致。
+    static float StrokeRadiusForTool(int tool, float position) noexcept;
     // 矩形/折线圆角半径的滑杆上限（文档像素）。
     static constexpr float kMaxCornerRadius = 64.0f;
     // 2D 挤出厚度的滑杆上限（文档像素，沿路径两侧各挤出这个距离）。

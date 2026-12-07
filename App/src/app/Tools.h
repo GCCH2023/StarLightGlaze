@@ -36,6 +36,10 @@ inline constexpr int kFillRows[] = { 12 };
 inline constexpr int kShapeRows[] = { 0, 1, 2, kBrushSlotSpacing, 7, 8, 9, 10, 11 };
 // 喷枪与画笔共用落笔引擎，差别只在参数默认值与柔边：没有抖动修正，容差只属于填充类工具。
 inline constexpr int kAirbrushRows[] = { 0, 1, 2, kBrushSlotSpacing, 3, 4, 5, 7, 8, 9, 10, 11 };
+// 二值笔只有「大小」与「不透明度」两项：品质（高品质/简易无笔压）
+// 与吸管方式，本项目固定走高品质、吸管沿用普通取色，因此不列出。
+// 间距不列也不让它生效——二值笔间距由尺寸档位定死，不是用户参数。
+inline constexpr int kBinPenRows[] = { 0, 1 };
 
 // 属性面板第一节的标题。多数工具叫「笔刷」，只有真正换了一套参数的才另起名字。
 inline constexpr const wchar_t* kBrushSectionTitle = L"笔刷";
@@ -44,6 +48,7 @@ inline constexpr const wchar_t* kMagicWandSectionTitle = L"魔棒";
 inline constexpr const wchar_t* kBucketSectionTitle = L"油漆桶";
 inline constexpr const wchar_t* kShapeSectionTitle = L"形状";
 inline constexpr const wchar_t* kAirbrushSectionTitle = L"喷枪";
+inline constexpr const wchar_t* kBinPenSectionTitle = L"二值笔";
 
 struct ToolSpec
 {
@@ -85,6 +90,7 @@ inline constexpr ToolSpec kTools[] = {
     { L"shapeEdit",  L"形状编辑", ui::Glyph::NodePath,    {},            false, kShapeSectionTitle,     L'A' },
     { L"polyline",   L"折线",     ui::Glyph::VertexChain, kShapeRows,    false, kShapeSectionTitle,     L'P' },
     { L"airbrush",   L"喷枪",     ui::Glyph::Spray,       kAirbrushRows, false, kAirbrushSectionTitle,  L'K', ui::CursorKind::Brush },
+    { L"binpen",     L"二值笔",   ui::Glyph::HardSquare,  kBinPenRows,   false, kBinPenSectionTitle,    L'N' },
 };
 
 inline constexpr int kToolCount = static_cast<int>(std::size(kTools));
@@ -108,6 +114,16 @@ inline constexpr int kToolCurve = 13;
 inline constexpr int kToolShapeEdit = 14;
 inline constexpr int kToolPolyline = 15;
 inline constexpr int kToolAirbrush = 16;
+inline constexpr int kToolBinPen = 17;
+
+// 按笔刷参数落笔的工具：画笔、橡皮、喷枪、二值笔。
+// 「画布上能否起笔」「Alt 临时取色」「Ctrl+Alt 拖直径」「笔刷圆圈」都读这一条，
+// 新增一个落笔类工具只改这里，不必四处找 if。
+inline constexpr bool IsBrushTool(int tool) noexcept
+{
+    return tool == kToolBrush || tool == kToolEraser || tool == kToolAirbrush ||
+           tool == kToolBinPen;
+}
 
 inline constexpr bool IsShapeTool(int tool) noexcept
 {
@@ -120,7 +136,7 @@ inline constexpr const wchar_t* ToolTitleAt(int tool) noexcept
     return tool >= 0 && tool < kToolCount ? kTools[static_cast<size_t>(tool)].title : L"编辑";
 }
 
-static_assert(kToolCount == 17, "工具个数变了：同步上面那组下标常量");
+static_assert(kToolCount == 18, "工具个数变了：同步上面那组下标常量");
 static_assert(kTools[kToolBrush].id == L"brush");
 static_assert(kTools[kToolEraser].id == L"eraser");
 static_assert(kTools[kToolMarquee].id == L"select");
@@ -138,6 +154,7 @@ static_assert(kTools[kToolCurve].id == L"curve");
 static_assert(kTools[kToolShapeEdit].id == L"shapeEdit");
 static_assert(kTools[kToolPolyline].id == L"polyline");
 static_assert(kTools[kToolAirbrush].id == L"airbrush");
+static_assert(kTools[kToolBinPen].id == L"binpen");
 
 // 工具标题的扁平视图：给「按序号取标题」的调用点用，不必再抄一份名单。
 inline constexpr auto kToolTitles = []

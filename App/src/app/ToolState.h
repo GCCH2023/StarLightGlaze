@@ -26,6 +26,10 @@ struct ToolState
     int activeTool = 0;
 
     float brushSize = 0.18f;
+    // 二值笔自己的尺寸位置：它的量程只有 1~10px 直径，与画笔的 1~160px 不是一回事。
+    // 共用位置会让在二值笔下拖直径把画笔的尺寸一起改掉（位置是同一个数，量程不同）。
+    // 默认 0 对应 1px 直径。
+    float binPenSize = 0.0f;
     float brushRadius = 16.0f;
     float brushOpacity = 1.0f;
     float brushHardness = 0.7f;
@@ -103,6 +107,20 @@ struct ToolState
     const float& PerToolSlot(const float& shared, const float& airbrushSlot) const noexcept
     {
         return activeTool == kToolAirbrush ? airbrushSlot : shared;
+    }
+
+    // 当前工具生效的尺寸槽位。
+    // 只给二值笔单开一份：它的量程是 1~10px 直径，与画笔的位置不是同一个刻度。
+    // 其余工具（含喷枪）共用画笔那份，相比每个工具各存一份是简化，
+    // 但尺寸位置本身就是刻度而非像素值，共用不会把两边的绝对值搅在一起。
+    float& SizeSlot() noexcept
+    {
+        return activeTool == kToolBinPen ? binPenSize : brushSize;
+    }
+
+    float SizeSlot() const noexcept
+    {
+        return activeTool == kToolBinPen ? binPenSize : brushSize;
     }
 
     // 当前工具生效的硬度槽位。喷枪与画笔的柔边程度本就该各记一份，

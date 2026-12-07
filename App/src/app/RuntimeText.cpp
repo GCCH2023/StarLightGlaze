@@ -169,7 +169,7 @@ void UpdateRuntimeText(const RuntimeTextContext& context, EditorText& out)
         std::format(L"{:.0f}%", static_cast<double>(context.brush.spacing) * 100.0),
     };
     out.sliderPositions = {
-        state.brushSize,
+        state.SizeSlot(),
         state.brushOpacity,
         state.HardnessSlot(),
         state.brushPressureSize,

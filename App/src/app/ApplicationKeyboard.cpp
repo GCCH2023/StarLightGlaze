@@ -162,8 +162,7 @@ ui::CursorKind Application::CursorAt(int x, int y) const
     {
         // 画笔/橡皮按住 Alt 是临时取色；取色会话从按下持续到抬笔，
         // 中途即使松开 Alt 也保持滴管，避免取色过程中光标来回跳。
-        if ((m_state.activeTool == kToolBrush || m_state.activeTool == kToolEraser ||
-             m_state.activeTool == kToolAirbrush) &&
+        if (IsBrushTool(m_state.activeTool) &&
             (m_windowHost->Modifiers().alt || ToolSessionActive(ToolSession::Sampling)))
         {
             return ui::CursorKind::Eyedropper;
@@ -437,7 +436,7 @@ bool Application::HandlePanelWidgetKey(const ui::KeyInput& in)
         switch (m_uiHost.Widgets().Focused() - app::widget::kSliderBase)
         {
         case 0:
-            value = &m_state.brushSize;
+            value = &m_state.SizeSlot();
             break;
         case 1:
             value = &m_state.brushOpacity;

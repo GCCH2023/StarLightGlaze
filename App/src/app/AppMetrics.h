@@ -72,6 +72,9 @@ static_assert(kSliderLabels[kSliderSlotSpacing] == std::wstring_view(L"间距"))
 // 切出无穷多个落点。
 inline constexpr float kBrushSpacingMin = 0.01f;
 inline constexpr float kBrushSpacingMax = 1.0f;
+// 二值笔的间距固定 15%：按尺寸在 0.2（小）与 0.06（大）之间插值，
+// 我们的尺寸档只有 1~10px，取中间值在两端的差别不到一个像素，不必再开一个面板参数。
+inline constexpr float kBinPenSpacing = 0.15f;
 inline float BrushSpacingToPosition(float spacing) noexcept
 {
     return std::clamp((spacing - kBrushSpacingMin) / (kBrushSpacingMax - kBrushSpacingMin),

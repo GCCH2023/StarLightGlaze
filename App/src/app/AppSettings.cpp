@@ -89,6 +89,8 @@ void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi&
     // 这些值原先只活在内存里，关掉程序就回到默认值；绑定后随配置往返。
     // brushRadius 不绑：它是 brushSize 经笔刷曲线换算出来的结果显示，不是独立输入。
     settings.Bind(L"tool.brush.size", state.brushSize, kUnitMin, kUnitMax);
+    // 二值笔的尺寸位置单独存：它的刻度是 1~10px 直径，与画笔那个位置不通用。
+    settings.Bind(L"tool.binpen.size", state.binPenSize, kUnitMin, kUnitMax);
     settings.Bind(L"tool.brush.opacity", state.brushOpacity, kUnitMin, kUnitMax);
     settings.Bind(L"tool.brush.hardness", state.brushHardness, kUnitMin, kUnitMax);
     // 硬度按工具分开存：喷枪那份默认 0（柔边），与画笔各自记住。

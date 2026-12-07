@@ -104,6 +104,14 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
     }
 
     const float radius = brush.RadiusAt(pressure);
+    // 二值笔先把落点吸到像素中心：硬掩码没有抗锯齿，落点停在亚像素位置时，
+    // "距离 ≤ 半径"的判定会随浮点误差在边缘抖出参差的锯齿。吸到中心后圆内像素整块
+    // 填满、圆外整块留空，台阶正好落在像素边界上。
+    if (brush.binary)
+    {
+        x = std::floor(x) + 0.5f;
+        y = std::floor(y) + 0.5f;
+    }
     const float inner = radius * std::clamp(brush.hardness, 0.0f, 1.0f);
     // 半径不足 1px 时按像素中心采样会漏掉落点所在像素，1px 画笔会出现断点；
     // 改为只把落点所在像素按满覆盖填充，沿笔迹连续落点即可画出连续细线。
@@ -112,15 +120,22 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
     const int centerY = static_cast<int>(std::floor(y));
     float alpha = std::clamp(brush.OpacityAt(pressure) * brush.color.a, 0.0f, 1.0f);
     // 稀释按比例压低这一笔的覆盖度，底下的纸色会更多地透出来。
-    alpha *= 1.0f - std::clamp(brush.dilution, 0.0f, 1.0f) * 0.7f;
+    // 二值笔不吃稀释：面板不给这一行，掩码也只有两档，再压覆盖度只会让它变成柔边。
+    if (!brush.binary)
+    {
+        alpha *= 1.0f - std::clamp(brush.dilution, 0.0f, 1.0f) * 0.7f;
+    }
     if (alpha <= 0.0f)
     {
         return;
     }
 
+    // 二值笔不调制纹理：面板没有笔尖/纸纹这两行，硬掩码也没有可调的
+    // 灰阶来承载纹理，强行相乘只会把"满值"打成一片噪点。
     const float tipStrength =
-        (tip != nullptr && !tip->Empty()) ? std::clamp(brush.tipTexture, 0.0f, 1.0f) : 0.0f;
-    const float paperStrength = (paper != nullptr && !paper->Empty())
+        (!brush.binary && tip != nullptr && !tip->Empty()) ? std::clamp(brush.tipTexture, 0.0f, 1.0f)
+                                                           : 0.0f;
+    const float paperStrength = (!brush.binary && paper != nullptr && !paper->Empty())
                                     ? std::clamp(brush.paperTexture, 0.0f, 1.0f)
                                     : 0.0f;
     // 笔尖局部坐标：把 [-radius, radius] 映射到纹理的 [0,1]。
@@ -145,7 +160,8 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
 
     // 混色：取色来源是落笔前的整层备份，避免把这一笔自己刚画上的颜色又取回来；
     // 色延伸决定取到的那份颜色在整笔中保留多久，1 为一直沿用起笔颜色。
-    if (pickup != nullptr)
+    // 二值笔两种都不做：面板不列这两行，它的笔迹是单一实色。
+    if (pickup != nullptr && !brush.binary)
     {
         const float mixing = std::clamp(brush.mixing, 0.0f, 1.0f);
         const float extend = std::clamp(brush.colorExtend, 0.0f, 1.0f);
@@ -198,7 +214,10 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
                 {
                     continue;
                 }
-                coverage = 1.0f - SmoothStep(inner, radius, distance);
+                // 二值笔：圆内一律满值（圆外上面已经跳过），中间没有过渡带。
+                // 这就是"二值"的全部技术含义——边缘既无抗锯齿也无柔边。
+                coverage = brush.binary ? 1.0f
+                                        : 1.0f - SmoothStep(inner, radius, distance);
             }
             // 纹理只调制覆盖度：笔尖纹理给出笔毛疏密，纸纹给出画布颗粒，
             // 两者都按"1 为无影响"做插值，强度为 0 时结果与纯色圆点完全一致。

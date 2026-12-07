@@ -45,6 +45,8 @@ const std::array<ToolFactory, static_cast<size_t>(kToolCount)> kToolFactories = 
     []() -> std::unique_ptr<Tool> { return std::make_unique<PolylineTool>(); },                  // 折线
     // 喷枪按下同样是一笔，喷雾的颗粒与持续落色由宿主的笔画状态机处理。
     []() -> std::unique_ptr<Tool> { return std::make_unique<StrokeTool>(); },                    // 喷枪
+    // 二值笔也只换落笔算子（硬掩码、整像素落点、固定间距），命中与拖动与画笔一致。
+    []() -> std::unique_ptr<Tool> { return std::make_unique<StrokeTool>(); },                    // 二值笔
 };
 
 static_assert(std::size(kToolFactories) == static_cast<size_t>(kToolCount),
