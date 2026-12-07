@@ -34,29 +34,15 @@ namespace app
 {
 namespace
 {
-// 喷枪参数：按住期间每 16ms 补一簇颗粒，颗粒半径与单颗不透明度都相对当前笔刷设置。
-constexpr uint32_t kAirbrushIntervalMs = 16;
-constexpr int kAirbrushTickParticles = 12;
-constexpr int kAirbrushPressParticles = 24;
-constexpr float kAirbrushParticleScale = 0.09f;
-constexpr float kAirbrushParticleAlpha = 0.20f;
-constexpr float kAirbrushSpread = 0.92f;
 // 抖动修正的"短绳"：平滑点最多落后指针这么多屏幕 DIP，
 // 快速拖动时笔迹不会整段落在圆圈后面等松手才补上。
 constexpr float kStabilizerLeashDips = 24.0f;
 
-// xorshift32：喷枪只要"看起来随机"的散点，不参与任何可复现逻辑。
-uint32_t NextRandom(uint32_t& state) noexcept
+// 本次落笔实际生效的抖动修正强度。抖动修正是笔刷参数里的一行，
+// 工具的参数表里没列这一行就不该生效——喷枪跟手落点，不做平滑。
+float StrokeStabilizer(const ToolState& state, float level) noexcept
 {
-    state ^= state << 13;
-    state ^= state >> 17;
-    state ^= state << 5;
-    return state;
-}
-
-float RandomUnit(uint32_t& state) noexcept
-{
-    return static_cast<float>(NextRandom(state) & 0x00FFFFFFu) / 16777215.0f;
+    return ToolUsesBrushSlot(state.activeTool, kSliderSlotStabilizer) ? level : 0.0f;
 }
 } // namespace
 
@@ -359,7 +345,6 @@ void Application::BeginStrokeAt(float documentX, float documentY, float pressure
 
     BeginToolSession(ToolSession::Stroke);
     m_strokeErase = m_state.activeTool == kToolEraser;
-    m_strokeAirbrush = m_state.activeTool == kToolAirbrush;
     m_strokeX = documentX;
     m_strokeY = documentY;
     m_strokePressure = std::clamp(pressure, 0.0f, 1.0f);
@@ -380,17 +365,10 @@ void Application::BeginStrokeAt(float documentX, float documentY, float pressure
         SLG_LOG_WARN("stroke backup failed: this stroke will not be undoable");
         m_strokeBackup.reset();
     }
-    if (m_strokeAirbrush)
-    {
-        // 按下先落一簇：短促一点也能留下可见的色斑，之后由计时器续喷。
-        SprayStrokeAt(documentX, documentY, kAirbrushPressParticles);
-        SyncAirbrushTimer();
-    }
-    else
-    {
-        pixels->Dab(m_strokeX, m_strokeY, m_brush, m_strokeErase, m_strokePressure, &m_brushTip,
-                    &m_paper, &m_pickup, m_strokeBackup.get(), CurrentSelection());
-    }
+    // 落笔：画笔、橡皮与喷枪走同一条路径，第一枚落点就压在按下的位置。
+    // 喷枪与之的区别只在参数（硬度 0 的柔边）与间距，不是另一套喷射逻辑。
+    pixels->Dab(m_strokeX, m_strokeY, m_brush, m_strokeErase, m_strokePressure, &m_brushTip,
+                &m_paper, &m_pickup, m_strokeBackup.get(), CurrentSelection());
     Invalidate();
 }
 
@@ -418,17 +396,13 @@ void Application::ContinueStrokeAt(float documentX, float documentY, float press
 
     // 抖动修正：等级越高跟随比例越小，笔迹分摊掉指针的抖动，
     // 代价是略微落后于指针，收笔时再由 EndStroke 补到真实终点。
+    // 喷枪的参数表里没有这一行，StrokeStabilizer 会给 0，落点就是指针位置。
+    const float stabilizer = StrokeStabilizer(m_state, m_stabilizerLevel);
     float targetX = documentX;
     float targetY = documentY;
-    if (m_strokeAirbrush)
+    if (stabilizer > 0.01f)
     {
-        // 喷枪不做抖动修正：喷口就是指针位置，颗粒再由计时器落下。
-        m_stabilizedX = documentX;
-        m_stabilizedY = documentY;
-    }
-    else if (m_stabilizerLevel > 0.01f)
-    {
-        const float follow = 1.0f / (1.0f + m_stabilizerLevel * 0.9f);
+        const float follow = 1.0f / (1.0f + stabilizer * 0.9f);
         m_stabilizedX += (documentX - m_stabilizedX) * follow;
         m_stabilizedY += (documentY - m_stabilizedY) * follow;
         // 平滑点不能被指针甩开太远：快速拖动时每来一个移动事件只追一小步，
@@ -456,15 +430,6 @@ void Application::ContinueStrokeAt(float documentX, float documentY, float press
         m_stabilizedY = documentY;
     }
 
-    if (m_strokeAirbrush)
-    {
-        // 喷雾不铺实线：只移动喷口，颗粒由计时器按节拍继续落下。
-        m_strokeX = targetX;
-        m_strokeY = targetY;
-        Invalidate();
-        return;
-    }
-
     // 新覆盖的区域同样先扩备份再落笔；笔迹没出旧范围时 GrowTo 直接返回。
     GrowStrokeBounds(m_strokeX, m_strokeY, targetX, targetY);
     if (paint::BitmapLayer* pixels = ActiveLayerPixels(); pixels != nullptr)
@@ -488,13 +453,8 @@ void Application::ContinueStrokeAt(float documentX, float documentY, float press
 
 void Application::GrowStrokeBounds(float fromX, float fromY, float toX, float toY)
 {
-    GrowStrokeBoundsWithReach(fromX, fromY, toX, toY, std::max(m_brush.radius, 0.5f) + 1.0f);
-}
-
-void Application::GrowStrokeBoundsWithReach(float fromX, float fromY, float toX, float toY,
-                                            float reach)
-{
     // 线段按笔刷间距铺满圆点，覆盖范围就是两端点各自扩张 reach 后的外接矩形。
+    const float reach = std::max(m_brush.radius, 0.5f) + 1.0f;
     const int left = std::clamp(static_cast<int>(std::floor(std::min(fromX, toX) - reach)), 0,
                                 m_document.Width());
     const int top = std::clamp(static_cast<int>(std::floor(std::min(fromY, toY) - reach)), 0,
@@ -522,69 +482,6 @@ void Application::GrowStrokeBoundsWithReach(float fromX, float fromY, float toX,
     m_strokeBottom = std::max(m_strokeBottom, bottom);
 }
 
-void Application::SprayStrokeAt(float documentX, float documentY, int particles)
-{
-    paint::BitmapLayer* pixels = ActiveLayerPixels();
-    if (pixels == nullptr || particles <= 0)
-    {
-        return;
-    }
-
-    // 颗粒沿用当前笔刷的颜色、混色、纹理与稀释，只把半径和单颗不透明度调小；
-    // 喷出来的颜色因此仍由属性面板那一套参数决定。
-    paint::Brush grain = m_brush;
-    grain.radius = std::clamp(m_brush.radius * kAirbrushParticleScale, 0.6f, 6.0f);
-    grain.opacity = m_brush.opacity * kAirbrushParticleAlpha;
-    grain.hardness = std::min(m_brush.hardness, 0.35f);
-    const float spread = std::max(m_brush.radius * kAirbrushSpread, 0.5f);
-
-    // 整块喷雾圆盘先记进覆盖范围，备份只扩一次；颗粒全部落在圆盘内。
-    GrowStrokeBoundsWithReach(documentX, documentY, documentX, documentY,
-                              spread + grain.radius + 1.0f);
-    if (m_strokeBackup != nullptr &&
-        !m_strokeBackup->GrowTo(m_strokeLeft, m_strokeTop, m_strokeRight, m_strokeBottom,
-                                *pixels))
-    {
-        SLG_LOG_WARN("airbrush backup grow failed: this stroke will not be undoable");
-        m_strokeBackup.reset();
-    }
-
-    for (int index = 0; index < particles; ++index)
-    {
-        // 极坐标取点：sqrt 让颗粒在圆盘内均匀分布，而不是挤在圆心。
-        const float angle = RandomUnit(m_airbrushSeed) * 6.2831853f;
-        const float distance = spread * std::sqrt(RandomUnit(m_airbrushSeed));
-        const float x = documentX + std::cos(angle) * distance;
-        const float y = documentY + std::sin(angle) * distance;
-        pixels->Dab(x, y, grain, false, m_strokePressure, &m_brushTip, &m_paper, &m_pickup,
-                    m_strokeBackup.get(), CurrentSelection());
-    }
-}
-
-void Application::SprayStrokeTick()
-{
-    if (!m_strokeAirbrush || !ToolSessionActive(ToolSession::Stroke))
-    {
-        // 会话已被换工具或关文档结束：计时器自行退场，不留空转。
-        SyncAirbrushTimer();
-        return;
-    }
-    SprayStrokeAt(m_strokeX, m_strokeY, kAirbrushTickParticles);
-    Invalidate();
-}
-
-void Application::SyncAirbrushTimer()
-{
-    if (m_strokeAirbrush && ToolSessionActive(ToolSession::Stroke))
-    {
-        m_windowHost->SetTimer(ui::TimerId::Airbrush, kAirbrushIntervalMs);
-    }
-    else
-    {
-        m_windowHost->KillTimer(ui::TimerId::Airbrush);
-    }
-}
-
 void Application::EndStroke()
 {
     if (m_vectorErasing)
@@ -592,14 +489,9 @@ void Application::EndStroke()
         EndVectorErase();
         return;
     }
-    const bool airbrush = m_strokeAirbrush;
     EndToolSession(ToolSession::Stroke);
-    // 会话结束，喷雾计时器立刻退场；标志随后清掉。
-    SyncAirbrushTimer();
-    m_strokeAirbrush = false;
-
     // 抖动修正让笔迹停在平滑点，收笔时把剩下的一小段补到指针真实位置。
-    if (m_stabilizerLevel > 0.01f && !airbrush)
+    if (StrokeStabilizer(m_state, m_stabilizerLevel) > 0.01f)
     {
         const float dx = m_pointerX - m_strokeX;
         const float dy = m_pointerY - m_strokeY;
@@ -1270,7 +1162,8 @@ void Application::ApplyBrushSettings()
     // 属性面板改选中形状的粗细，用的都是同一条曲线与同一组端点。
     m_brush.radius = StrokeRadiusAt(m_state.brushSize);
     m_brush.opacity = std::clamp(m_state.brushOpacity, 0.05f, 1.0f);
-    m_brush.hardness = std::clamp(m_state.brushHardness, 0.0f, 1.0f);
+    // 硬度按工具取：喷枪是它自己那份（默认 0，柔边），其余工具用画笔的。
+    m_brush.hardness = std::clamp(m_state.HardnessSlot(), 0.0f, 1.0f);
     m_brush.color = m_state.brushColor;
     m_brush.pressureSize = std::clamp(m_state.brushPressureSize, 0.0f, 1.0f);
     m_brush.pressureOpacity = std::clamp(m_state.brushPressureOpacity, 0.0f, 1.0f);
@@ -1285,7 +1178,7 @@ void Application::ApplyBrushSettings()
     m_brush.colorExtend = std::clamp(m_state.brushColorExtend, 0.0f, 1.0f);
     m_state.brushRadius = m_brush.radius;
     m_state.brushOpacity = m_brush.opacity;
-    m_state.brushHardness = m_brush.hardness;
+    m_state.HardnessSlot() = m_brush.hardness;
     m_state.brushPressureSize = m_brush.pressureSize;
     m_state.brushPressureOpacity = m_brush.pressureOpacity;
     m_state.brushTipTexture = m_brush.tipTexture;

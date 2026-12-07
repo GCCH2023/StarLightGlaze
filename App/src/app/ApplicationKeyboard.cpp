@@ -432,7 +432,8 @@ bool Application::HandlePanelWidgetKey(const ui::KeyInput& in)
             value = &m_state.brushOpacity;
             break;
         case 2:
-            value = &m_state.brushHardness;
+            // 硬度按工具分开存：喷枪调的是它自己那份柔边程度。
+            value = &m_state.HardnessSlot();
             break;
         case 3:
             value = &m_state.brushPressureSize;

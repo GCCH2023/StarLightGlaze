@@ -402,6 +402,8 @@ void Application::SelectTool(int tool)
         EndShapeEdit();
     }
     m_state.activeTool = index;
+    // 硬度按工具分开存：换到喷枪要立刻套用它的那份柔边，否则第一笔会沿用画笔的硬度。
+    ApplyBrushSettings();
     // 属性面板只显示当前工具的笔刷参数；焦点留在被隐藏的滑杆或选项上，
     // 方向键和空格仍会改一个看不见的值，换工具时一并收回。
     const auto brushSlotVisible = [index](ui::WidgetId id)

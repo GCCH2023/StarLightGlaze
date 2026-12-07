@@ -247,9 +247,10 @@ void BitmapLayer::StrokeTo(float fromX, float fromY, float toX, float toY, const
         return;
     }
 
-    // 间距按低压后的实际半径取，压力很小时不会铺出一串重叠的大点。
+    // 间距按低压后的实际直径取，压力很小时不会铺出一串重叠的大点；
+    // 下限 0.5px 兜住极细笔尖，避免一段短线被切出成千上万个落点。
     const float radius = brush.RadiusAt(pressure);
-    const float spacing = std::max(radius * 0.25f, 0.75f);
+    const float spacing = std::max(std::clamp(brush.spacing, 0.01f, 1.0f) * radius * 2.0f, 0.5f);
     const float dx = toX - fromX;
     const float dy = toY - fromY;
     const float length = std::sqrt(dx * dx + dy * dy);

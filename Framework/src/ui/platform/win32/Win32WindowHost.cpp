@@ -36,8 +36,6 @@ UINT_PTR NativeTimer(TimerId timer)
         return 3;
     case TimerId::SelectionAnts:
         return 4;
-    case TimerId::Airbrush:
-        return 5;
     }
     return 0;
 }
@@ -1051,9 +1049,6 @@ intptr_t Win32WindowHost::Dispatch(uint32_t messageValue, uintptr_t wParamValue,
             return 0;
         case 4:
             delegate.OnTimer(TimerId::SelectionAnts);
-            return 0;
-        case 5:
-            delegate.OnTimer(TimerId::Airbrush);
             return 0;
         default:
             break;

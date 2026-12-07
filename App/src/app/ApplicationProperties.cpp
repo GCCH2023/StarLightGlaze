@@ -94,7 +94,7 @@ void Application::OnSliderEdit(ui::WidgetId id, float position)
         m_state.brushOpacity = t;
         break;
     case 2:
-        m_state.brushHardness = t;
+        m_state.HardnessSlot() = t;
         break;
     case 3:
         m_state.brushPressureSize = t;

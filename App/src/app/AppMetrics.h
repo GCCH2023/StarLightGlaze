@@ -59,6 +59,9 @@ inline constexpr const wchar_t* kSliderLabels[kSliderCount] = {
     L"大小", L"不透明度", L"硬度", L"笔压大小", L"笔压透明", L"笔压曲线", L"抖动修正",
     L"笔尖纹理", L"纸纹", L"混色", L"稀释", L"色延伸", L"容差"
 };
+// 落笔时要单独问一句的槽位：抖动修正在有的工具上不生效（喷枪跟手落点）。
+inline constexpr int kSliderSlotStabilizer = 6;
+static_assert(kSliderLabels[kSliderSlotStabilizer] == std::wstring_view(L"抖动修正"));
 // 形状编辑的「形状」分节：选中对象的描边粗细、曲线平滑度、圆角、挤出厚度与颜色。
 inline constexpr const wchar_t* kShapeSizeLabel = L"描边粗细";
 inline constexpr const wchar_t* kShapeSmoothLabel = L"平滑度";

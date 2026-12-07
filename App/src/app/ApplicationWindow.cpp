@@ -320,9 +320,6 @@ void Application::OnTimer(ui::TimerId timer)
     case ui::TimerId::SelectionAnts:
         AdvanceSelectionAnts();
         break;
-    case ui::TimerId::Airbrush:
-        SprayStrokeTick();
-        break;
     }
 }
 

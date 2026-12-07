@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/ColorModel.h"
+#include "app/Tools.h"
 #include "app/WidgetIds.h"
 #include "gfx/Types.h"
 #include "ui/Selection.h"
@@ -28,6 +29,10 @@ struct ToolState
     float brushRadius = 16.0f;
     float brushOpacity = 1.0f;
     float brushHardness = 0.7f;
+    // 喷枪自己的硬度：每个工具各存一份参数，喷枪的默认值是 0——
+    // 圆心到边缘一路衰减，没有硬核，笔迹因此是柔边的一层层叠色而不是实心线。
+    // 与画笔的硬度互不影响，面板、快捷键与落笔统一经 HardnessSlot() 取。
+    float airbrushHardness = 0.0f;
     // 笔压影响量 [0,1]；曲线存滑杆位置 [0,1]，落笔时再映射成指数。
     float brushPressureSize = 0.8f;
     float brushPressureOpacity = 0.5f;
@@ -81,6 +86,18 @@ struct ToolState
     // 来自 HSV 时（拖滑轨、拖色轮）由调用方直接写三个分量，不走这里。
     // 实现在 ColorModel.cpp：换算函数只在那边。
     void SyncColorHsvFromRgb();
+
+    // 当前工具生效的硬度槽位。喷枪与画笔的柔边程度本就该各记一份，
+    // 其余工具沿用画笔的那一份，免得为一个容差之类的参数再开一套存储。
+    float& HardnessSlot() noexcept
+    {
+        return activeTool == kToolAirbrush ? airbrushHardness : brushHardness;
+    }
+
+    float HardnessSlot() const noexcept
+    {
+        return activeTool == kToolAirbrush ? airbrushHardness : brushHardness;
+    }
 };
 
 } // namespace app

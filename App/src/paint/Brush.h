@@ -17,6 +17,10 @@ struct Brush
 {
     float radius = 16.0f;
     float hardness = 0.7f;
+    // 笔迹间距系数：相邻两个落点的距离 = 系数 × 直径（不含笔压缩小的那一份）。
+    // 0.15 为默认系数，喷枪与画笔共用，
+    // 喷枪按这套间距连续落点，颜色因此是一层层叠上去的，不是一颗颗撒出来的。
+    float spacing = 0.15f;
     float opacity = 1.0f;
     float pressureSize = 0.8f;
     float pressureOpacity = 0.5f;

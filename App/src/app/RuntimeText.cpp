@@ -155,7 +155,7 @@ void UpdateRuntimeText(const RuntimeTextContext& context, EditorText& out)
     out.sliderValues = {
         std::format(L"{} px", std::lround(state.brushRadius * 2.0f)),
         std::format(L"{:.0f}%", static_cast<double>(state.brushOpacity) * 100.0),
-        std::format(L"{:.0f}%", static_cast<double>(state.brushHardness) * 100.0),
+        std::format(L"{:.0f}%", static_cast<double>(state.HardnessSlot()) * 100.0),
         std::format(L"{:.0f}%", static_cast<double>(state.brushPressureSize) * 100.0),
         std::format(L"{:.0f}%", static_cast<double>(state.brushPressureOpacity) * 100.0),
         std::format(L"×{:.2f}", static_cast<double>(context.brush.pressureCurve)),
@@ -170,7 +170,7 @@ void UpdateRuntimeText(const RuntimeTextContext& context, EditorText& out)
     out.sliderPositions = {
         state.brushSize,
         state.brushOpacity,
-        state.brushHardness,
+        state.HardnessSlot(),
         state.brushPressureSize,
         state.brushPressureOpacity,
         state.brushPressureCurve,

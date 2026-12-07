@@ -30,7 +30,7 @@ inline constexpr int kEraserRows[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 10 };
 inline constexpr int kFillRows[] = { 12 };
 // 形状按当前笔刷参数描边：笔压与抖动只作用于手绘笔迹，不列出。
 inline constexpr int kShapeRows[] = { 0, 1, 2, 7, 8, 9, 10, 11 };
-// 喷枪按颗粒落色：不需要抖动修正，容差只属于填充类工具。
+// 喷枪与画笔共用落笔引擎，差别只在参数默认值与柔边：没有抖动修正，容差只属于填充类工具。
 inline constexpr int kAirbrushRows[] = { 0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11 };
 
 // 属性面板第一节的标题。多数工具叫「笔刷」，只有真正换了一套参数的才另起名字。
@@ -167,6 +167,24 @@ inline constexpr BrushRowList BrushRowsForTool(int tool) noexcept
 inline constexpr const wchar_t* ToolSectionTitleForTool(int tool) noexcept
 {
     return tool >= 0 && tool < kToolCount ? kTools[tool].section : kBrushSectionTitle;
+}
+
+// 工具是否真的用某个笔刷参数槽位。参数行里没列出来的槽位不只是不显示，
+// 落笔时也不能生效——否则面板上藏起来的数值会悄悄改变笔迹。
+inline constexpr bool ToolUsesBrushSlot(int tool, int slot) noexcept
+{
+    if (tool < 0 || tool >= kToolCount)
+    {
+        return false;
+    }
+    for (const int used : kTools[tool].rows)
+    {
+        if (used == slot)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 inline constexpr ui::Glyph GlyphForTool(int tool) noexcept
