@@ -848,7 +848,7 @@ void Application::ReloadLayerTiles(const app::LayerItem& layer)
                              right, bottom);
                 continue;
             }
-            texture->UpdateOffset(
+            texture->UpdateOffsetPremultiplied(
                 m_uiHost.D3D().Context(), pixels.Pixels(), pixels.RowPitch(),
                 { 0.0f, 0.0f, static_cast<float>(right - left),
                   static_cast<float>(bottom - top) },
@@ -954,7 +954,7 @@ void Application::UpdateLayerTiles(const app::LayerItem& layer)
                 const int regionTop = std::max(top, tileTop);
                 const int regionRight = std::min(right, tileRight);
                 const int regionBottom = std::min(bottom, tileBottom);
-                known->second->UpdateOffset(
+                known->second->UpdateOffsetPremultiplied(
                     m_uiHost.D3D().Context(), pixels.Pixels(), pixels.RowPitch(),
                     { static_cast<float>(regionLeft - tileLeft),
                       static_cast<float>(regionTop - tileTop),
@@ -979,7 +979,7 @@ void Application::UpdateLayerTiles(const app::LayerItem& layer)
                              tileTop, tileRight, tileBottom);
                 continue;
             }
-            texture->UpdateOffset(
+            texture->UpdateOffsetPremultiplied(
                 m_uiHost.D3D().Context(), pixels.Pixels(), pixels.RowPitch(),
                 { 0.0f, 0.0f, static_cast<float>(tileRight - tileLeft),
                   static_cast<float>(tileBottom - tileTop) },
@@ -1112,8 +1112,9 @@ void Application::DrawLayerTiles(const app::LayerItem& layer, float opacity)
         uv.v[2] = localV(cornerY[bl]);
         uv.v[3] = localV(cornerY[br]);
 
-        m_uiHost.Renderer().DrawImageQuadCorners({ minX, minY, maxX, maxY },
-                                  uv, { 1.0f, 1.0f, 1.0f, opacity }, texture->View());
+        m_uiHost.Renderer().DrawImageQuadCornersPremultiplied(
+            { minX, minY, maxX, maxY }, uv, { opacity, opacity, opacity, opacity },
+            texture->View());
     }
 }
 
@@ -1341,8 +1342,9 @@ gfx::Texture2D* Application::CompositeTexture()
     }
     if (!upload.IsEmpty() && !m_compositeImage.pixels.empty())
     {
-        m_compositeTexture->Update(m_uiHost.D3D().Context(), m_compositeImage.pixels.data(),
-                                   width * 4, upload);
+        m_compositeTexture->UpdatePremultiplied(m_uiHost.D3D().Context(),
+                                                m_compositeImage.pixels.data(), width * 4,
+                                                upload);
     }
     return m_compositeTexture.get();
 }

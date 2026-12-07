@@ -29,6 +29,12 @@ public:
     // 瓦片纹理只覆盖文档的一角，纹理坐标与文档坐标不再重合。
     void UpdateOffset(ID3D11DeviceContext* context, const void* pixels, uint32_t rowPitch,
                       const Rect& region, int sourceLeft, int sourceTop);
+    // 直通 alpha 像素在上传前预乘，避免画布缩放/高 DPI 采样时透明黑渗进边缘。
+    void UpdatePremultiplied(ID3D11DeviceContext* context, const void* pixels, uint32_t rowPitch,
+                             const Rect& region);
+    void UpdateOffsetPremultiplied(ID3D11DeviceContext* context, const void* pixels,
+                                   uint32_t rowPitch, const Rect& region, int sourceLeft,
+                                   int sourceTop);
 
     ID3D11ShaderResourceView* View() const noexcept { return m_view.Get(); }
     bool IsReady() const noexcept { return m_texture != nullptr; }

@@ -71,6 +71,13 @@ public:
     // 逐角 UV，用于 90° 旋转或镜像的贴图（四角 UV 不在一个矩形里）。
     void DrawImageQuadCorners(const Rect& destination, const QuadUv& uv, const Color& color,
                               ID3D11ShaderResourceView* texture);
+    // 预乘 alpha 纹理：color 的 RGB 需与 A 相同（通常都传不透明度），
+    // 这样双线性采样与 ONE / INV_SRC_ALPHA 混合都不会在边缘渗出黑色。
+    void DrawImageQuadPremultiplied(const Rect& destination, const Rect& uv, const Color& color,
+                                    ID3D11ShaderResourceView* texture);
+    void DrawImageQuadCornersPremultiplied(const Rect& destination, const QuadUv& uv,
+                                           const Color& color,
+                                           ID3D11ShaderResourceView* texture);
 
 private:
     struct RectInstance
@@ -128,6 +135,8 @@ private:
     {
         Mask,
         Color,
+        // 纹理已是预乘 alpha，混合时源颜色不再乘一次 alpha。
+        ColorPremultiplied,
         // 顶点色直出，不采样纹理（四角渐变用）。
         Solid
     };
@@ -181,6 +190,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_textBuffer;
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> m_rasterizerState;
     Microsoft::WRL::ComPtr<ID3D11BlendState> m_blendState;
+    Microsoft::WRL::ComPtr<ID3D11BlendState> m_premultipliedBlendState;
     Microsoft::WRL::ComPtr<ID3D11SamplerState> m_linearClampSampler;
 
     uint32_t m_rectCapacity = 0;

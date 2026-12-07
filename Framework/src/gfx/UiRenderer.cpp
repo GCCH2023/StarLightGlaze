@@ -281,6 +281,7 @@ void UiRenderer::Shutdown() noexcept
     m_height = 0;
 
     m_linearClampSampler.Reset();
+    m_premultipliedBlendState.Reset();
     m_blendState.Reset();
     m_rasterizerState.Reset();
     m_rectBuffer.Reset();
@@ -463,6 +464,16 @@ bool UiRenderer::CreateStates()
         return false;
     }
 
+    // 预乘 alpha 纹理：颜色分量已经乘过 alpha，混合时直接用 ONE。
+    blendDesc.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
+    hr = m_device->CreateBlendState(&blendDesc, &m_premultipliedBlendState);
+    if (FAILED(hr))
+    {
+        SLG_LOG_ERROR("UiRenderer: premultiplied blend state failed (0x{:08X})",
+                      static_cast<unsigned>(hr));
+        return false;
+    }
+
     D3D11_SAMPLER_DESC samplerDesc{};
     samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
     samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
@@ -566,7 +577,8 @@ void UiRenderer::EndFrame()
     m_context->PSSetConstantBuffers(0, 1, &viewportBuffer);
     ID3D11SamplerState* sampler = m_linearClampSampler.Get();
     m_context->PSSetSamplers(0, 1, &sampler);
-    m_context->OMSetBlendState(m_blendState.Get(), nullptr, 0xFFFFFFFF);
+    ID3D11BlendState* activeBlendState = m_blendState.Get();
+    m_context->OMSetBlendState(activeBlendState, nullptr, 0xFFFFFFFF);
     m_context->RSSetState(m_rasterizerState.Get());
     m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
@@ -590,6 +602,15 @@ void UiRenderer::EndFrame()
             continue;
         }
         m_context->RSSetScissorRects(1, &scissor);
+
+        ID3D11BlendState* commandBlendState =
+            command.mode == TextureMode::ColorPremultiplied ? m_premultipliedBlendState.Get()
+                                                            : m_blendState.Get();
+        if (commandBlendState != activeBlendState)
+        {
+            m_context->OMSetBlendState(commandBlendState, nullptr, 0xFFFFFFFF);
+            activeBlendState = commandBlendState;
+        }
 
         if (command.kind == CommandKind::Rects)
         {
@@ -630,7 +651,8 @@ void UiRenderer::EndFrame()
             m_context->IASetInputLayout(m_textInputLayout.Get());
             m_context->VSSetShader(m_textVertexShader.Get(), nullptr, 0);
             ID3D11PixelShader* pixelShader = m_textPixelShader.Get();
-            if (command.mode == TextureMode::Color)
+            if (command.mode == TextureMode::Color ||
+                command.mode == TextureMode::ColorPremultiplied)
             {
                 pixelShader = m_imagePixelShader.Get();
             }
@@ -739,6 +761,22 @@ void UiRenderer::DrawImageQuadCorners(const Rect& destination, const QuadUv& uv,
                                       ID3D11ShaderResourceView* texture)
 {
     PushTextureQuad(destination, uv, color, texture, TextureMode::Color);
+}
+
+void UiRenderer::DrawImageQuadPremultiplied(const Rect& destination, const Rect& uv,
+                                            const Color& color,
+                                            ID3D11ShaderResourceView* texture)
+{
+    PushTextureQuad(destination, QuadUv{ { uv.left, uv.right, uv.left, uv.right },
+                                        { uv.top, uv.top, uv.bottom, uv.bottom } },
+                    color, texture, TextureMode::ColorPremultiplied);
+}
+
+void UiRenderer::DrawImageQuadCornersPremultiplied(const Rect& destination, const QuadUv& uv,
+                                                   const Color& color,
+                                                   ID3D11ShaderResourceView* texture)
+{
+    PushTextureQuad(destination, uv, color, texture, TextureMode::ColorPremultiplied);
 }
 
 void UiRenderer::FillGradientQuad(const Rect& rect, const Color& topLeft, const Color& topRight,

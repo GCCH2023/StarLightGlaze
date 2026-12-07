@@ -773,8 +773,8 @@ void Application::PaintNavigatorThumbnail(gfx::UiRenderer& renderer, const gfx::
         // 合成路径下逐层缩略图无法还原混合模式，直接画整幅合成结果。
         if (m_compositeTexture != nullptr && m_compositeTexture->IsReady())
         {
-            renderer.DrawImageQuadCorners(content, uv, { 1.0f, 1.0f, 1.0f, 1.0f },
-                                          m_compositeTexture->View());
+            renderer.DrawImageQuadCornersPremultiplied(content, uv, { 1.0f, 1.0f, 1.0f, 1.0f },
+                                                       m_compositeTexture->View());
         }
     }
     else
@@ -965,8 +965,8 @@ void Application::DrawCanvasView()
         gfx::Texture2D* texture = CompositeTexture();
         if (texture != nullptr && texture->IsReady())
         {
-            m_uiHost.Renderer().DrawImageQuadCorners(document, documentUv, { 1.0f, 1.0f, 1.0f, 1.0f },
-                                      texture->View());
+            m_uiHost.Renderer().DrawImageQuadCornersPremultiplied(
+                document, documentUv, { 1.0f, 1.0f, 1.0f, 1.0f }, texture->View());
         }
     }
     else
