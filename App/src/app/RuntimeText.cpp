@@ -182,7 +182,7 @@ void UpdateRuntimeText(const RuntimeTextContext& context, EditorText& out)
         state.brushDilution,
         state.brushColorExtend,
         state.fillTolerance,
-        BrushSpacingToPosition(state.brushSpacing),
+        BrushSpacingToPosition(state.SpacingSlot()),
     };
 }
 

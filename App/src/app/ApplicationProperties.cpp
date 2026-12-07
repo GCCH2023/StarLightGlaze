@@ -128,7 +128,8 @@ void Application::OnSliderEdit(ui::WidgetId id, float position)
         break;
     case app::kSliderSlotSpacing:
         // 位置映射到 1%~100%：滑杆左端不是 0，间距为 0 会让短线切出无穷多个落点。
-        m_state.brushSpacing = app::BrushSpacingFromPosition(t);
+        // 与硬度一样按工具写进各自的那份，喷枪调过的不影响画笔。
+        m_state.SpacingSlot() = app::BrushSpacingFromPosition(t);
         break;
     default:
         m_state.brushStabilizer = t;

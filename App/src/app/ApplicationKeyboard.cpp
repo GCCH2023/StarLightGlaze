@@ -426,8 +426,8 @@ bool Application::HandlePanelWidgetKey(const ui::KeyInput& in)
         {
             // 间距存的是比例而非滑杆位置：先按位置调整再换算回来，
             // Home/End 才会落在 1% 与 100%，而不是一个会被夹掉的 0%。
-            const float position = app::BrushSpacingToPosition(m_state.brushSpacing);
-            m_state.brushSpacing = app::BrushSpacingFromPosition(
+            const float position = app::BrushSpacingToPosition(m_state.SpacingSlot());
+            m_state.SpacingSlot() = app::BrushSpacingFromPosition(
                 ui::AdjustSliderValue(static_cast<unsigned>(key), position, shift));
             ApplyBrushSettings();
             Invalidate();

@@ -36,6 +36,9 @@ struct ToolState
     // 圆心到边缘一路衰减，没有硬核，笔迹因此是柔边的一层层叠色而不是实心线。
     // 与画笔的硬度互不影响，面板、快捷键与落笔统一经 HardnessSlot() 取。
     float airbrushHardness = 0.0f;
+    // 喷枪自己的间距：默认与画笔同为 15%，但各自记住——
+    // 喷枪常调大成颗粒、画笔常调小求实，来回换工具不该互相污染。
+    float airbrushSpacing = 0.15f;
     // 笔压影响量 [0,1]；曲线存滑杆位置 [0,1]，落笔时再映射成指数。
     float brushPressureSize = 0.8f;
     float brushPressureOpacity = 0.5f;
@@ -90,16 +93,39 @@ struct ToolState
     // 实现在 ColorModel.cpp：换算函数只在那边。
     void SyncColorHsvFromRgb();
 
+    // 按工具取参数槽：只给喷枪单开一份，其余工具共用画笔那份。
+    // 两个 Slot 都走这里，避免"哪个工具用哪份"的规则散成好几处。
+    float& PerToolSlot(float& shared, float& airbrushSlot) noexcept
+    {
+        return activeTool == kToolAirbrush ? airbrushSlot : shared;
+    }
+
+    const float& PerToolSlot(const float& shared, const float& airbrushSlot) const noexcept
+    {
+        return activeTool == kToolAirbrush ? airbrushSlot : shared;
+    }
+
     // 当前工具生效的硬度槽位。喷枪与画笔的柔边程度本就该各记一份，
     // 其余工具沿用画笔的那一份，免得为一个容差之类的参数再开一套存储。
     float& HardnessSlot() noexcept
     {
-        return activeTool == kToolAirbrush ? airbrushHardness : brushHardness;
+        return PerToolSlot(brushHardness, airbrushHardness);
     }
 
     float HardnessSlot() const noexcept
     {
-        return activeTool == kToolAirbrush ? airbrushHardness : brushHardness;
+        return PerToolSlot(brushHardness, airbrushHardness);
+    }
+
+    // 当前工具生效的间距槽位，与硬度同一套规则。
+    float& SpacingSlot() noexcept
+    {
+        return PerToolSlot(brushSpacing, airbrushSpacing);
+    }
+
+    float SpacingSlot() const noexcept
+    {
+        return PerToolSlot(brushSpacing, airbrushSpacing);
     }
 };
 

@@ -94,7 +94,10 @@ void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi&
     // 硬度按工具分开存：喷枪那份默认 0（柔边），与画笔各自记住。
     settings.Bind(L"tool.airbrush.hardness", state.airbrushHardness, kUnitMin, kUnitMax);
     // 间距只存比例本身（0.01~1），不存滑杆位置：换了映射函数也不会读错旧值。
+    // 与硬度同样分两份：喷枪调过的间距不该出现在画笔上。
     settings.Bind(L"tool.brush.spacing", state.brushSpacing, kBrushSpacingMin, kBrushSpacingMax);
+    settings.Bind(L"tool.airbrush.spacing", state.airbrushSpacing, kBrushSpacingMin,
+                  kBrushSpacingMax);
     settings.Bind(L"tool.brush.pressureSize", state.brushPressureSize, kUnitMin, kUnitMax);
     settings.Bind(L"tool.brush.pressureOpacity", state.brushPressureOpacity, kUnitMin, kUnitMax);
     settings.Bind(L"tool.brush.pressureCurve", state.brushPressureCurve, kUnitMin, kUnitMax);
