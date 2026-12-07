@@ -788,12 +788,15 @@ private:
     bool CanFilterActiveLayer() const;
     // 对当前图层整层提交一次后台滤镜；成功入队后由完成回调记像素历史。
     bool ApplyLayerFilter(const paint::FilterSettings& settings, std::wstring& error);
+    bool ApplyLayerFilter(const paint::FilterSettings& settings, FilterScope scope,
+                          std::wstring& error);
     // 反相没有参数，菜单点击后立即执行。
     void InvertActiveLayer();
     void ShowBrightnessContrastDialog();
     void ShowHueSaturationDialog();
     void ShowGaussianBlurDialog();
     void ShowOutlineDialog();
+    void ShowImageOutlineDialog();
     // 当前打开的滤镜对话框按表单值执行；失败时把原因写进摘要行并保留对话框。
     bool ApplyFilterDialog();
     void UpdateFilterSummary();

@@ -461,7 +461,8 @@ gfx::Color BackgroundColorDialogState::SwatchColor() const
     return BackgroundChoiceColor(background, color);
 }
 
-DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName)
+DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName,
+                            bool imageOutline)
 {
     switch (kind)
     {
@@ -481,6 +482,14 @@ DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName
                  { { L"取消", static_cast<int>(Command::DialogCancel), false },
                    { L"确定", static_cast<int>(Command::DialogConfirm), true } } };
     case FilterDialogKind::Outline:
+        if (imageOutline)
+        {
+            return { L"图像描边",
+                     { std::format(L"沿整幅图像内容添加描边，结果写入当前图层「{}」。",
+                                   layerName) },
+                     { { L"取消", static_cast<int>(Command::DialogCancel), false },
+                       { L"确定", static_cast<int>(Command::DialogConfirm), true } } };
+        }
         return { L"描边",
                  { std::format(L"沿当前图层「{}」的内容或选区边界添加描边。", layerName) },
                  { { L"取消", static_cast<int>(Command::DialogCancel), false },
@@ -499,8 +508,15 @@ void FilterDialogState::Begin(FilterDialogKind dialogKind)
 void FilterDialogState::Begin(FilterDialogKind dialogKind, const gfx::Color& foreground,
                               bool hasSelection)
 {
+    Begin(dialogKind, foreground, hasSelection, false);
+}
+
+void FilterDialogState::Begin(FilterDialogKind dialogKind, const gfx::Color& foreground,
+                              bool hasSelection, bool wholeImage)
+{
     kind = dialogKind;
     error.clear();
+    imageOutline = wholeImage;
     switch (kind)
     {
     case FilterDialogKind::BrightnessContrast:
@@ -617,9 +633,17 @@ std::vector<ui::DialogField> FilterDialogState::Fields()
     {
         ui::DialogField scope;
         scope.label = L"范围";
-        scope.choices = outlineHasSelection ? std::vector<std::wstring>{ L"选区边界", L"图层内容" }
-                                            : std::vector<std::wstring>{ L"图层内容" };
-        scope.choiceIndex = &outlineScope;
+        if (imageOutline)
+        {
+            scope.value = L"整幅图像";
+        }
+        else
+        {
+            scope.choices = outlineHasSelection
+                                ? std::vector<std::wstring>{ L"选区边界", L"图层内容" }
+                                : std::vector<std::wstring>{ L"图层内容" };
+            scope.choiceIndex = &outlineScope;
+        }
         fields.push_back(std::move(scope));
 
         fields.push_back(numericRow(L"宽度", &outlineWidth.Edit()));
@@ -667,13 +691,15 @@ bool FilterDialogState::FillSettings(paint::FilterSettings& settings) const
         return true;
     case FilterDialogKind::Outline:
         settings.kind = paint::FilterKind::Outline;
+        settings.outlineOnly = imageOutline;
         settings.outlineWidth = std::max(1, outlineWidth.Value());
         settings.outlinePosition = static_cast<paint::OutlinePosition>(
             std::clamp(outlinePosition, 0, 2));
         settings.outlineColor = outlineColor;
         settings.outlineColor.a *=
             static_cast<float>(std::clamp(outlineOpacity.Value(), 0, 100)) / 100.0f;
-        settings.outlineSelectionBoundary = outlineHasSelection && outlineScope == 0;
+        settings.outlineSelectionBoundary =
+            !imageOutline && outlineHasSelection && outlineScope == 0;
         return true;
     case FilterDialogKind::None:
         break;
@@ -703,8 +729,10 @@ std::wstring FilterDialogState::Summary(const std::wstring& layerName) const
         const wchar_t* position =
             kPositions[std::clamp(outlinePosition, 0, 2)];
         const wchar_t* scope =
-            outlineHasSelection && outlineScope == 0 ? L"选区边界" : L"图层内容";
-        return std::format(L"{}：{}，{}，宽度 {} 像素，{}%", layerName, scope, position,
+            imageOutline ? L"整幅图像"
+                         : (outlineHasSelection && outlineScope == 0 ? L"选区边界" : L"图层内容");
+        const std::wstring target = imageOutline ? std::wstring(L"图像") : layerName;
+        return std::format(L"{}：{}，{}，宽度 {} 像素，{}%", target, scope, position,
                            outlineWidth.Value(), outlineOpacity.Value());
     }
     case FilterDialogKind::None:

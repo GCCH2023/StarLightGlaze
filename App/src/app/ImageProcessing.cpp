@@ -4,6 +4,7 @@
 #include "paint/ImageTransform.h"
 
 #include <algorithm>
+#include <cmath>
 #include <new>
 #include <utility>
 
@@ -92,7 +93,8 @@ bool IsDocumentTaskStampCurrent(const Document& document, uint64_t generation,
 
 bool CaptureLayerFilter(const Document& document,
                         const std::shared_ptr<paint::SelectionMask>& selection,
-                        const paint::FilterSettings& settings, LayerFilterSnapshot& snapshot,
+                        const paint::FilterSettings& settings, FilterScope scope,
+                        const paint::ImageData* composite, LayerFilterSnapshot& snapshot,
                         std::wstring& error)
 {
     error.clear();
@@ -114,16 +116,40 @@ bool CaptureLayerFilter(const Document& document,
         return false;
     }
 
-    auto source = std::make_shared<paint::BitmapLayer>();
-    if (!source->CopyFrom(*layer.pixels))
+    auto before = std::make_shared<paint::BitmapLayer>();
+    if (!before->CopyFrom(*layer.pixels))
     {
         error = L"无法创建滤镜处理快照";
         return false;
     }
     snapshot.layerId = layer.id;
     snapshot.settings = settings;
-    snapshot.source = std::move(source);
+    snapshot.before = before;
     snapshot.selection = selection && !selection->Empty() ? selection : nullptr;
+
+    if (scope == FilterScope::ImageOutline)
+    {
+        if (composite == nullptr || composite->Empty() ||
+            composite->width != document.Width() || composite->height != document.Height())
+        {
+            error = L"图像没有可描边的可见内容";
+            return false;
+        }
+        auto source = std::make_shared<paint::BitmapLayer>();
+        if (!source->Reset(composite->width, composite->height))
+        {
+            error = L"无法创建图像描边快照";
+            return false;
+        }
+        source->WriteArea(0, 0, composite->width, composite->height,
+                          composite->pixels.data());
+        snapshot.source = std::move(source);
+        snapshot.selection = nullptr;
+    }
+    else
+    {
+        snapshot.source = std::move(before);
+    }
     return true;
 }
 
@@ -134,8 +160,10 @@ bool ComputeLayerFilter(const LayerFilterSnapshot& snapshot,
     result.before.clear();
     result.after.clear();
     result.error.clear();
-    result.historyLabel =
-        snapshot.settings.kind == paint::FilterKind::Outline ? L"描边" : L"滤镜";
+    result.historyLabel = snapshot.settings.outlineOnly
+                              ? L"图像描边"
+                              : (snapshot.settings.kind == paint::FilterKind::Outline ? L"描边"
+                                                                                      : L"滤镜");
     if (!snapshot.source)
     {
         result.error = L"滤镜处理快照无效";
@@ -171,6 +199,72 @@ bool ComputeLayerFilter(const LayerFilterSnapshot& snapshot,
         }
         reportFilter(1.0f);
 
+        if (snapshot.settings.outlineOnly)
+        {
+            const paint::BitmapLayer& beforeLayer =
+                snapshot.before ? *snapshot.before : *snapshot.source;
+            paint::BitmapLayer merged;
+            if (!merged.CopyFrom(beforeLayer))
+            {
+                result.error = L"无法创建图像描边合并缓冲";
+                return false;
+            }
+            const uint8_t* overlay = output.Pixels();
+            uint8_t* destination = merged.WritablePixels();
+            const int width = output.Width();
+            const int height = output.Height();
+            for (int y = 0; y < height; ++y)
+            {
+                token.ThrowIfCancellationRequested();
+                for (int x = 0; x < width; ++x)
+                {
+                    const size_t offset =
+                        (static_cast<size_t>(y) * static_cast<size_t>(width) +
+                         static_cast<size_t>(x)) *
+                        4;
+                    const float sourceAlpha =
+                        static_cast<float>(overlay[offset + 3]) / 255.0f;
+                    if (sourceAlpha <= 0.0f)
+                    {
+                        continue;
+                    }
+                    const float destinationAlpha =
+                        static_cast<float>(destination[offset + 3]) / 255.0f;
+                    const float outAlpha =
+                        sourceAlpha + destinationAlpha * (1.0f - sourceAlpha);
+                    if (outAlpha <= 0.0001f)
+                    {
+                        destination[offset + 0] = 0;
+                        destination[offset + 1] = 0;
+                        destination[offset + 2] = 0;
+                        destination[offset + 3] = 0;
+                        continue;
+                    }
+                    for (int channel = 0; channel < 3; ++channel)
+                    {
+                        const float value =
+                            (static_cast<float>(overlay[offset + channel]) * sourceAlpha +
+                             static_cast<float>(destination[offset + channel]) *
+                                 destinationAlpha * (1.0f - sourceAlpha)) /
+                            outAlpha;
+                        destination[offset + channel] = static_cast<uint8_t>(
+                            std::lround(std::clamp(value, 0.0f, 255.0f)));
+                    }
+                    destination[offset + 3] = static_cast<uint8_t>(
+                        std::lround(std::clamp(outAlpha * 255.0f, 0.0f, 255.0f)));
+                }
+                report(MapProgress(0.8f, 0.95f,
+                                   static_cast<float>(y + 1) / static_cast<float>(height)));
+            }
+            report(0.95f);
+            result.before = beforeLayer.ReadArea(0, 0, beforeLayer.Width(),
+                                                 beforeLayer.Height());
+            token.ThrowIfCancellationRequested();
+            result.after = merged.ReadArea(0, 0, merged.Width(), merged.Height());
+            report(1.0f);
+            return true;
+        }
+
         uint8_t* target = output.WritablePixels();
         const uint8_t* source = snapshot.source->Pixels();
         // 描边自己决定选区边界与外侧范围，不能再按选区把结果裁回原图。
@@ -198,8 +292,10 @@ bool ComputeLayerFilter(const LayerFilterSnapshot& snapshot,
         }
 
         report(0.9f);
-        result.before = snapshot.source->ReadArea(0, 0, snapshot.source->Width(),
-                                                   snapshot.source->Height());
+        const paint::BitmapLayer& beforeLayer =
+            snapshot.before ? *snapshot.before : *snapshot.source;
+        result.before = beforeLayer.ReadArea(0, 0, beforeLayer.Width(),
+                                             beforeLayer.Height());
         token.ThrowIfCancellationRequested();
         report(0.95f);
         result.after = output.ReadArea(0, 0, output.Width(), output.Height());

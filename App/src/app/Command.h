@@ -145,7 +145,9 @@ enum class Command : int
     OpenRecent,
     // 沿当前图层内容或选区边界添加描边，结果写回当前图层。
     // 放在末尾，避免新增命令改变已有命令的整数 id 与已保存的快捷键绑定。
-    LayerOutline
+    LayerOutline,
+    // 以整幅可见图像为轮廓添加描边，结果写入当前图层。
+    ImageOutline
 };
 
 struct CommandInfo

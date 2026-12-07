@@ -544,7 +544,16 @@ bool ApplyOutline(const BitmapLayer& source, const SelectionMask* selection,
                   const core::TaskProgressCallback& progress)
 {
     token.ThrowIfCancellationRequested();
-    if (!out.CopyFrom(source))
+    if (settings.outlineOnly)
+    {
+        // 图像描边只需要描边像素，其余区域保持透明，之后合并进当前图层。
+        if (!out.Reset(source.Width(), source.Height()))
+        {
+            return false;
+        }
+        out.Clear();
+    }
+    else if (!out.CopyFrom(source))
     {
         return false;
     }

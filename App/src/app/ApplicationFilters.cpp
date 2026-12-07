@@ -34,7 +34,18 @@ bool Application::CanFilterActiveLayer() const
 
 bool Application::ApplyLayerFilter(const paint::FilterSettings& settings, std::wstring& error)
 {
+    return ApplyLayerFilter(settings, FilterScope::ActiveLayer, error);
+}
+
+bool Application::ApplyLayerFilter(const paint::FilterSettings& settings, FilterScope scope,
+                                   std::wstring& error)
+{
     error.clear();
+    paint::FilterSettings effective = settings;
+    if (scope == FilterScope::ImageOutline)
+    {
+        effective.outlineOnly = true;
+    }
     if (m_processingTask)
     {
         error = L"已有图像处理任务正在进行，请稍候";
@@ -77,11 +88,24 @@ bool Application::ApplyLayerFilter(const paint::FilterSettings& settings, std::w
 
     DocumentTaskStamp stamp;
     LayerFilterSnapshot snapshot;
+    paint::ImageData composite;
     try
     {
         CaptureDocumentTaskStamp(m_document, m_documentGeneration, m_contentRevision, m_selection,
                                  stamp);
-        if (!CaptureLayerFilter(m_document, m_selection, settings, snapshot, error))
+        if (scope == FilterScope::ImageOutline)
+        {
+            // “图像描边”以所有可见图层的合成结果为输入，描边本身写回当前图层。
+            composite = CompositeVisibleLayers();
+            if (composite.Empty())
+            {
+                error = L"图像没有可描边的可见内容";
+                return false;
+            }
+        }
+        if (!CaptureLayerFilter(m_document, m_selection, effective, scope,
+                                scope == FilterScope::ImageOutline ? &composite : nullptr,
+                                snapshot, error))
         {
             return false;
         }
@@ -115,7 +139,10 @@ bool Application::ApplyLayerFilter(const paint::FilterSettings& settings, std::w
         error = L"无法启动滤镜处理任务";
         return false;
     }
-    BeginProcessingTask(settings.kind == paint::FilterKind::Outline ? L"描边" : L"滤镜",
+    BeginProcessingTask(effective.outlineOnly
+                            ? L"图像描边"
+                            : (effective.kind == paint::FilterKind::Outline ? L"描边"
+                                                                           : L"滤镜"),
                         std::move(handle));
     return true;
 }
@@ -327,6 +354,35 @@ void Application::ShowOutlineDialog()
     SLG_LOG_INFO("dialog opened: outline");
 }
 
+void Application::ShowImageOutlineDialog()
+{
+    if (!m_windowHost->NativeWindow() || !CanFilterActiveLayer())
+    {
+        return;
+    }
+    CommitLayerRename();
+    CloseColorPicker();
+
+    const gfx::Rect windowBounds = m_windowHost->ClientBounds();
+
+    const std::wstring layerName =
+        ActiveLayerName(m_document.Layers(), m_document.ActiveLayer());
+    m_appUi.filter.Begin(FilterDialogKind::Outline, m_state.brushColor, false, true);
+    const DialogSpec spec = FilterDialogSpec(FilterDialogKind::Outline, layerName, true);
+    m_appUi.popups.Open(&m_appUi.dialog, [&]
+    {
+        m_appUi.dialog.Open(spec.title, spec.lines, spec.buttons, m_uiHost.DpiScale(),
+                            m_uiHost.ThemeRef(), m_uiHost.Text(), windowBounds,
+                            m_appUi.filter.Fields());
+    });
+    UpdateFilterSummary();
+    m_appUi.dialog.FocusField(kOutlineRowWidth);
+    m_appUi.filter.outlineWidth.Edit().SelectAll();
+    ResetTooltip();
+    Invalidate();
+    SLG_LOG_INFO("dialog opened: image outline");
+}
+
 void Application::UpdateFilterSummary()
 {
     int row = -1;
@@ -362,7 +418,9 @@ bool Application::ApplyFilterDialog()
 
     m_appUi.filter.error.clear();
     std::wstring error;
-    if (!ApplyLayerFilter(settings, error))
+    const FilterScope scope =
+        m_appUi.filter.imageOutline ? FilterScope::ImageOutline : FilterScope::ActiveLayer;
+    if (!ApplyLayerFilter(settings, scope, error))
     {
         m_appUi.filter.error = std::move(error);
         UpdateFilterSummary();

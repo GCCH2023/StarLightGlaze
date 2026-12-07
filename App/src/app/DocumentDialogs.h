@@ -227,6 +227,8 @@ namespace app
         int outlinePosition = 0;
         int outlineScope = 1;
         bool outlineHasSelection = false;
+        // true：图像描边（输入整幅可见图像，结果写回当前图层）；false：图层/选区描边。
+        bool imageOutline = false;
         gfx::Color outlineColor{ 0.0f, 0.0f, 0.0f, 1.0f };
         bool outlineColorPick = false;
         std::wstring error;
@@ -241,6 +243,8 @@ namespace app
         // 打开前清错误并丢弃该表单的历史。
         void Begin(FilterDialogKind dialogKind);
         void Begin(FilterDialogKind dialogKind, const gfx::Color& foreground, bool hasSelection);
+        void Begin(FilterDialogKind dialogKind, const gfx::Color& foreground, bool hasSelection,
+                   bool wholeImage);
         void Commit();
         void Reset();
         std::vector<ui::DialogField> Fields();
@@ -250,7 +254,8 @@ namespace app
         std::wstring Summary(const std::wstring& layerName) const;
     };
 
-    DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName);
+    DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName,
+                                bool imageOutline = false);
 
     // 当前打开的是哪一份文档表单；宿主据此决定提交与刷新哪一份摘要。
     enum class DocumentDialogKind

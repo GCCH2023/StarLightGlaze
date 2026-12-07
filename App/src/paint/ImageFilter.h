@@ -50,6 +50,8 @@ struct FilterSettings
     gfx::Color outlineColor{ 0.0f, 0.0f, 0.0f, 1.0f };
     // 有选区时：true 沿选区边界描边，false 沿图层内容边界描边。
     bool outlineSelectionBoundary = false;
+    // true 时只输出描边像素（背景透明），供“图像描边”合并进当前图层。
+    bool outlineOnly = false;
 };
 
 // 对整层应用滤镜，out 按 source 尺寸重新分配。分配失败返回 false，out 不可用。
