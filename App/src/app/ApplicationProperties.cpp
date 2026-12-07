@@ -126,6 +126,10 @@ void Application::OnSliderEdit(ui::WidgetId id, float position)
     case 12:
         m_state.fillTolerance = t;
         break;
+    case app::kSliderSlotSpacing:
+        // 位置映射到 1%~100%：滑杆左端不是 0，间距为 0 会让短线切出无穷多个落点。
+        m_state.brushSpacing = app::BrushSpacingFromPosition(t);
+        break;
     default:
         m_state.brushStabilizer = t;
         break;

@@ -23,7 +23,7 @@ namespace app
 // 决定顶栏菜单、属性滑块、图层列表的数量与上限。
 // 工具个数不在这里：它等于 Tools.h 里 kTools 的表长，加一个工具就是加一行。
 inline constexpr int kMenuCount = 8;
-inline constexpr int kSliderCount = 13;
+inline constexpr int kSliderCount = 14;
 // 数量必须落在 ui::widget 预留的 id 段内：加菜单/工具/滑块时先扩段，再改这里。
 static_assert(kMenuCount <= static_cast<int>(ui::kMenuButtonSlots), "菜单数量超出 id 段容量");
 static_assert(kToolCount <= static_cast<int>(app::widget::kToolSlots), "工具数量超出 id 段容量");
@@ -57,11 +57,31 @@ inline constexpr const wchar_t* kAppVersion = L"0.1.0";
 // ---- 属性面板 ----
 inline constexpr const wchar_t* kSliderLabels[kSliderCount] = {
     L"大小", L"不透明度", L"硬度", L"笔压大小", L"笔压透明", L"笔压曲线", L"抖动修正",
-    L"笔尖纹理", L"纸纹", L"混色", L"稀释", L"色延伸", L"容差"
+    L"笔尖纹理", L"纸纹", L"混色", L"稀释", L"色延伸", L"容差", L"间距"
 };
 // 落笔时要单独问一句的槽位：抖动修正在有的工具上不生效（喷枪跟手落点）。
 inline constexpr int kSliderSlotStabilizer = 6;
 static_assert(kSliderLabels[kSliderSlotStabilizer] == std::wstring_view(L"抖动修正"));
+// 笔刷间距：追加在末尾而不是插到硬度后面，避免既有槽位号整体后移把配置键弄错位；
+// 面板里显示在第几行由 Tools.h 的 rows 决定，与槽位号无关。
+inline constexpr int kSliderSlotSpacing = kBrushSlotSpacing;
+static_assert(kSliderLabels[kSliderSlotSpacing] == std::wstring_view(L"间距"));
+
+// 间距的取值域：相邻两个落点的距离占直径的比例，范围 1%~100%。
+// 滑杆位置与间距之间是线性映射，位置 0 对应下限而不是 0——间距为 0 会让一段线
+// 切出无穷多个落点。
+inline constexpr float kBrushSpacingMin = 0.01f;
+inline constexpr float kBrushSpacingMax = 1.0f;
+inline float BrushSpacingToPosition(float spacing) noexcept
+{
+    return std::clamp((spacing - kBrushSpacingMin) / (kBrushSpacingMax - kBrushSpacingMin),
+                      0.0f, 1.0f);
+}
+inline float BrushSpacingFromPosition(float position) noexcept
+{
+    return kBrushSpacingMin +
+           std::clamp(position, 0.0f, 1.0f) * (kBrushSpacingMax - kBrushSpacingMin);
+}
 // 形状编辑的「形状」分节：选中对象的描边粗细、曲线平滑度、圆角、挤出厚度与颜色。
 inline constexpr const wchar_t* kShapeSizeLabel = L"描边粗细";
 inline constexpr const wchar_t* kShapeSmoothLabel = L"平滑度";

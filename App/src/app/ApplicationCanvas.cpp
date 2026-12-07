@@ -1164,6 +1164,8 @@ void Application::ApplyBrushSettings()
     m_brush.opacity = std::clamp(m_state.brushOpacity, 0.05f, 1.0f);
     // 硬度按工具取：喷枪是它自己那份（默认 0，柔边），其余工具用画笔的。
     m_brush.hardness = std::clamp(m_state.HardnessSlot(), 0.0f, 1.0f);
+    // 间距是相邻落点的距离占直径的比例：Brush 里按直径换算，喷枪靠它把柔边叠出来。
+    m_brush.spacing = std::clamp(m_state.brushSpacing, kBrushSpacingMin, kBrushSpacingMax);
     m_brush.color = m_state.brushColor;
     m_brush.pressureSize = std::clamp(m_state.brushPressureSize, 0.0f, 1.0f);
     m_brush.pressureOpacity = std::clamp(m_state.brushPressureOpacity, 0.0f, 1.0f);
@@ -1179,6 +1181,7 @@ void Application::ApplyBrushSettings()
     m_state.brushRadius = m_brush.radius;
     m_state.brushOpacity = m_brush.opacity;
     m_state.HardnessSlot() = m_brush.hardness;
+    m_state.brushSpacing = m_brush.spacing;
     m_state.brushPressureSize = m_brush.pressureSize;
     m_state.brushPressureOpacity = m_brush.pressureOpacity;
     m_state.brushTipTexture = m_brush.tipTexture;

@@ -11,6 +11,10 @@
 namespace app
 {
 
+// 槽位号同时是 sliderValues/sliderPositions 的下标，也是面板能画几行的依据：
+// 滑块数超过面板容量时，多出来的行会被下面的容量检查悄悄丢掉，不留任何提示。
+static_assert(kSliderCount <= ui::kPropertySliderRows, "滑块槽位数超出属性面板行容量");
+
 ui::PropertyDocument BuildPropertyDocument(const PropertyDocumentContext& context)
 {
     const auto sliderRow = [](ui::WidgetId id, const wchar_t* label, std::wstring value,

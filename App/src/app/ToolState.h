@@ -29,6 +29,9 @@ struct ToolState
     float brushRadius = 16.0f;
     float brushOpacity = 1.0f;
     float brushHardness = 0.7f;
+    // 笔刷间距：相邻落点距离占直径的比例，0.15 为默认档。
+    // 喷枪靠它把柔边一层层叠上去：调大变成颗粒感，调小更实、落点更多。
+    float brushSpacing = 0.15f;
     // 喷枪自己的硬度：每个工具各存一份参数，喷枪的默认值是 0——
     // 圆心到边缘一路衰减，没有硬核，笔迹因此是柔边的一层层叠色而不是实心线。
     // 与画笔的硬度互不影响，面板、快捷键与落笔统一经 HardnessSlot() 取。

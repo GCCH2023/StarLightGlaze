@@ -422,6 +422,17 @@ bool Application::HandlePanelWidgetKey(const ui::KeyInput& in)
     {
         // Shift 进入细调步长，Home/End 直接到两端，方便不用鼠标微调。
         const bool shift = in.shift;
+        if (m_uiHost.Widgets().Focused() - app::widget::kSliderBase == app::kSliderSlotSpacing)
+        {
+            // 间距存的是比例而非滑杆位置：先按位置调整再换算回来，
+            // Home/End 才会落在 1% 与 100%，而不是一个会被夹掉的 0%。
+            const float position = app::BrushSpacingToPosition(m_state.brushSpacing);
+            m_state.brushSpacing = app::BrushSpacingFromPosition(
+                ui::AdjustSliderValue(static_cast<unsigned>(key), position, shift));
+            ApplyBrushSettings();
+            Invalidate();
+            return true;
+        }
         float* value = nullptr;
         switch (m_uiHost.Widgets().Focused() - app::widget::kSliderBase)
         {

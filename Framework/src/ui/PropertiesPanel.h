@@ -13,7 +13,7 @@ namespace ui
 {
 
 // 属性面板的滑块行容量。属于面板自身的布局，不再由控件层假设。
-inline constexpr int kPropertySliderRows = 13;
+inline constexpr int kPropertySliderRows = 14;
 
 // 一行的形态。面板按它决定行高、怎么画、算不算可拖动的滑杆；
 // 具体是哪个参数不在这里——那由 id 与文案表达，面板不解释它们的含义。

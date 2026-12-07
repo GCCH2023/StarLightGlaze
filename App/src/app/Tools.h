@@ -22,16 +22,20 @@ namespace app
 
 // 笔刷参数槽位表：下标与 AppMetrics.h 的 kSliderLabels 对应。
 // 每个工具只展示真正会用到的行，改了却不起作用的参数不再出现在面板里。
-inline constexpr int kBrushRowsAll[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+// 槽位号写在末尾是为了不打乱既有槽位与配置键的对应，行序只由这张表决定。
+// 「间距」的槽位号在这里定义、AppMetrics.h 的 kSliderSlotSpacing 引它：
+// AppMetrics.h 依赖 Tools.h，反过来引不了，只能让槽位号单向流动。
+inline constexpr int kBrushSlotSpacing = 13;
+inline constexpr int kBrushRowsAll[] = { 0, 1, 2, kBrushSlotSpacing, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
 // 橡皮不取色：混色与色延伸只改笔迹颜色，对擦除没有作用，因此不列出；
 // 稀释压低的是这一笔的覆盖度，擦除时同样生效，所以保留。
-inline constexpr int kEraserRows[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 10 };
+inline constexpr int kEraserRows[] = { 0, 1, 2, kBrushSlotSpacing, 3, 4, 5, 6, 7, 8, 10 };
 // 魔棒与油漆桶只用到颜色匹配范围，其余笔刷参数与它们无关。
 inline constexpr int kFillRows[] = { 12 };
 // 形状按当前笔刷参数描边：笔压与抖动只作用于手绘笔迹，不列出。
-inline constexpr int kShapeRows[] = { 0, 1, 2, 7, 8, 9, 10, 11 };
+inline constexpr int kShapeRows[] = { 0, 1, 2, kBrushSlotSpacing, 7, 8, 9, 10, 11 };
 // 喷枪与画笔共用落笔引擎，差别只在参数默认值与柔边：没有抖动修正，容差只属于填充类工具。
-inline constexpr int kAirbrushRows[] = { 0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11 };
+inline constexpr int kAirbrushRows[] = { 0, 1, 2, kBrushSlotSpacing, 3, 4, 5, 7, 8, 9, 10, 11 };
 
 // 属性面板第一节的标题。多数工具叫「笔刷」，只有真正换了一套参数的才另起名字。
 inline constexpr const wchar_t* kBrushSectionTitle = L"笔刷";

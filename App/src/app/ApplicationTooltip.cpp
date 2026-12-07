@@ -77,6 +77,8 @@ std::wstring Application::TooltipText(ui::WidgetId id) const
         { app::widget::kSliderBase + 10, L"稀释：压低这一笔的不透明度" },
         { app::widget::kSliderBase + 11, L"色延伸：起笔颜色沿笔迹保留的程度" },
         { app::widget::kSliderBase + 12, L"容差：魔棒与油漆桶匹配颜色的范围" },
+        { app::widget::kSliderBase + app::kSliderSlotSpacing,
+          L"笔刷间距：相邻落点距离占直径的比例（小更实，大更颗粒）" },
         { app::widget::kCheckGrid, L"显示网格" },
         { app::widget::kComboBlend, L"图层混合模式" },
         { app::widget::kSliderLayerOpacity, L"图层不透明度" },
