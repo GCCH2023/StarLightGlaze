@@ -342,6 +342,11 @@ void Dialog::Draw(const WidgetDrawContext& context) const
             gfx::TextStyle valueStyle = theme.bodyStyle;
             valueStyle.color = theme.textPrimary;
             text.DrawTextLeft(renderer, m_fieldBounds[i], 0.0f, field.value, valueStyle);
+            // 信息行也可以只挂一个颜色块，例如描边颜色。
+            if (field.trailingSwatch && field.trailingChoices.empty())
+            {
+                DrawSwatch(renderer, i, theme);
+            }
         }
     }
 
@@ -559,7 +564,9 @@ const ui::TextField* Dialog::FocusedEdit() const
 
 void Dialog::FocusField(int index)
 {
-    if (index < 0 || index >= static_cast<int>(m_fields.size()) || m_fields[static_cast<size_t>(index)].IsInfo())
+    if (index < 0 || index >= static_cast<int>(m_fields.size()) ||
+        (m_fields[static_cast<size_t>(index)].IsInfo() &&
+         !m_fields[static_cast<size_t>(index)].trailingSwatch))
     {
         index = -1;
     }
@@ -600,7 +607,8 @@ void Dialog::CycleFocus(int direction)
     }
     const auto focusable = [this, fields](int index)
     {
-        return index >= fields || !m_fields[static_cast<size_t>(index)].IsInfo();
+        return index >= fields || !m_fields[static_cast<size_t>(index)].IsInfo() ||
+               m_fields[static_cast<size_t>(index)].trailingSwatch;
     };
     int index = m_focusedField >= 0
                     ? m_focusedField
@@ -1112,8 +1120,8 @@ int Dialog::HitTestField(float x, float y) const
     }
     for (size_t i = 0; i < m_fieldBounds.size(); ++i)
     {
-        // 只读信息行不参与聚焦。
-        if (m_fields[i].IsInfo())
+        // 只读信息行不参与聚焦；但挂了颜色块的只读行要能点到色块。
+        if (m_fields[i].IsInfo() && !m_fields[i].trailingSwatch)
         {
             continue;
         }
