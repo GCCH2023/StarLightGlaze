@@ -464,7 +464,7 @@ gfx::Color BackgroundColorDialogState::SwatchColor() const
 DialogSpec SettingsDialogSpec()
 {
     return { L"设置",
-             { L"这些选项只影响显示，对所有文档生效。" },
+             {},
              {
                  { L"取消", static_cast<int>(Command::DialogCancel), false },
                  { L"确定", static_cast<int>(Command::DialogConfirm), true },
