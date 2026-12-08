@@ -531,7 +531,7 @@ std::vector<ui::DialogPage> SettingsDialogState::Pages()
     view.fields.push_back(CheckboxRow(L"显示网格", &value.showGrid));
 
     ui::DialogField grid;
-    grid.label = L"网格大小";
+    grid.label = L"网格大小（文档像素）";
     grid.edit = &gridSize.Edit();
     grid.numeric = true;
     grid.slider = true;
