@@ -211,6 +211,8 @@ namespace app
         struct Values
         {
             bool showGrid = false;
+            // 常规网格间距，单位是文档像素。
+            int gridSize = 120;
             bool showPixelGrid = false;
             int pixelGridThreshold = 8;
             bool canvasFollowPanel = true;
@@ -227,8 +229,9 @@ namespace app
         static constexpr int kPageCount = 3;
 
         Values value;
-        // 阈值输入框：量程与配置持久化范围一致。
+        // 阈值与网格间距的输入框：量程与配置持久化范围一致。
         ui::NumberField pixelGridThreshold{ 2, 64 };
+        ui::NumberField gridSize{ 4, 1024 };
         // 上次停留的页签；跨开关保留，再次打开时回到该页。
         int page = 0;
         bool open = false;
@@ -244,6 +247,7 @@ namespace app
         void Reset();
         std::vector<ui::DialogPage> Pages();
         int PixelGridThreshold() const { return pixelGridThreshold.Value(); }
+        int GridSize() const { return gridSize.Value(); }
     };
 
     DialogSpec SettingsDialogSpec();

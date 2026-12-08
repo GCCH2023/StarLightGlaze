@@ -89,6 +89,7 @@ void Application::ShowSettingsDialog()
     // 打开时把当前有效状态拷进快照，之后对话框里的修改只作用于快照。
     SettingsDialogState::Values values;
     values.showGrid = m_state.showGrid;
+    values.gridSize = m_state.gridSize;
     values.showPixelGrid = m_state.showPixelGrid;
     values.pixelGridThreshold = m_state.pixelGridThreshold;
     values.canvasFollowPanel = m_canvasFollowPanel;
@@ -123,6 +124,7 @@ void Application::ApplySettingsDialog()
 
     const bool gridChanged = m_state.showGrid != value.showGrid;
     m_state.showGrid = value.showGrid;
+    m_state.gridSize = m_appUi.settings.GridSize();
     m_state.showPixelGrid = value.showPixelGrid;
     m_state.pixelGridThreshold = m_appUi.settings.PixelGridThreshold();
     m_canvasFollowPanel = value.canvasFollowPanel;

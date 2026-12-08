@@ -993,7 +993,8 @@ void Application::DrawCanvasView()
 
     if (m_state.showGrid)
     {
-        constexpr float kGridStep = 120.0f;
+        // 网格间距以文档像素为单位，由设置对话框配置；下限 1 避免死循环。
+        const float gridStep = static_cast<float>(std::max(1, m_state.gridSize));
         const float lineWidth = std::max(1.0f, scale);
         const gfx::Color gridColor = m_uiHost.ThemeRef().gridLine;
 
@@ -1018,13 +1019,13 @@ void Application::DrawCanvasView()
                               gridColor);
             }
         };
-        for (float docX = kGridStep; docX < static_cast<float>(m_document.Width());
-             docX += kGridStep)
+        for (float docX = gridStep; docX < static_cast<float>(m_document.Width());
+             docX += gridStep)
         {
             drawGridLine(docX, 0.0f, docX, static_cast<float>(m_document.Height()));
         }
-        for (float docY = kGridStep; docY < static_cast<float>(m_document.Height());
-             docY += kGridStep)
+        for (float docY = gridStep; docY < static_cast<float>(m_document.Height());
+             docY += gridStep)
         {
             drawGridLine(0.0f, docY, static_cast<float>(m_document.Width()), docY);
         }

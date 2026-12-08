@@ -75,6 +75,8 @@ struct EditorState final : ToolState
     float zoom = 1.0f;
 
     bool showGrid = false;
+    // 常规网格间距：以文档像素为单位，可在设置对话框里修改。
+    int gridSize = 120;
     // 逐像素网格：放大到单个像素足够大时显示，二值笔会自动启用。
     bool showPixelGrid = false;
     // 逐像素网格阈值：一个文档像素至少占多少屏幕像素才显示网格。

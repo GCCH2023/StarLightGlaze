@@ -474,15 +474,18 @@ DialogSpec SettingsDialogSpec()
 void SettingsDialogState::Begin(const Values& current)
 {
     value = current;
-    // 阈值输入框自带量程：越界值在这里就被夹回 2..64。
+    // 输入框自带量程：越界值在这里就被夹回各自范围。
     pixelGridThreshold.SetValue(current.pixelGridThreshold);
     pixelGridThreshold.Edit().ClearHistory();
+    gridSize.SetValue(current.gridSize);
+    gridSize.Edit().ClearHistory();
     open = true;
 }
 
 void SettingsDialogState::Commit()
 {
     pixelGridThreshold.Commit();
+    gridSize.Commit();
 }
 
 void SettingsDialogState::ResetDefaults()
@@ -490,6 +493,8 @@ void SettingsDialogState::ResetDefaults()
     value = Values{};
     pixelGridThreshold.SetValue(value.pixelGridThreshold);
     pixelGridThreshold.Edit().ClearHistory();
+    gridSize.SetValue(value.gridSize);
+    gridSize.Edit().ClearHistory();
 }
 
 void SettingsDialogState::ResetPanels()
@@ -524,6 +529,16 @@ std::vector<ui::DialogPage> SettingsDialogState::Pages()
     ui::DialogPage view;
     view.label = L"视图";
     view.fields.push_back(CheckboxRow(L"显示网格", &value.showGrid));
+
+    ui::DialogField grid;
+    grid.label = L"网格大小";
+    grid.edit = &gridSize.Edit();
+    grid.numeric = true;
+    grid.slider = true;
+    grid.sliderMin = gridSize.Minimum();
+    grid.sliderMax = gridSize.Maximum();
+    view.fields.push_back(std::move(grid));
+
     view.fields.push_back(CheckboxRow(L"显示像素网格", &value.showPixelGrid));
 
     ui::DialogField threshold;
