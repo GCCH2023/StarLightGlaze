@@ -1764,6 +1764,37 @@ void Application::RequestNewDocument()
     ShowNewDocumentDialog();
 }
 
+void Application::RequestNewDocumentWithLastSettings()
+{
+    if (!m_windowHost->NativeWindow())
+    {
+        return;
+    }
+    // 这个入口只服务空白工作区；已有文档时仍走完整的新建对话框。
+    if (HasDocument())
+    {
+        RequestNewDocument();
+        return;
+    }
+    if (m_appUi.dialog.IsOpen() && m_appUi.pending.dialog == PendingDialog::None)
+    {
+        CloseDialog();
+    }
+    SettleDocumentEdits();
+
+    // 尺寸、分辨率跨会话记在文档默认值里，背景则跟着新建表单的持久化字段走。
+    const EditorState::DocumentDefaults& defaults = m_state.documentDefaults;
+    // 名称序号与新建对话框共用，避免一键新建出来的文档都叫同一个名字。
+    const std::wstring name = std::format(L"未命名 {}", ++m_appUi.newDoc.serial);
+    std::wstring error;
+    if (!CreateDocument(defaults.width, defaults.height, m_appUi.newDoc.SwatchColor(), name,
+                        defaults.resolution, defaults.resolutionUnit, nullptr,
+                        app::kInitialLayerCount, &error))
+    {
+        ShowFileError(error.empty() ? L"无法按上次设置创建图像" : error);
+    }
+}
+
 void Application::RequestOpenDocument()
 {
     if (!m_windowHost->NativeWindow())

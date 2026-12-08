@@ -227,7 +227,7 @@ private:
     void CenterCanvasDuringSplitterDrag();
     void ToggleCanvasFollowPanel();
     void DrawCanvasView();
-    // 空文档时的欢迎页：标题、新建/打开两个入口，以及最近打开的文件列表。
+    // 空文档时的欢迎页：标题、新建/按上次设置新建/打开三个入口，以及最近打开的文件列表。
     // 布局由 BuildWelcomeLayout 统一产出，绘制与命中读同一份矩形，
     // 不会出现"画在一处、点在另一处"。
     struct WelcomeLayout
@@ -236,6 +236,7 @@ private:
         gfx::Rect titleRect;
         gfx::Rect subtitleRect;
         gfx::Rect newAction;
+        gfx::Rect quickNewAction;
         gfx::Rect openAction;
         gfx::Rect sectionHeader;
         gfx::Rect emptyHint;
@@ -244,7 +245,7 @@ private:
     WelcomeLayout BuildWelcomeLayout() const;
     void DrawWelcomeScreen();
     bool HandleWelcomePrimaryClick(int x, int y);
-    // 悬停项编码：0 无，1 新建，2 打开，3+i 表示第 i 个最近文件。
+    // 悬停项编码：0 无，1 新建，2 按上次设置新建，3 打开，4+i 表示第 i 个最近文件。
     int WelcomeHoverAt(int x, int y) const;
     bool CanvasContains(int x, int y) const;
     bool HandlePenPointer(const ui::PenPointerInput& in);
@@ -921,6 +922,8 @@ private:
     // 关窗/切文档前把进行中的改名与文字编辑落定，避免确认框看不到最新改动。
     void SettleDocumentEdits();
     void RequestNewDocument();
+    // 空白工作区的一键新建：沿用上次新建的尺寸、分辨率与背景，不再弹表单。
+    void RequestNewDocumentWithLastSettings();
     void RequestOpenDocument();
     void RequestOpenRecent(std::wstring path);
     void RequestCloseWindow(bool continuing = false);
