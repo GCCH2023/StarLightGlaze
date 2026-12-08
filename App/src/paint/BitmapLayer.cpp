@@ -119,10 +119,10 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
     const bool subPixel = radius < 0.75f;
     const int centerX = static_cast<int>(std::floor(x));
     const int centerY = static_cast<int>(std::floor(y));
-    // 二值笔直接写前景色（含颜色自身的 alpha），不乘工具不透明度与笔压：
-    // 任何透明度调制都会在像素画里留下半透明像素，看起来就像被混过色。
+    // 二值笔的不透明度只认面板里的用户设置（含颜色自身 alpha），不乘笔压：
+    // 硬掩码配上笔压透明会在笔画内部留下深浅不一的像素，看起来像被柔化过。
     float alpha = brush.binary
-                      ? std::clamp(brush.color.a, 0.0f, 1.0f)
+                      ? std::clamp(brush.opacity * brush.color.a, 0.0f, 1.0f)
                       : std::clamp(brush.OpacityAt(pressure) * brush.color.a, 0.0f, 1.0f);
     // 稀释按比例压低这一笔的覆盖度，底下的纸色会更多地透出来。
     // 二值笔不吃稀释：面板不给这一行，掩码也只有两档，再压覆盖度只会让它变成柔边。
@@ -226,22 +226,12 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
             }
             if (brush.binary && !erase)
             {
-                // 像素画的要求：盖到的像素直接写成前景色，不与原有内容做任何合成。
-                // 选区也按硬阈值取舍，避免选区边缘引入半透明像素。
+                // 像素画的要求：圆内像素整块落色，选区也按硬阈值取舍，
+                // 不做任何覆盖度渐变——边缘因此是清晰的像素台阶而不是柔边。
                 if (selection != nullptr && selection->At(px, py) < 128)
                 {
                     continue;
                 }
-                uint8_t* pixel = row + static_cast<size_t>(px) * 4;
-                pixel[0] = static_cast<uint8_t>(
-                    std::lround(std::clamp(source[0], 0.0f, 1.0f) * 255.0f));
-                pixel[1] = static_cast<uint8_t>(
-                    std::lround(std::clamp(source[1], 0.0f, 1.0f) * 255.0f));
-                pixel[2] = static_cast<uint8_t>(
-                    std::lround(std::clamp(source[2], 0.0f, 1.0f) * 255.0f));
-                pixel[3] = static_cast<uint8_t>(
-                    std::lround(std::clamp(brush.color.a, 0.0f, 1.0f) * 255.0f));
-                continue;
             }
             // 纹理只调制覆盖度：笔尖纹理给出笔毛疏密，纸纹给出画布颗粒，
             // 两者都按"1 为无影响"做插值，强度为 0 时结果与纯色圆点完全一致。
@@ -259,15 +249,41 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
                     (static_cast<float>(py) + 0.5f) * invPaperExtent);
                 texture *= 1.0f - paperStrength * (1.0f - paperSample);
             }
-            const float a = coverage * alpha * texture *
-                            (selection != nullptr ? selection->CoverageAt(px, py) : 1.0f);
+            float selectionMask = 1.0f;
+            if (selection != nullptr)
+            {
+                // 二值笔按硬阈值取选区，避免选区边缘出现半透明过渡。
+                selectionMask = brush.binary ? (selection->At(px, py) >= 128 ? 1.0f : 0.0f)
+                                             : selection->CoverageAt(px, py);
+            }
+            const float a = coverage * alpha * texture * selectionMask;
             if (a <= 0.0f)
             {
                 continue;
             }
 
             uint8_t* pixel = row + static_cast<size_t>(px) * 4;
-            const float destinationAlpha = static_cast<float>(pixel[3]) / 255.0f;
+            // 二值笔以"落笔前"的备份为底：同一条笔迹里重叠的落点反复覆盖同一像素时，
+            // 结果仍等于"前景色按面板不透明度叠一次"，不会越叠越深，整条线透明度一致。
+            uint8_t base[4] = { pixel[0], pixel[1], pixel[2], pixel[3] };
+            if (brush.binary && sampleFrom != nullptr)
+            {
+                const int sampleX = px + m_originX - sampleFrom->OriginX();
+                const int sampleY = py + m_originY - sampleFrom->OriginY();
+                if (sampleX >= 0 && sampleY >= 0 && sampleX < sampleFrom->Width() &&
+                    sampleY < sampleFrom->Height())
+                {
+                    const uint8_t* sample =
+                        sampleFrom->Pixels() +
+                        static_cast<size_t>(sampleY) * static_cast<size_t>(sampleFrom->RowPitch()) +
+                        static_cast<size_t>(sampleX) * 4;
+                    base[0] = sample[0];
+                    base[1] = sample[1];
+                    base[2] = sample[2];
+                    base[3] = sample[3];
+                }
+            }
+            const float destinationAlpha = static_cast<float>(base[3]) / 255.0f;
             if (erase)
             {
                 pixel[3] = static_cast<uint8_t>(
@@ -283,7 +299,7 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
 
             for (int channel = 0; channel < 3; ++channel)
             {
-                const float destination = static_cast<float>(pixel[channel]) / 255.0f;
+                const float destination = static_cast<float>(base[channel]) / 255.0f;
                 const float blended =
                     (source[channel] * a + destination * destinationAlpha * (1.0f - a)) /
                     outAlpha;

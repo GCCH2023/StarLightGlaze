@@ -36,10 +36,10 @@ inline constexpr int kFillRows[] = { 12 };
 inline constexpr int kShapeRows[] = { 0, 1, 2, kBrushSlotSpacing, 7, 8, 9, 10, 11 };
 // 喷枪与画笔共用落笔引擎，差别只在参数默认值与柔边：没有抖动修正，容差只属于填充类工具。
 inline constexpr int kAirbrushRows[] = { 0, 1, 2, kBrushSlotSpacing, 3, 4, 5, 7, 8, 9, 10, 11 };
-// 二值笔只保留「大小」：它把经过的像素直接填成前景色，不透明度、笔压、
-// 纹理、混色都会引入半透明过渡，与像素画的要求相反，因此都不列出也不生效。
+// 二值笔只有「大小」与「不透明度」两项：品质（高品质/简易无笔压）
+// 与吸管方式，本项目固定走高品质、吸管沿用普通取色，因此不列出。
 // 间距不列也不让它生效——二值笔间距由尺寸档位定死，不是用户参数。
-inline constexpr int kBinPenRows[] = { 0 };
+inline constexpr int kBinPenRows[] = { 0, 1 };
 
 // 属性面板第一节的标题。多数工具叫「笔刷」，只有真正换了一套参数的才另起名字。
 inline constexpr const wchar_t* kBrushSectionTitle = L"笔刷";
