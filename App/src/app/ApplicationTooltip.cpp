@@ -158,6 +158,13 @@ std::wstring Application::TooltipText(ui::WidgetId id) const
         return m_state.colorViewHsv ? L"隐藏颜色滑块" : L"显示颜色滑块";
     case app::widget::kColorViewPalette:
         return m_state.colorViewPalette ? L"隐藏色板" : L"显示色板";
+    case app::widget::kLayerClipMask:
+    {
+        // 保持型按钮：提示随状态换词，并把快捷键写出来，免得功能只能靠猜。
+        const std::wstring action = ActiveLayerClipped() ? L"释放剪贴蒙版" : L"剪贴到下方图层";
+        const std::wstring key = ShortcutText(static_cast<int>(Command::LayerClipMask));
+        return key.empty() ? action : std::format(L"{}（{}）", action, key);
+    }
     case ui::kWindowMaximize:
         return m_windowHost->Maximized() ? L"还原" : L"最大化";
     default:
