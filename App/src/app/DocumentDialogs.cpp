@@ -542,7 +542,7 @@ std::vector<ui::DialogPage> SettingsDialogState::Pages()
     view.fields.push_back(CheckboxRow(L"显示像素网格", &value.showPixelGrid));
 
     ui::DialogField threshold;
-    threshold.label = L"像素网格阈值";
+    threshold.label = L"像素网格阈值（屏幕像素）";
     threshold.edit = &pixelGridThreshold.Edit();
     threshold.numeric = true;
     threshold.slider = true;
