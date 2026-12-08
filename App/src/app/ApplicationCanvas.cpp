@@ -994,7 +994,14 @@ void Application::DrawCanvasView()
     if (m_state.showGrid)
     {
         // 网格间距以文档像素为单位，由设置对话框配置；下限 1 避免死循环。
-        const float gridStep = static_cast<float>(std::max(1, m_state.gridSize));
+        float gridStep = static_cast<float>(std::max(1, m_state.gridSize));
+        // 缩小时线距不足约 10 屏幕像素会糊成一片：按 2 的倍数合并网格线，
+        // 合并后的线仍落在原网格尺寸的整数倍上，放大回去就恢复细网格。
+        constexpr float kMinGridScreenSpacing = 10.0f;
+        while (gridStep * m_view.zoom < kMinGridScreenSpacing && gridStep < 1.0e7f)
+        {
+            gridStep *= 2.0f;
+        }
         const float lineWidth = std::max(1.0f, scale);
         const gfx::Color gridColor = m_uiHost.ThemeRef().gridLine;
 
