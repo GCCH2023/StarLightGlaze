@@ -114,6 +114,34 @@ float BlendChannel(BlendMode mode, float backdrop, float source) noexcept
     }
 }
 
+// 一个已折算好源 alpha 的像素合成到 dst 上。BlendRow 与 BlendRowMasked 共用，
+// 两条路径唯一的差别就在 alpha 怎么算出来。
+void BlendOne(uint8_t* dst, const uint8_t* src, float sourceAlpha, BlendMode mode) noexcept
+{
+    if (sourceAlpha <= 0.0f)
+    {
+        return;
+    }
+    const float backdropAlpha = static_cast<float>(dst[3]) / 255.0f;
+    const float outAlpha = sourceAlpha + backdropAlpha * (1.0f - sourceAlpha);
+    if (outAlpha <= 0.0f)
+    {
+        return;
+    }
+    for (int channel = 0; channel < 3; ++channel)
+    {
+        const float cb = static_cast<float>(dst[channel]) / 255.0f;
+        const float cs = static_cast<float>(src[channel]) / 255.0f;
+        // 只在有底色的地方走混合函数，其余按普通 source-over 补源色。
+        const float blended = BlendChannel(mode, cb, cs);
+        const float premultiplied =
+            sourceAlpha * ((1.0f - backdropAlpha) * cs + backdropAlpha * blended) +
+            (1.0f - sourceAlpha) * backdropAlpha * cb;
+        dst[channel] = ToByte(premultiplied / outAlpha);
+    }
+    dst[3] = ToByte(outAlpha);
+}
+
 void BlendRow(uint8_t* dst, const uint8_t* src, std::size_t count, BlendMode mode,
               float opacity) noexcept
 {
@@ -128,29 +156,34 @@ void BlendRow(uint8_t* dst, const uint8_t* src, std::size_t count, BlendMode mod
     }
     for (std::size_t index = 0; index < count; ++index, dst += 4, src += 4)
     {
-        const float sourceAlpha = static_cast<float>(src[3]) / 255.0f * layerOpacity;
-        if (sourceAlpha <= 0.0f)
-        {
-            continue;
-        }
-        const float backdropAlpha = static_cast<float>(dst[3]) / 255.0f;
-        const float outAlpha = sourceAlpha + backdropAlpha * (1.0f - sourceAlpha);
-        if (outAlpha <= 0.0f)
-        {
-            continue;
-        }
-        for (int channel = 0; channel < 3; ++channel)
-        {
-            const float cb = static_cast<float>(dst[channel]) / 255.0f;
-            const float cs = static_cast<float>(src[channel]) / 255.0f;
-            // 只在有底色的地方走混合函数，其余按普通 source-over 补源色。
-            const float blended = BlendChannel(mode, cb, cs);
-            const float premultiplied =
-                sourceAlpha * ((1.0f - backdropAlpha) * cs + backdropAlpha * blended) +
-                (1.0f - sourceAlpha) * backdropAlpha * cb;
-            dst[channel] = ToByte(premultiplied / outAlpha);
-        }
-        dst[3] = ToByte(outAlpha);
+        BlendOne(dst, src, static_cast<float>(src[3]) / 255.0f * layerOpacity, mode);
+    }
+}
+
+void BlendRowMasked(uint8_t* dst, const uint8_t* src, const uint8_t* mask, std::size_t count,
+                    BlendMode mode, float opacity, float maskOpacity) noexcept
+{
+    if (mask == nullptr)
+    {
+        BlendRow(dst, src, count, mode, opacity);
+        return;
+    }
+    if (dst == nullptr || src == nullptr || count == 0)
+    {
+        return;
+    }
+    const float layerOpacity = std::clamp(opacity, 0.0f, 1.0f);
+    const float clipOpacity = std::clamp(maskOpacity, 0.0f, 1.0f);
+    if (layerOpacity <= 0.0f || clipOpacity <= 0.0f)
+    {
+        return;
+    }
+    for (std::size_t index = 0; index < count; ++index, dst += 4, src += 4, mask += 4)
+    {
+        // 剪贴蒙版把基底的 alpha（含它的层不透明度）乘进源 alpha。
+        const float clipAlpha = static_cast<float>(mask[3]) / 255.0f * clipOpacity;
+        const float sourceAlpha = static_cast<float>(src[3]) / 255.0f * layerOpacity * clipAlpha;
+        BlendOne(dst, src, sourceAlpha, mode);
     }
 }
 

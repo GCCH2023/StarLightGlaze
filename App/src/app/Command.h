@@ -155,7 +155,10 @@ enum class Command : int
     // 设置对话框内的表单操作：全部恢复默认值、重置面板显示选项。
     // 只改对话框里的待提交值，确定前不影响宿主。
     SettingsResetDefaults,
-    SettingsResetPanels
+    SettingsResetPanels,
+    // 剪贴蒙版：把当前层剪贴到下方图层（已剪贴时再执行一次是释放）。
+    // 追加在末尾：新增命令不能改变已有命令的整数 id 与已保存的快捷键绑定。
+    LayerClipMask
 };
 
 struct CommandInfo

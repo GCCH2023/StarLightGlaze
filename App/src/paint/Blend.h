@@ -48,4 +48,10 @@ void BlendPixel(uint8_t* dst, const uint8_t* src, BlendMode mode, float opacity)
 void BlendRow(uint8_t* dst, const uint8_t* src, std::size_t count, BlendMode mode,
               float opacity) noexcept;
 
+// 带剪贴蒙版的整行合成：源的 alpha 先乘 mask 对应像素的 alpha，再乘 maskOpacity。
+// mask 与 src 同为直通 alpha 的 RGBA 行，长度与 count 一致；mask 为 nullptr 时
+// 等价于 BlendRow。用于剪贴蒙版：mask 取基底图层的像素，maskOpacity 取它的不透明度。
+void BlendRowMasked(uint8_t* dst, const uint8_t* src, const uint8_t* mask, std::size_t count,
+                    BlendMode mode, float opacity, float maskOpacity) noexcept;
+
 } // namespace paint

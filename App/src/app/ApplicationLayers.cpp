@@ -201,6 +201,8 @@ bool Application::RemoveActiveLayer()
     }
 
     m_document.Layers() = std::move(kept);
+    // 删掉的层可能正被当作剪贴基底，关系一并断开。
+    PruneClipLinks();
     m_document.SetActiveLayer(std::clamp(newActive, 0, static_cast<int>(m_document.Layers().size()) - 1));
     m_state.layerSelection.Clear();
     m_uiHost.Widgets().SetFocused(LayerWidget(m_document.ActiveLayer()));
@@ -276,6 +278,93 @@ bool Application::CanDuplicateLayer() const
     return app::CanDuplicate(m_document.Layers(), active, app::kMaxLayerCount);
 }
 
+bool Application::ActiveLayerClipped() const
+{
+    if (m_document.Layers().empty())
+    {
+        return false;
+    }
+    const int index = std::clamp(m_document.ActiveLayer(), 0,
+                                 static_cast<int>(m_document.Layers().size()) - 1);
+    return m_document.Layers()[static_cast<size_t>(index)].clipBase != 0;
+}
+
+bool Application::CanToggleClipMask() const
+{
+    if (m_document.Layers().empty())
+    {
+        return false;
+    }
+    const auto& layers = m_document.Layers();
+    const int index = std::clamp(m_document.ActiveLayer(), 0, static_cast<int>(layers.size()) - 1);
+    if (layers[static_cast<size_t>(index)].group)
+    {
+        return false;
+    }
+    // 已剪贴：随时可以释放。
+    if (layers[static_cast<size_t>(index)].clipBase != 0)
+    {
+        return true;
+    }
+    // 未剪贴：下方必须紧邻一个能当基底的普通图层，组没有 alpha 可借。
+    // 基底本身也可以已剪贴——链会一路解析到最底层，效果等同"多层共用同一个基底"。
+    const int baseIndex = index + 1;
+    if (baseIndex >= static_cast<int>(layers.size()))
+    {
+        return false;
+    }
+    return !layers[static_cast<size_t>(baseIndex)].group;
+}
+
+bool Application::ToggleClipMask()
+{    if (!CanToggleClipMask())
+    {
+        return false;
+    }
+    const int index = std::clamp(m_document.ActiveLayer(), 0,
+                                 static_cast<int>(m_document.Layers().size()) - 1);
+    app::LayerItem& layer = m_document.Layers()[static_cast<size_t>(index)];
+    // 记录的是基底 id 而不是下标：图层重排后剪贴关系仍然成立。
+    layer.clipBase = layer.clipBase != 0
+                         ? 0
+                         : m_document.Layers()[static_cast<size_t>(index + 1)].id;
+    RecordHistory(L"剪贴蒙版");
+    BuildLayout();
+    Invalidate();
+    return true;
+}
+
+void Application::PruneClipLinks()
+{
+    bool changed = false;
+    for (app::LayerItem& layer : m_document.Layers())
+    {
+        if (layer.clipBase == 0)
+        {
+            continue;
+        }
+        // 基底必须还在，且不能是组（组没有可借的 alpha）。
+        bool valid = false;
+        for (const app::LayerItem& candidate : m_document.Layers())
+        {
+            if (candidate.id == layer.clipBase)
+            {
+                valid = !candidate.group;
+                break;
+            }
+        }
+        if (!valid)
+        {
+            layer.clipBase = 0;
+            changed = true;
+        }
+    }
+    if (changed)
+    {
+        InvalidateComposite();
+    }
+}
+
 bool Application::CanMergeLayerDown() const
 {
     if (m_document.Layers().empty())
@@ -319,6 +408,7 @@ bool Application::MergeLayerDown()
     }
     m_document.SetActiveLayer(result.activeLayer);
     SelectOnlyLayer(result.activeLayer);
+    PruneClipLinks();
     InvalidateComposite();
     RecordHistory(L"向下合并");
     BuildLayout();
@@ -374,6 +464,7 @@ bool Application::MergeVisibleLayers()
     }
     m_document.SetActiveLayer(result.activeLayer);
     SelectOnlyLayer(result.activeLayer);
+    PruneClipLinks();
     InvalidateComposite();
     RecordHistory(L"合并可见图层");
     BuildLayout();
@@ -427,6 +518,7 @@ bool Application::FlattenImage()
     }
     m_document.SetActiveLayer(result.activeLayer);
     SelectOnlyLayer(result.activeLayer);
+    PruneClipLinks();
     InvalidateComposite();
     RecordHistory(L"拼合图像");
     BuildLayout();
@@ -1186,6 +1278,11 @@ bool Application::NeedsCpuComposite() const
         {
             return true;
         }
+        // 剪贴蒙版要读基底的 alpha，逐层贴图的 GPU 路径表达不了，统一走 CPU 合成。
+        if (layer.clipBase != 0)
+        {
+            return true;
+        }
     }
     return false;
 }
@@ -1208,6 +1305,8 @@ uint64_t Application::CompositeConfiguration() const
         hash = HashStep(hash, LayerEffectivelyVisible(index) ? 1u : 0u);
         hash = HashStep(hash, static_cast<uint64_t>(layer.blend));
         hash = HashStep(hash, opacityBits);
+        // 剪贴关系变了也要整幅重算，否则改完剪贴画面不刷新。
+        hash = HashStep(hash, layer.clipBase);
     }
     return hash;
 }
@@ -1316,12 +1415,38 @@ gfx::Texture2D* Application::CompositeTexture()
                     {
                         continue;
                     }
+                    // 剪贴层带基底的 alpha 掩码；基底与源同尺寸，按同一偏移取行即可。
+                    const int clipIndex = app::ResolveClipBase(m_document.Layers(), index);
+                    const paint::BitmapLayer* clipPixels = nullptr;
+                    float clipOpacity = 1.0f;
+                    if (clipIndex >= 0)
+                    {
+                        const app::LayerItem& clipLayer =
+                            m_document.Layers()[static_cast<size_t>(clipIndex)];
+                        if (clipLayer.pixels == nullptr || !LayerEffectivelyVisible(clipIndex) ||
+                            clipLayer.pixels->Width() != m_document.Width() ||
+                            clipLayer.pixels->Height() != m_document.Height())
+                        {
+                            continue;
+                        }
+                        clipPixels = clipLayer.pixels.get();
+                        clipOpacity = clipLayer.opacity;
+                    }
                     for (int y = top; y < bottom; ++y)
                     {
                         const size_t offset =
                             (static_cast<size_t>(y) * width + static_cast<size_t>(left)) * 4;
-                        paint::BlendRow(base + offset, source.Pixels() + offset, regionWidth,
-                                        layer.blend, layer.opacity);
+                        if (clipPixels != nullptr)
+                        {
+                            paint::BlendRowMasked(base + offset, source.Pixels() + offset,
+                                                  clipPixels->Pixels() + offset, regionWidth,
+                                                  layer.blend, layer.opacity, clipOpacity);
+                        }
+                        else
+                        {
+                            paint::BlendRow(base + offset, source.Pixels() + offset, regionWidth,
+                                            layer.blend, layer.opacity);
+                        }
                     }
                 }
                 upload = { static_cast<float>(left), static_cast<float>(top),
@@ -1523,6 +1648,23 @@ paint::ImageData Application::CompositeVisibleLayers() const
         {
             continue;
         }
+        // 剪贴层：先把基底的 alpha 乘进源 alpha，再按本层的混合模式叠加。
+        // 基底被隐藏或没有像素时整层不显示（与"剪贴到看不见的基底"一致）。
+        const int clipBase = app::ResolveClipBase(m_document.Layers(), index);
+        if (clipBase >= 0)
+        {
+            const app::LayerItem& base = m_document.Layers()[static_cast<size_t>(clipBase)];
+            if (base.pixels == nullptr || !LayerEffectivelyVisible(clipBase) ||
+                base.pixels->Width() != m_document.Width() ||
+                base.pixels->Height() != m_document.Height())
+            {
+                continue;
+            }
+            paint::BlendRowMasked(result.pixels.data(), source.Pixels(), base.pixels->Pixels(),
+                                  result.pixels.size() / 4, layer.blend, layer.opacity,
+                                  base.opacity);
+            continue;
+        }
         paint::BlendRow(result.pixels.data(), source.Pixels(),
                         result.pixels.size() / 4, layer.blend, layer.opacity);
     }
@@ -1555,6 +1697,36 @@ bool Application::SampleCompositedColor(int pixelX, int pixelY, gfx::Color& out)
         const size_t offset =
             (static_cast<size_t>(pixelY) * static_cast<size_t>(source.Width()) +
              static_cast<size_t>(pixelX)) * 4;
+        // 剪贴层：只在这一像素上把基底 alpha 乘进源 alpha，颜色仍取本层。
+        const int clipIndex = app::ResolveClipBase(m_document.Layers(), index);
+        if (clipIndex >= 0)
+        {
+            const app::LayerItem& clipLayer = m_document.Layers()[static_cast<size_t>(clipIndex)];
+            if (clipLayer.pixels == nullptr || !LayerEffectivelyVisible(clipIndex))
+            {
+                continue;
+            }
+            const paint::BitmapLayer& clip = *clipLayer.pixels;
+            if (pixelX >= clip.Width() || pixelY >= clip.Height())
+            {
+                continue;
+            }
+            const size_t clipOffset =
+                (static_cast<size_t>(pixelY) * static_cast<size_t>(clip.Width()) +
+                 static_cast<size_t>(pixelX)) * 4;
+            const float clipAlpha =
+                static_cast<float>(clip.Pixels()[clipOffset + 3]) / 255.0f * clipLayer.opacity;
+            if (clipAlpha <= 0.0f)
+            {
+                continue;
+            }
+            uint8_t sampled[4] = { source.Pixels()[offset], source.Pixels()[offset + 1],
+                                   source.Pixels()[offset + 2],
+                                   static_cast<uint8_t>(static_cast<float>(source.Pixels()[offset + 3]) *
+                                                            clipAlpha + 0.5f) };
+            paint::BlendPixel(stack, sampled, layer.blend, layer.opacity);
+            continue;
+        }
         paint::BlendPixel(stack, source.Pixels() + offset, layer.blend, layer.opacity);
     }
 
@@ -1667,6 +1839,11 @@ std::vector<ui::ListRow> Application::BuildLayerRows() const
             else
             {
                 row.trailing = L"100%";
+            }
+            // 剪贴层在行尾标出来：缩进已被图层树占用，用文字最不容易误读。
+            if (layer.clipBase != 0)
+            {
+                row.trailing = std::format(L"剪贴 {}", row.trailing);
             }
         }
         rows.push_back(std::move(row));

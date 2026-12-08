@@ -85,6 +85,7 @@ namespace
         case Command::LayerNewGroup:
         case Command::LayerNewVector:
         case Command::LayerRasterize:
+        case Command::LayerClipMask:
         case Command::LayerDuplicate:
         case Command::LayerMergeDown:
         case Command::LayerMergeVisible:
@@ -236,6 +237,9 @@ void Application::BuildCommands()
     registry.Add(Command::LayerNewVector, L"layer.newVector", L"新建矢量图层", layer,
                  { chord(L'N', true, false, true) });
     registry.Add(Command::LayerRasterize, L"layer.rasterize", L"栅格化图层", layer);
+    // Photoshop 习惯：Ctrl+Alt+G 剪贴到下方图层，再按一次释放。
+    registry.Add(Command::LayerClipMask, L"layer.clipMask", L"剪贴蒙版", layer,
+                 { chord(L'G', true, false, true) });
     registry.Add(Command::LayerOutline, L"layer.outline", L"描边", layer);
     registry.Add(Command::LayerDuplicate, L"layer.duplicate", L"创建图层副本", layer,
                  { chord(L'J', true) });
@@ -540,6 +544,8 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
         state.canFlatten = HasDocument() && CanFlattenImage();
         state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
         state.canOutline = HasDocument() && CanFilterActiveLayer();
+        state.canClip = HasDocument() && CanToggleClipMask();
+        state.clipped = HasDocument() && ActiveLayerClipped();
         return app::BuildLayerMenu(shortcut, state);
     }
     case 4:
@@ -595,6 +601,8 @@ std::vector<ui::MenuEntry> Application::BuildLayerContextEntries() const
     state.canFlatten = HasDocument() && CanFlattenImage();
     state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
     state.canOutline = HasDocument() && CanFilterActiveLayer();
+    state.canClip = HasDocument() && CanToggleClipMask();
+    state.clipped = HasDocument() && ActiveLayerClipped();
     return app::BuildLayerContextMenu(
         [this](int command) { return ShortcutText(command); }, state,
         HasDocument() && m_document.Layers().size() > 1);
@@ -990,6 +998,11 @@ bool Application::ExecuteEditLayerCommand(Command command)
 
     case Command::LayerRasterize:
         RasterizeActiveLayer();
+
+        return true;
+
+    case Command::LayerClipMask:
+        ToggleClipMask();
 
         return true;
 

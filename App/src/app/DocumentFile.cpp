@@ -44,7 +44,10 @@ constexpr uint32_t kLayerFlagHasText = 1u << 5;
 // 版本 2 起：图层类型为矢量层，以及记录尾部携带形状块。
 constexpr uint32_t kLayerFlagVector = 1u << 6;
 constexpr uint32_t kLayerFlagHasShapes = 1u << 7;
-constexpr uint32_t kLayerFlagMask = 0xFFu;
+// 版本 8 起：本层是剪贴蒙版，定长记录之后紧跟一个 u32 基底图层 id。
+// 用标记位而不是加长定长记录，旧文件（没有这一位）读法完全不变。
+constexpr uint32_t kLayerFlagClip = 1u << 8;
+constexpr uint32_t kLayerFlagMask = 0xFFu | kLayerFlagClip;
 
 // 读档时的分配上限：任何一项超出都视为损坏，先于分配拒绝。
 constexpr uint64_t kMaxDocumentNameBytes = 1ull << 20;
@@ -671,6 +674,21 @@ bool ValidateDocumentFileData(const DocumentFileData& data, std::wstring& error)
         error = L"下一个图层编号必须大于现有最大 id";
         return false;
     }
+    // 剪贴关系必须指向真实存在的非组图层，且链上不能断开或成环。
+    for (std::size_t index = 0; index < data.layers.size(); ++index)
+    {
+        const LayerItem& layer = data.layers[index];
+        if (layer.clipBase == 0)
+        {
+            continue;
+        }
+        const int baseIndex = app::ResolveClipBase(data.layers, static_cast<int>(index));
+        if (baseIndex < 0 || data.layers[static_cast<std::size_t>(baseIndex)].group)
+        {
+            error = L"剪贴蒙版基底无效";
+            return false;
+        }
+    }
     return true;
 }
 
@@ -738,6 +756,7 @@ bool SaveDocumentToFile(const std::wstring& path, const DocumentFileData& data,
         flags |= textBlob.empty() ? 0u : kLayerFlagHasText;
         flags |= layer.kind == LayerKind::Vector ? kLayerFlagVector : 0u;
         flags |= shapeBlob.empty() ? 0u : kLayerFlagHasShapes;
+        flags |= layer.clipBase != 0 ? kLayerFlagClip : 0u;
 
         AppendU32(metadata, layer.id);
         AppendU32(metadata, layer.parent);
@@ -748,6 +767,11 @@ bool SaveDocumentToFile(const std::wstring& path, const DocumentFileData& data,
         AppendU16(metadata, 0);
         AppendF32(metadata, layer.opacity);
         AppendU32(metadata, static_cast<uint32_t>(shapeBlob.size()));
+        // 剪贴基底紧跟定长记录，旧版本读到未知标记位会直接拒绝，不会误解字段位置。
+        if (layer.clipBase != 0)
+        {
+            AppendU32(metadata, layer.clipBase);
+        }
         AppendBytes(metadata, name.data(), name.size());
         AppendBytes(metadata, textBlob.data(), textBlob.size());
         AppendBytes(metadata, shapeBlob.data(), shapeBlob.size());
@@ -998,6 +1022,8 @@ bool LoadDocumentFromFile(const std::wstring& path, DocumentFileData& document,
         uint16_t recordReserved = 0;
         float opacity = 0.0f;
         uint32_t shapeBytes = 0;
+        // 剪贴基底：只有带 kLayerFlagClip 的记录才有，缺省 0 表示不剪贴。
+        uint32_t clipBase = 0;
         if (!metaReader.ReadU32(id) || !metaReader.ReadU32(parent) ||
             !metaReader.ReadU32(layerNameBytes) || !metaReader.ReadU32(textBytes) ||
             !metaReader.ReadU32(layerFlags) || !metaReader.ReadU16(blend) ||
@@ -1041,6 +1067,20 @@ bool LoadDocumentFromFile(const std::wstring& path, DocumentFileData& document,
             error = L"矢量图层记录标记不一致";
             return false;
         }
+        if ((layerFlags & kLayerFlagClip) != 0)
+        {
+            // 剪贴基底写在定长记录之后、名称之前；旧版本文件没有这一位，读法不变。
+            if (version < 8)
+            {
+                error = L"旧版本文件不能携带剪贴关系";
+                return false;
+            }
+            if (!metaReader.ReadU32(clipBase) || clipBase == 0)
+            {
+                error = L"剪贴蒙版关系无效";
+                return false;
+            }
+        }
         if (blend >= static_cast<uint16_t>(paint::kBlendModeCount))
         {
             error = L"图层混合模式无效";
@@ -1061,6 +1101,7 @@ bool LoadDocumentFromFile(const std::wstring& path, DocumentFileData& document,
         layer.expanded = (layerFlags & kLayerFlagExpanded) != 0;
         layer.blend = static_cast<paint::BlendMode>(blend);
         layer.opacity = opacity;
+        layer.clipBase = clipBase;
         if (!metaReader.ReadString(layerNameBytes, layer.name))
         {
             error = L"读取图层名失败";

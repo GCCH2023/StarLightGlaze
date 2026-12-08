@@ -22,7 +22,7 @@ inline constexpr const wchar_t* kDocumentFormatId = L"slg";
 // 版本 5 起每条形状末尾带折线闭合标记，旧文件统一按开放折线读入。
 // 版本 6 起闭合标记之后带圆角半径，旧文件按 0（尖角）读入。
 // 版本 7 起圆角半径之后带 2D 挤出厚度，旧文件按 0（纯笔刷描边）读入。
-inline constexpr uint32_t kDocumentFileVersion = 7;
+inline constexpr uint32_t kDocumentFileVersion = 8;
 // 恢复文件由宿主定期写入本地数据目录，文件名固定，正常退出后删除。
 inline constexpr const wchar_t* kDocumentRecoveryFileName = L"recovery.slg";
 

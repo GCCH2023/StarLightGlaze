@@ -480,6 +480,12 @@ bool CanMergeDown(const LayerList& layers, int activeIndex)
     {
         return false;
     }
+    // 剪贴层的结果取决于基底 alpha。合并只是把两层像素叠成一张，
+    // 合并后无法再表达这层依赖，画面会跳变，所以先要求释放剪贴再合并。
+    if (upper.clipBase != 0 || lower.clipBase != 0)
+    {
+        return false;
+    }
     return !EffectivelyLocked(layers, index) && !EffectivelyLocked(layers, lowerIndex);
 }
 

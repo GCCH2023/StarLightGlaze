@@ -38,6 +38,9 @@ namespace app
         bool canFlatten = false;
         bool canRasterize = false;
         bool canOutline = false;
+        // 剪贴蒙版：能否切换，以及当前层是否已经在剪贴状态（决定菜单文案与勾选）。
+        bool canClip = false;
+        bool clipped = false;
     };
 
     std::vector<ui::MenuEntry> BuildFileMenu(const MenuShortcutFn& shortcut,
