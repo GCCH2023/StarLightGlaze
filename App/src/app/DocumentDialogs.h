@@ -203,6 +203,27 @@ namespace app
         gfx::Color SwatchColor() const;
     };
 
+    // 统一设置对话框：目前只有「视图」一页，字段值在打开时捕获、确定时写回。
+    // 选择行直接改写下面的成员，关闭时无需任何提交动作。
+    struct SettingsDialogState
+    {
+        // 0 关闭、1 开启；阈值是下拉下标，对应 4/8/12/16 屏幕像素。
+        int showGrid = 0;
+        int showPixelGrid = 0;
+        int pixelGridThresholdChoice = 1;
+        int canvasFollowPanel = 0;
+        bool open = false;
+
+        // 用宿主当前值填满各选项；阈值取最接近的一档。
+        void Begin(bool grid, bool pixelGrid, int thresholdScreenPixels, bool followPanel);
+        void Reset();
+        std::vector<ui::DialogField> Fields();
+        // 下拉下标换算回屏幕像素阈值。
+        int PixelGridThreshold() const;
+    };
+
+    DialogSpec SettingsDialogSpec();
+
     // 滤镜对话框的种类：三份表单共用一组参数控件，打开哪份由 kind 决定。
     enum class FilterDialogKind
     {

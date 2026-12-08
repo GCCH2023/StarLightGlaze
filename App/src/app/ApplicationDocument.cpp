@@ -77,6 +77,50 @@ void Application::ShowAboutDialog()
     SLG_LOG_INFO("dialog opened: about");
 }
 
+void Application::ShowSettingsDialog()
+{
+    if (!m_windowHost->NativeWindow())
+    {
+        return;
+    }
+    CommitLayerRename();
+    CloseColorPicker();
+
+    const gfx::Rect windowBounds = m_windowHost->ClientBounds();
+    m_appUi.settings.Begin(m_state.showGrid, m_state.showPixelGrid,
+                           m_state.pixelGridThreshold, m_canvasFollowPanel);
+    const DialogSpec spec = SettingsDialogSpec();
+    m_appUi.popups.Open(&m_appUi.dialog, [&]
+    {
+        m_appUi.dialog.Open(spec.title, spec.lines, spec.buttons, m_uiHost.DpiScale(),
+                            m_uiHost.ThemeRef(), m_uiHost.Text(), windowBounds,
+                            m_appUi.settings.Fields());
+    });
+    ResetTooltip();
+    Invalidate();
+    SLG_LOG_INFO("dialog opened: settings");
+}
+
+void Application::ApplySettingsDialog()
+{
+    const bool showGrid = m_appUi.settings.showGrid != 0;
+    const bool gridChanged = m_state.showGrid != showGrid;
+    m_state.showGrid = showGrid;
+    m_state.showPixelGrid = m_appUi.settings.showPixelGrid != 0;
+    m_state.pixelGridThreshold = m_appUi.settings.PixelGridThreshold();
+    m_canvasFollowPanel = m_appUi.settings.canvasFollowPanel != 0;
+    // 常规网格的显隐会影响画布布局，其余选项只影响绘制。
+    if (gridChanged)
+    {
+        BuildLayout();
+    }
+    SaveWorkspace();
+    Invalidate();
+    SLG_LOG_INFO("settings applied: grid {} pixelGrid {} threshold {} follow {}",
+                m_state.showGrid ? "on" : "off", m_state.showPixelGrid ? "on" : "off",
+                m_state.pixelGridThreshold, m_canvasFollowPanel ? "on" : "off");
+}
+
 void Application::ResetDocumentLayers(int layerCount)
 {
     // 图层表本身归 DocumentLifecycle；面板滚动与多选是界面状态，留在这里。
@@ -2312,6 +2356,33 @@ void Application::SelectDialogChoice(int row, bool trailing, int item)
 
     m_appUi.dialog.CloseChoice();
 
+    // 设置对话框只有选择行：命中行就把条目写回对应选项。
+    if (m_appUi.settings.open)
+    {
+        if (!trailing)
+        {
+            switch (row)
+            {
+            case kSettingsRowGrid:
+                m_appUi.settings.showGrid = std::clamp(item, 0, 1);
+                break;
+            case kSettingsRowPixelGrid:
+                m_appUi.settings.showPixelGrid = std::clamp(item, 0, 1);
+                break;
+            case kSettingsRowPixelGridThreshold:
+                m_appUi.settings.pixelGridThresholdChoice = std::clamp(item, 0, 3);
+                break;
+            case kSettingsRowCanvasFollowPanel:
+                m_appUi.settings.canvasFollowPanel = std::clamp(item, 0, 1);
+                break;
+            default:
+                break;
+            }
+        }
+        Invalidate();
+        return;
+    }
+
     // 两个新对话框的行序与新建文档不同，先按当前对话框分流，免得命中错的行。
     if (m_appUi.imageSize.open)
     {
@@ -2421,6 +2492,7 @@ void Application::CloseDialog()
     m_appUi.canvasSize.Reset();
     m_appUi.background.Reset();
     m_appUi.filter.Reset();
+    m_appUi.settings.Reset();
     m_appUi.pending.Clear();
     StopCaretBlink();
     Invalidate();

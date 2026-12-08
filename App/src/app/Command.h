@@ -154,7 +154,9 @@ enum class Command : int
     PixelGridThreshold4,
     PixelGridThreshold8,
     PixelGridThreshold12,
-    PixelGridThreshold16
+    PixelGridThreshold16,
+    // 统一设置对话框：帮助菜单的入口，集中管理视图等偏好。
+    SettingsDialog
 };
 
 struct CommandInfo

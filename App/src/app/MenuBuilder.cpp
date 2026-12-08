@@ -130,34 +130,6 @@ std::vector<ui::MenuEntry> BuildViewMenu(const MenuShortcutFn& shortcut,
                                          const ViewMenuState& state)
 {
     return {
-        MenuItem(L"显示网格", shortcut(static_cast<int>(Command::ToggleGrid)),
-                 Command::ToggleGrid, true, state.showGrid, L'G'),
-        MenuItem(L"显示像素网格", shortcut(static_cast<int>(Command::ViewPixelGrid)),
-                 Command::ViewPixelGrid, true, state.showPixelGrid, L'X'),
-        MenuSubmenu(L"像素网格阈值",
-                    {
-                        MenuItem(L"每像素 ≥ 4 屏幕像素",
-                                 shortcut(static_cast<int>(Command::PixelGridThreshold4)),
-                                 Command::PixelGridThreshold4, true,
-                                 state.pixelGridThreshold == 4, 0),
-                        MenuItem(L"每像素 ≥ 8 屏幕像素",
-                                 shortcut(static_cast<int>(Command::PixelGridThreshold8)),
-                                 Command::PixelGridThreshold8, true,
-                                 state.pixelGridThreshold == 8, 0),
-                        MenuItem(L"每像素 ≥ 12 屏幕像素",
-                                 shortcut(static_cast<int>(Command::PixelGridThreshold12)),
-                                 Command::PixelGridThreshold12, true,
-                                 state.pixelGridThreshold == 12, 0),
-                        MenuItem(L"每像素 ≥ 16 屏幕像素",
-                                 shortcut(static_cast<int>(Command::PixelGridThreshold16)),
-                                 Command::PixelGridThreshold16, true,
-                                 state.pixelGridThreshold == 16, 0),
-                    },
-                    0),
-        MenuItem(L"画布随面板缩放",
-                 shortcut(static_cast<int>(Command::ToggleCanvasFollowPanel)),
-                 Command::ToggleCanvasFollowPanel, true, state.canvasFollowPanel, 0),
-        MenuSeparator(),
         MenuSubmenu(L"面板",
                     {
                         MenuItem(L"工具列", shortcut(static_cast<int>(Command::TogglePanelTools)),
@@ -293,6 +265,8 @@ std::vector<ui::MenuEntry> BuildDocumentTabMenu(const MenuShortcutFn& shortcut,
 std::vector<ui::MenuEntry> BuildHelpMenu()
 {
     return {
+        MenuItem(L"设置…", L"", Command::SettingsDialog, true, false, L'S'),
+        MenuSeparator(),
         MenuItem(L"关于 StarLightGlaze", L"", Command::About, true, false, L'A'),
     };
 }

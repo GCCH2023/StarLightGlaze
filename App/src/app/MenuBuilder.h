@@ -14,12 +14,9 @@ namespace app
     using MenuShortcutFn = std::function<std::wstring(int command)>;
 
     // 视图菜单的宿主状态：面板显隐、区域最大化、主题、镜像与导航器形态。
+    // 网格等偏好统一由设置对话框管理，不在这里出现。
     struct ViewMenuState
     {
-        bool showGrid = false;
-        bool showPixelGrid = false;
-        int pixelGridThreshold = 8;
-        bool canvasFollowPanel = false;
         bool toolPanel = true;
         bool propertiesPanel = true;
         bool layersPanel = true;

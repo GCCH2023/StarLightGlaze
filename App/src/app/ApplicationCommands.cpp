@@ -333,6 +333,7 @@ void Application::BuildCommands()
     registry.Add(Command::SplitAreaTopBottom, L"layout.splitTopBottom", L"上下分割区域", L"布局");
 
     registry.Add(Command::About, L"help.about", L"关于 StarLightGlaze", help);
+    registry.Add(Command::SettingsDialog, L"help.settings", L"设置", help);
     // 对话框按钮只由按钮自身触发，不参与搜索与匹配。
     registry.Add(Command::DialogConfirm, L"dialog.confirm", L"确定", L"对话框");
     registry.Add(Command::DialogCancel, L"dialog.cancel", L"取消", L"对话框");
@@ -558,10 +559,6 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
     case 6:
     {
         ViewMenuState state;
-        state.showGrid = m_state.showGrid;
-        state.showPixelGrid = m_state.showPixelGrid;
-        state.pixelGridThreshold = m_state.pixelGridThreshold;
-        state.canvasFollowPanel = m_canvasFollowPanel;
         state.toolPanel = m_appUi.layoutCtrl.Visible(area::kToolPanel);
         state.propertiesPanel = m_appUi.layoutCtrl.Visible(area::kProperties);
         state.layersPanel = m_appUi.layoutCtrl.Visible(area::kSidePanel);
@@ -918,6 +915,10 @@ bool Application::ExecuteDialogCommand(Command command)
         {
             // 滤镜执行失败时保留对话框，参数与原因都还在。
             return true;
+        }
+        if (m_appUi.settings.open)
+        {
+            ApplySettingsDialog();
         }
         SLG_LOG_INFO("dialog confirmed");
         CloseDialog();
@@ -1315,6 +1316,11 @@ bool Application::ExecuteAppCommand(Command command)
     case Command::About:
 
         ShowAboutDialog();
+        return true;
+
+    case Command::SettingsDialog:
+
+        ShowSettingsDialog();
         return true;
 
     case Command::CommandPalette:

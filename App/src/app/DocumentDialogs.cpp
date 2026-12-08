@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <format>
+#include <iterator>
 #include <utility>
 
 namespace app
@@ -459,6 +461,68 @@ gfx::Color BackgroundColorDialogState::SwatchColor() const
         return foreground;
     }
     return BackgroundChoiceColor(background, color);
+}
+
+// 像素网格阈值的可选档位，与设置对话框下拉项顺序一致。
+namespace
+{
+    constexpr int kPixelGridThresholds[] = { 4, 8, 12, 16 };
+} // namespace
+
+DialogSpec SettingsDialogSpec()
+{
+    return { L"设置",
+             { L"这些选项只影响显示，对所有文档生效。" },
+             {
+                 { L"取消", static_cast<int>(Command::DialogCancel), false },
+                 { L"确定", static_cast<int>(Command::DialogConfirm), true },
+             } };
+}
+
+void SettingsDialogState::Begin(bool grid, bool pixelGrid, int thresholdScreenPixels,
+                                bool followPanel)
+{
+    showGrid = grid ? 1 : 0;
+    showPixelGrid = pixelGrid ? 1 : 0;
+    canvasFollowPanel = followPanel ? 1 : 0;
+    // 阈值夹到最近的一档：旧配置里可能存着自定义值。
+    int best = 0;
+    int bestDistance = -1;
+    for (int index = 0; index < static_cast<int>(std::size(kPixelGridThresholds)); ++index)
+    {
+        const int distance = std::abs(thresholdScreenPixels - kPixelGridThresholds[index]);
+        if (bestDistance < 0 || distance < bestDistance)
+        {
+            best = index;
+            bestDistance = distance;
+        }
+    }
+    pixelGridThresholdChoice = best;
+    open = true;
+}
+
+void SettingsDialogState::Reset()
+{
+    open = false;
+}
+
+std::vector<ui::DialogField> SettingsDialogState::Fields()
+{
+    return {
+        { L"显示网格", nullptr, false, {}, { L"关闭", L"开启" }, &showGrid },
+        { L"显示像素网格", nullptr, false, {}, { L"关闭", L"开启" }, &showPixelGrid },
+        { L"像素网格阈值", nullptr, false, {},
+          { L"每像素 ≥ 4 屏幕像素", L"每像素 ≥ 8 屏幕像素", L"每像素 ≥ 12 屏幕像素",
+            L"每像素 ≥ 16 屏幕像素" },
+          &pixelGridThresholdChoice },
+        { L"画布随面板缩放", nullptr, false, {}, { L"关闭", L"开启" }, &canvasFollowPanel },
+    };
+}
+
+int SettingsDialogState::PixelGridThreshold() const
+{
+    const int count = static_cast<int>(std::size(kPixelGridThresholds));
+    return kPixelGridThresholds[std::clamp(pixelGridThresholdChoice, 0, count - 1)];
 }
 
 DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName,

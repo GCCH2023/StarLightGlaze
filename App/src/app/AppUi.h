@@ -70,6 +70,8 @@ struct AppUi
     CanvasSizeDialogState canvasSize;
     BackgroundColorDialogState background;
     FilterDialogState filter;
+    // 统一设置对话框的表单状态。
+    SettingsDialogState settings;
     // 右键菜单：面板/图层/文档标签/输入框共用，点锚定、不参与菜单栏焦点。
     ui::ContextMenu contextMenu;
 
