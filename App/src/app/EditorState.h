@@ -75,6 +75,8 @@ struct EditorState final : ToolState
     float zoom = 1.0f;
 
     bool showGrid = false;
+    // 逐像素网格：放大到单个像素足够大时显示，二值笔会自动启用。
+    bool showPixelGrid = false;
     // 导航器浮层：画布右上角的缩略图，点按可快速把视图移到对应位置。
     bool showNavigator = true;
     bool brushSectionExpanded = true;

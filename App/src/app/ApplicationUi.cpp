@@ -17,6 +17,14 @@ void Application::ToggleGrid()
     Invalidate();
 }
 
+void Application::TogglePixelGrid()
+{
+    // 逐像素网格只影响绘制，不改布局；放大不足时由绘制处自行跳过。
+    m_state.showPixelGrid = !m_state.showPixelGrid;
+    SLG_LOG_INFO("pixel grid {}", m_state.showPixelGrid ? "on" : "off");
+    Invalidate();
+}
+
 void Application::SetTheme(ui::ThemeKind kind, bool persist)
 {
     // 主题只换颜色：两套主题的字体、字号、字重完全一致，文字测量结果不变，

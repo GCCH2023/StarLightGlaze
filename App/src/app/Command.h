@@ -147,7 +147,9 @@ enum class Command : int
     // 放在末尾，避免新增命令改变已有命令的整数 id 与已保存的快捷键绑定。
     LayerOutline,
     // 以整幅可见图像为轮廓添加描边，结果写入当前图层。
-    ImageOutline
+    ImageOutline,
+    // 逐像素网格：手动显示，二值笔在放大时也会自动显示。
+    ViewPixelGrid
 };
 
 struct CommandInfo

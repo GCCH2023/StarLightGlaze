@@ -252,6 +252,7 @@ void Application::BuildCommands()
 
     registry.Add(Command::ToggleGrid, L"view.grid", L"显示网格", view,
                  { chord(ui::key::Quote, true) });
+    registry.Add(Command::ViewPixelGrid, L"view.pixelGrid", L"显示像素网格", view);
     // 主题只切配色，不分配快捷键：单键区留给工具与颜色操作。
     registry.Add(Command::ThemeDark, L"view.themeDark", L"深色主题", view);
     registry.Add(Command::ThemeLight, L"view.themeLight", L"浅色主题", view);
@@ -550,6 +551,7 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
     {
         ViewMenuState state;
         state.showGrid = m_state.showGrid;
+        state.showPixelGrid = m_state.showPixelGrid;
         state.canvasFollowPanel = m_canvasFollowPanel;
         state.toolPanel = m_appUi.layoutCtrl.Visible(area::kToolPanel);
         state.propertiesPanel = m_appUi.layoutCtrl.Visible(area::kProperties);
@@ -1071,6 +1073,11 @@ bool Application::ExecuteViewCommand(Command command)
     {
     case Command::ToggleGrid:
         ToggleGrid();
+
+        return true;
+
+    case Command::ViewPixelGrid:
+        TogglePixelGrid();
 
         return true;
 

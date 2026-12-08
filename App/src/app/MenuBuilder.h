@@ -17,6 +17,7 @@ namespace app
     struct ViewMenuState
     {
         bool showGrid = false;
+        bool showPixelGrid = false;
         bool canvasFollowPanel = false;
         bool toolPanel = true;
         bool propertiesPanel = true;

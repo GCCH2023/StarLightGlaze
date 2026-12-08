@@ -1062,6 +1062,7 @@ private:
     void OnSliderEdit(ui::WidgetId id, float position);
     void OnSliderEnd(ui::WidgetId id, bool cancelled);
     void ToggleGrid();
+    void TogglePixelGrid();
     // persist 为 true 时同步写回工作区；启动阶段还没创建窗口，也允许调用。
     void SetTheme(ui::ThemeKind kind, bool persist);
 

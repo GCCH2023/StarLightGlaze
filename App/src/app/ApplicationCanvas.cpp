@@ -1031,10 +1031,10 @@ void Application::DrawCanvasView()
         m_uiHost.Renderer().PopClip();
     }
 
-    if (m_state.activeTool == kToolBinPen && m_view.zoom >= 8.0f)
+    if ((m_state.showPixelGrid || m_state.activeTool == kToolBinPen) && m_view.zoom >= 8.0f)
     {
-        // 二值笔用于像素画：单个像素放大到足够大时叠加逐像素网格，方便对齐并检查锯齿。
-        // 与上面的常规网格相互独立，可以同时显示。
+        // 逐像素网格：视图菜单可手动开启；二值笔用于像素画，选中时自动开启。
+        // 单个像素放大到足够大才画，与上面的常规网格相互独立，可以同时显示。
         float docX0 = 0.0f;
         float docY0 = 0.0f;
         float docX1 = 0.0f;

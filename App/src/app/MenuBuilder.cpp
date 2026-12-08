@@ -132,6 +132,8 @@ std::vector<ui::MenuEntry> BuildViewMenu(const MenuShortcutFn& shortcut,
     return {
         MenuItem(L"显示网格", shortcut(static_cast<int>(Command::ToggleGrid)),
                  Command::ToggleGrid, true, state.showGrid, L'G'),
+        MenuItem(L"显示像素网格", shortcut(static_cast<int>(Command::ViewPixelGrid)),
+                 Command::ViewPixelGrid, true, state.showPixelGrid, L'X'),
         MenuItem(L"画布随面板缩放",
                  shortcut(static_cast<int>(Command::ToggleCanvasFollowPanel)),
                  Command::ToggleCanvasFollowPanel, true, state.canvasFollowPanel, 0),
