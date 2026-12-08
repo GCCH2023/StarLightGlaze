@@ -75,9 +75,15 @@ struct DialogField
     }
 };
 
-struct DialogCallbacks
+// 分页表单：每页一套字段，页签排在正文与表单之间。只有一页时不显示页签。
+struct DialogPage
 {
-    std::function<void(int previous, int current)> fieldFocused;
+    std::wstring label;
+    std::vector<DialogField> fields;
+};
+
+struct DialogCallbacks
+{    std::function<void(int previous, int current)> fieldFocused;
     std::function<void()> fieldEdited;
     std::function<void(int row, bool trailing, int item)> choiceSelected;
     std::function<void(int row, float x, float y, bool shift)> textSelectionRequested;
@@ -99,6 +105,11 @@ public:
               std::vector<DialogButton> buttons, float scale, const Theme& theme,
               gfx::TextRenderer& text, const gfx::Rect& windowBounds,
               std::vector<DialogField> fields = {});
+    // 分页表单：页签可点击，切换页只换字段，不改变标题与按钮。
+    void Open(std::wstring title, std::vector<std::wstring> lines,
+              std::vector<DialogButton> buttons, float scale, const Theme& theme,
+              gfx::TextRenderer& text, const gfx::Rect& windowBounds,
+              std::vector<DialogPage> pages);
 
     void SetCaretVisible(bool visible) noexcept { m_caretVisible = visible; }
     void Draw(const WidgetDrawContext& context) const override;
@@ -188,6 +199,8 @@ private:
     int SliderValue(const DialogField& field) const;
     // 按横坐标更新滑块对应的数值，并同步写回输入框。
     void UpdateSliderFromX(size_t row, float x);
+    // 切换分页：换字段、清焦点并重算几何。
+    void SetPage(int index);
 
     void ResetChoice() noexcept;
     void ResetInteraction() noexcept;
@@ -204,6 +217,10 @@ private:
     std::vector<DialogButton> m_buttons;
     std::vector<gfx::Rect> m_buttonBounds;
     std::vector<DialogField> m_fields;
+    // 分页表单的完整内容；单页时只有一个元素且不画页签。
+    std::vector<DialogPage> m_pages;
+    int m_activePage = 0;
+    std::vector<gfx::Rect> m_pageBounds;
     std::vector<gfx::Rect> m_fieldLabelBounds;
     std::vector<gfx::Rect> m_fieldBounds;
     // 滑块行的轨道区域；其余行留空。

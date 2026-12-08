@@ -551,17 +551,10 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
     case 6:
     {
         ViewMenuState state;
-        state.toolPanel = m_appUi.layoutCtrl.Visible(area::kToolPanel);
-        state.propertiesPanel = m_appUi.layoutCtrl.Visible(area::kProperties);
-        state.layersPanel = m_appUi.layoutCtrl.Visible(area::kSidePanel);
-        state.historyPanel = m_appUi.layoutCtrl.Visible(area::kHistory);
-        state.colorPanel = m_appUi.layoutCtrl.Visible(area::kColor);
         state.maximized = m_appUi.layoutCtrl.Maximized() != area::kRoot;
         state.canSplit = m_appUi.layoutCtrl.NextHiddenPanel() != area::kRoot;
-        state.darkTheme = m_appUi.themeKind == ui::ThemeKind::Dark;
         state.mirrorX = m_view.mirrorX;
         state.mirrorY = m_view.mirrorY;
-        state.showNavigator = m_state.showNavigator;
         state.navigatorDocked = m_navigatorDocked;
         return app::BuildViewMenu(shortcut, state);
     }

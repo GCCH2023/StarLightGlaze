@@ -13,21 +13,14 @@ namespace app
     // 命令 → 快捷键文本；返回空串表示没有绑定。
     using MenuShortcutFn = std::function<std::wstring(int command)>;
 
-    // 视图菜单的宿主状态：面板显隐、区域最大化、主题、镜像与导航器形态。
-    // 网格等偏好统一由设置对话框管理，不在这里出现。
+    // 视图菜单的宿主状态：区域最大化、镜像与导航器形态。
+    // 网格、主题与面板显隐统一由设置对话框管理，不在这里出现。
     struct ViewMenuState
     {
-        bool toolPanel = true;
-        bool propertiesPanel = true;
-        bool layersPanel = true;
-        bool historyPanel = true;
-        bool colorPanel = true;
         bool maximized = false;
         bool canSplit = false;
-        bool darkTheme = true;
         bool mirrorX = false;
         bool mirrorY = false;
-        bool showNavigator = false;
         bool navigatorDocked = false;
     };
 

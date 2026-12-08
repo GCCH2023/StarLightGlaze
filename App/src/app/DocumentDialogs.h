@@ -203,23 +203,37 @@ namespace app
         gfx::Color SwatchColor() const;
     };
 
-    // 统一设置对话框：目前只有「视图」一页，字段值在打开时捕获、确定时写回。
-    // 开关项用复选框，阈值用滑块加输入框，行内直接改写下面的成员。
+    // 统一设置对话框：分「视图 / 主题 / 面板」三页，字段值在打开时捕获、
+    // 确定时写回。开关项用复选框，阈值用滑块加输入框。
     struct SettingsDialogState
     {
-        bool showGrid = false;
-        bool showPixelGrid = false;
-        // 单个文档像素占多少屏幕像素时显示逐像素网格。
+        // 打开时的宿主状态快照：各选项直接指向这里，关闭时无需回拷。
+        struct Values
+        {
+            bool showGrid = false;
+            bool showPixelGrid = false;
+            int pixelGridThreshold = 8;
+            bool canvasFollowPanel = false;
+            bool darkTheme = true;
+            bool toolPanel = true;
+            bool propertiesPanel = true;
+            bool layersPanel = true;
+            bool historyPanel = true;
+            bool colorPanel = true;
+            bool showNavigator = false;
+        };
+
+        Values value;
+        // 阈值输入框：量程与配置持久化范围一致。
         ui::NumberField pixelGridThreshold{ 2, 64 };
-        bool canvasFollowPanel = false;
         bool open = false;
 
         // 用宿主当前值填满各选项。
-        void Begin(bool grid, bool pixelGrid, int thresholdScreenPixels, bool followPanel);
+        void Begin(const Values& current);
         // 收尾阈值输入框：夹取到量程并规范化文本。
         void Commit();
         void Reset();
-        std::vector<ui::DialogField> Fields();
+        std::vector<ui::DialogPage> Pages();
         int PixelGridThreshold() const { return pixelGridThreshold.Value(); }
     };
 

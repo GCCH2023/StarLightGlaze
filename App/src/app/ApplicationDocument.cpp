@@ -86,15 +86,29 @@ void Application::ShowSettingsDialog()
     CommitLayerRename();
     CloseColorPicker();
 
+    // 打开时把当前有效状态拷进快照，之后对话框里的修改只作用于快照。
+    SettingsDialogState::Values values;
+    values.showGrid = m_state.showGrid;
+    values.showPixelGrid = m_state.showPixelGrid;
+    values.pixelGridThreshold = m_state.pixelGridThreshold;
+    values.canvasFollowPanel = m_canvasFollowPanel;
+    values.darkTheme = m_appUi.themeKind == ui::ThemeKind::Dark;
+    values.toolPanel = m_appUi.layoutCtrl.Visible(area::kToolPanel);
+    values.propertiesPanel = m_appUi.layoutCtrl.Visible(area::kProperties);
+    values.layersPanel = m_appUi.layoutCtrl.Visible(area::kSidePanel);
+    values.historyPanel = m_appUi.layoutCtrl.Visible(area::kHistory);
+    values.colorPanel = m_appUi.layoutCtrl.Visible(area::kColor);
+    values.showNavigator = m_navigatorDocked ? m_appUi.layoutCtrl.Visible(area::kNavigator)
+                                             : m_state.showNavigator;
+
     const gfx::Rect windowBounds = m_windowHost->ClientBounds();
-    m_appUi.settings.Begin(m_state.showGrid, m_state.showPixelGrid,
-                           m_state.pixelGridThreshold, m_canvasFollowPanel);
+    m_appUi.settings.Begin(values);
     const DialogSpec spec = SettingsDialogSpec();
     m_appUi.popups.Open(&m_appUi.dialog, [&]
     {
         m_appUi.dialog.Open(spec.title, spec.lines, spec.buttons, m_uiHost.DpiScale(),
                             m_uiHost.ThemeRef(), m_uiHost.Text(), windowBounds,
-                            m_appUi.settings.Fields());
+                            m_appUi.settings.Pages());
     });
     ResetTooltip();
     Invalidate();
@@ -105,12 +119,34 @@ void Application::ApplySettingsDialog()
 {
     // 输入框可能还停在未规范化的文本上，先收尾再读值。
     m_appUi.settings.Commit();
-    const bool showGrid = m_appUi.settings.showGrid;
-    const bool gridChanged = m_state.showGrid != showGrid;
-    m_state.showGrid = showGrid;
-    m_state.showPixelGrid = m_appUi.settings.showPixelGrid;
+    const SettingsDialogState::Values& value = m_appUi.settings.value;
+
+    const bool gridChanged = m_state.showGrid != value.showGrid;
+    m_state.showGrid = value.showGrid;
+    m_state.showPixelGrid = value.showPixelGrid;
     m_state.pixelGridThreshold = m_appUi.settings.PixelGridThreshold();
-    m_canvasFollowPanel = m_appUi.settings.canvasFollowPanel;
+    m_canvasFollowPanel = value.canvasFollowPanel;
+
+    // 主题只换配色；持久化统一放到末尾一次完成。
+    SetTheme(value.darkTheme ? ui::ThemeKind::Dark : ui::ThemeKind::Light, false);
+
+    // 面板显隐走统一出口：变化时重建布局并写回工作区。
+    SetPanelVisible(area::kToolPanel, value.toolPanel);
+    SetPanelVisible(area::kProperties, value.propertiesPanel);
+    SetPanelVisible(area::kSidePanel, value.layersPanel);
+    SetPanelVisible(area::kHistory, value.historyPanel);
+    SetPanelVisible(area::kColor, value.colorPanel);
+    if (m_navigatorDocked)
+    {
+        SetPanelVisible(area::kNavigator, value.showNavigator);
+    }
+    else if (m_state.showNavigator != value.showNavigator)
+    {
+        // 浮出形态不在布局树里，直接改状态并收起可能残留的拖动。
+        m_state.showNavigator = value.showNavigator;
+        m_appUi.navigatorPanel->CancelPointer();
+    }
+
     // 常规网格的显隐会影响画布布局，其余选项只影响绘制。
     if (gridChanged)
     {
@@ -118,9 +154,10 @@ void Application::ApplySettingsDialog()
     }
     SaveWorkspace();
     Invalidate();
-    SLG_LOG_INFO("settings applied: grid {} pixelGrid {} threshold {} follow {}",
+    SLG_LOG_INFO("settings applied: grid {} pixelGrid {} threshold {} follow {} dark {}",
                 m_state.showGrid ? "on" : "off", m_state.showPixelGrid ? "on" : "off",
-                m_state.pixelGridThreshold, m_canvasFollowPanel ? "on" : "off");
+                m_state.pixelGridThreshold, m_canvasFollowPanel ? "on" : "off",
+                value.darkTheme ? "on" : "off");
 }
 
 void Application::ResetDocumentLayers(int layerCount)

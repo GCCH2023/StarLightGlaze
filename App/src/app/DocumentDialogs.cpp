@@ -471,14 +471,11 @@ DialogSpec SettingsDialogSpec()
              } };
 }
 
-void SettingsDialogState::Begin(bool grid, bool pixelGrid, int thresholdScreenPixels,
-                                bool followPanel)
+void SettingsDialogState::Begin(const Values& current)
 {
-    showGrid = grid;
-    showPixelGrid = pixelGrid;
-    canvasFollowPanel = followPanel;
+    value = current;
     // 阈值输入框自带量程：越界值在这里就被夹回 2..64。
-    pixelGridThreshold.SetValue(thresholdScreenPixels);
+    pixelGridThreshold.SetValue(current.pixelGridThreshold);
     pixelGridThreshold.Edit().ClearHistory();
     open = true;
 }
@@ -493,19 +490,24 @@ void SettingsDialogState::Reset()
     open = false;
 }
 
-std::vector<ui::DialogField> SettingsDialogState::Fields()
+namespace
 {
-    std::vector<ui::DialogField> fields;
+    // 设置页里的复选框行：标签与布尔值一一对应。
+    ui::DialogField CheckboxRow(std::wstring label, bool* checked)
+    {
+        ui::DialogField field;
+        field.label = std::move(label);
+        field.checked = checked;
+        return field;
+    }
+} // namespace
 
-    ui::DialogField grid;
-    grid.label = L"显示网格";
-    grid.checked = &showGrid;
-    fields.push_back(std::move(grid));
-
-    ui::DialogField pixelGrid;
-    pixelGrid.label = L"显示像素网格";
-    pixelGrid.checked = &showPixelGrid;
-    fields.push_back(std::move(pixelGrid));
+std::vector<ui::DialogPage> SettingsDialogState::Pages()
+{
+    ui::DialogPage view;
+    view.label = L"视图";
+    view.fields.push_back(CheckboxRow(L"显示网格", &value.showGrid));
+    view.fields.push_back(CheckboxRow(L"显示像素网格", &value.showPixelGrid));
 
     ui::DialogField threshold;
     threshold.label = L"像素网格阈值";
@@ -514,14 +516,23 @@ std::vector<ui::DialogField> SettingsDialogState::Fields()
     threshold.slider = true;
     threshold.sliderMin = pixelGridThreshold.Minimum();
     threshold.sliderMax = pixelGridThreshold.Maximum();
-    fields.push_back(std::move(threshold));
+    view.fields.push_back(std::move(threshold));
+    view.fields.push_back(CheckboxRow(L"画布随面板缩放", &value.canvasFollowPanel));
 
-    ui::DialogField follow;
-    follow.label = L"画布随面板缩放";
-    follow.checked = &canvasFollowPanel;
-    fields.push_back(std::move(follow));
+    ui::DialogPage theme;
+    theme.label = L"主题";
+    theme.fields.push_back(CheckboxRow(L"深色主题", &value.darkTheme));
 
-    return fields;
+    ui::DialogPage panels;
+    panels.label = L"面板";
+    panels.fields.push_back(CheckboxRow(L"工具列", &value.toolPanel));
+    panels.fields.push_back(CheckboxRow(L"属性面板", &value.propertiesPanel));
+    panels.fields.push_back(CheckboxRow(L"图层面板", &value.layersPanel));
+    panels.fields.push_back(CheckboxRow(L"历史面板", &value.historyPanel));
+    panels.fields.push_back(CheckboxRow(L"颜色面板", &value.colorPanel));
+    panels.fields.push_back(CheckboxRow(L"导航器", &value.showNavigator));
+
+    return { std::move(view), std::move(theme), std::move(panels) };
 }
 
 DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName,
