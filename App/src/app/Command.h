@@ -149,7 +149,12 @@ enum class Command : int
     // 以整幅可见图像为轮廓添加描边，结果写入当前图层。
     ImageOutline,
     // 逐像素网格：手动显示，二值笔在放大时也会自动显示。
-    ViewPixelGrid
+    ViewPixelGrid,
+    // 逐像素网格显示阈值：单个文档像素达到多少屏幕像素才开始绘制。
+    PixelGridThreshold4,
+    PixelGridThreshold8,
+    PixelGridThreshold12,
+    PixelGridThreshold16
 };
 
 struct CommandInfo

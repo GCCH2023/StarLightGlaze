@@ -2,6 +2,8 @@
 
 #include "core/Log.h"
 
+#include <algorithm>
+
 namespace app
 {
 
@@ -22,6 +24,14 @@ void Application::TogglePixelGrid()
     // 逐像素网格只影响绘制，不改布局；放大不足时由绘制处自行跳过。
     m_state.showPixelGrid = !m_state.showPixelGrid;
     SLG_LOG_INFO("pixel grid {}", m_state.showPixelGrid ? "on" : "off");
+    Invalidate();
+}
+
+void Application::SetPixelGridThreshold(int screenPixels)
+{
+    // 阈值太小会让网格线糊成一片，下限钳到 2 屏幕像素。
+    m_state.pixelGridThreshold = std::max(2, screenPixels);
+    SLG_LOG_INFO("pixel grid threshold: {} px", m_state.pixelGridThreshold);
     Invalidate();
 }
 

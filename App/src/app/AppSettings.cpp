@@ -141,6 +141,7 @@ void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi&
     settings.Bind(L"color.viewPalette", state.colorViewPalette);
     settings.Bind(L"view.grid", state.showGrid);
     settings.Bind(L"view.pixelGrid", state.showPixelGrid);
+    settings.Bind(L"view.pixelGridThreshold", state.pixelGridThreshold, 2, 64);
     settings.Bind(L"view.navigator", state.showNavigator);
     settings.Bind(L"view.canvasFollowPanel", canvasFollowPanel);
     settings.Bind(L"view.navigatorDocked", navigatorDocked);

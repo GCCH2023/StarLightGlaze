@@ -253,6 +253,14 @@ void Application::BuildCommands()
     registry.Add(Command::ToggleGrid, L"view.grid", L"显示网格", view,
                  { chord(ui::key::Quote, true) });
     registry.Add(Command::ViewPixelGrid, L"view.pixelGrid", L"显示像素网格", view);
+    registry.Add(Command::PixelGridThreshold4, L"view.pixelGrid4", L"像素网格阈值 4 屏幕像素",
+                 view);
+    registry.Add(Command::PixelGridThreshold8, L"view.pixelGrid8", L"像素网格阈值 8 屏幕像素",
+                 view);
+    registry.Add(Command::PixelGridThreshold12, L"view.pixelGrid12", L"像素网格阈值 12 屏幕像素",
+                 view);
+    registry.Add(Command::PixelGridThreshold16, L"view.pixelGrid16", L"像素网格阈值 16 屏幕像素",
+                 view);
     // 主题只切配色，不分配快捷键：单键区留给工具与颜色操作。
     registry.Add(Command::ThemeDark, L"view.themeDark", L"深色主题", view);
     registry.Add(Command::ThemeLight, L"view.themeLight", L"浅色主题", view);
@@ -552,6 +560,7 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
         ViewMenuState state;
         state.showGrid = m_state.showGrid;
         state.showPixelGrid = m_state.showPixelGrid;
+        state.pixelGridThreshold = m_state.pixelGridThreshold;
         state.canvasFollowPanel = m_canvasFollowPanel;
         state.toolPanel = m_appUi.layoutCtrl.Visible(area::kToolPanel);
         state.propertiesPanel = m_appUi.layoutCtrl.Visible(area::kProperties);
@@ -1078,6 +1087,26 @@ bool Application::ExecuteViewCommand(Command command)
 
     case Command::ViewPixelGrid:
         TogglePixelGrid();
+
+        return true;
+
+    case Command::PixelGridThreshold4:
+        SetPixelGridThreshold(4);
+
+        return true;
+
+    case Command::PixelGridThreshold8:
+        SetPixelGridThreshold(8);
+
+        return true;
+
+    case Command::PixelGridThreshold12:
+        SetPixelGridThreshold(12);
+
+        return true;
+
+    case Command::PixelGridThreshold16:
+        SetPixelGridThreshold(16);
 
         return true;
 

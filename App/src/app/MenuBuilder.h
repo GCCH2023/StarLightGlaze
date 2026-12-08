@@ -18,6 +18,7 @@ namespace app
     {
         bool showGrid = false;
         bool showPixelGrid = false;
+        int pixelGridThreshold = 8;
         bool canvasFollowPanel = false;
         bool toolPanel = true;
         bool propertiesPanel = true;

@@ -1063,6 +1063,8 @@ private:
     void OnSliderEnd(ui::WidgetId id, bool cancelled);
     void ToggleGrid();
     void TogglePixelGrid();
+    // 逐像素网格阈值：单个文档像素占多少屏幕像素时开始显示。
+    void SetPixelGridThreshold(int screenPixels);
     // persist 为 true 时同步写回工作区；启动阶段还没创建窗口，也允许调用。
     void SetTheme(ui::ThemeKind kind, bool persist);
 

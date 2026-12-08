@@ -77,6 +77,8 @@ struct EditorState final : ToolState
     bool showGrid = false;
     // 逐像素网格：放大到单个像素足够大时显示，二值笔会自动启用。
     bool showPixelGrid = false;
+    // 逐像素网格阈值：一个文档像素至少占多少屏幕像素才显示网格。
+    int pixelGridThreshold = 8;
     // 导航器浮层：画布右上角的缩略图，点按可快速把视图移到对应位置。
     bool showNavigator = true;
     bool brushSectionExpanded = true;
