@@ -1007,6 +1007,12 @@ void Application::DrawLayerTiles(const app::LayerItem& layer, float opacity)
         return;
     }
 
+    // 放大到 100% 及以上按最近纹素取样：硬边笔迹（二值笔等）的像素块保持清晰，
+    // 不被双线性插值糊成一片渐变；缩小时仍用线性取样，避免细线闪烁。
+    const gfx::UiRenderer::TextureSampling sampling =
+        m_view.zoom >= 1.0f ? gfx::UiRenderer::TextureSampling::Nearest
+                            : gfx::UiRenderer::TextureSampling::Linear;
+
     // 瓦片纹理与文档同向存放：屏幕角对应的文档角点已知，UV 就是该角点在
     // 格子内的比例。旋转/镜像只影响哪个文档角点落在屏幕的左上等位置，
     // 90° 倍数下格子仍是轴对齐矩形。
@@ -1114,7 +1120,7 @@ void Application::DrawLayerTiles(const app::LayerItem& layer, float opacity)
 
         m_uiHost.Renderer().DrawImageQuadCornersPremultiplied(
             { minX, minY, maxX, maxY }, uv, { opacity, opacity, opacity, opacity },
-            texture->View());
+            texture->View(), sampling);
     }
 }
 

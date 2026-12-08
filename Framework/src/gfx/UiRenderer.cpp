@@ -281,6 +281,7 @@ void UiRenderer::Shutdown() noexcept
     m_height = 0;
 
     m_linearClampSampler.Reset();
+    m_pointClampSampler.Reset();
     m_premultipliedBlendState.Reset();
     m_blendState.Reset();
     m_rasterizerState.Reset();
@@ -489,6 +490,16 @@ bool UiRenderer::CreateStates()
         return false;
     }
 
+    // 最近纹素取样：放大查看画布时不插值，像素块保持清晰。
+    samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
+    hr = m_device->CreateSamplerState(&samplerDesc, &m_pointClampSampler);
+    if (FAILED(hr))
+    {
+        SLG_LOG_ERROR("UiRenderer: point sampler state failed (0x{:08X})",
+                      static_cast<unsigned>(hr));
+        return false;
+    }
+
     return true;
 }
 
@@ -575,8 +586,8 @@ void UiRenderer::EndFrame()
     ID3D11Buffer* viewportBuffer = m_viewportBuffer.Get();
     m_context->VSSetConstantBuffers(0, 1, &viewportBuffer);
     m_context->PSSetConstantBuffers(0, 1, &viewportBuffer);
-    ID3D11SamplerState* sampler = m_linearClampSampler.Get();
-    m_context->PSSetSamplers(0, 1, &sampler);
+    ID3D11SamplerState* activeSampler = m_linearClampSampler.Get();
+    m_context->PSSetSamplers(0, 1, &activeSampler);
     ID3D11BlendState* activeBlendState = m_blendState.Get();
     m_context->OMSetBlendState(activeBlendState, nullptr, 0xFFFFFFFF);
     m_context->RSSetState(m_rasterizerState.Get());
@@ -603,9 +614,22 @@ void UiRenderer::EndFrame()
         }
         m_context->RSSetScissorRects(1, &scissor);
 
+        // 最近纹素取样的命令单独切一次采样器：放大画布时像素块不被双线性插值糊掉。
+        const bool nearestSampling = command.mode == TextureMode::ColorNearest ||
+                                     command.mode == TextureMode::ColorPremultipliedNearest;
+        ID3D11SamplerState* commandSampler =
+            nearestSampling ? m_pointClampSampler.Get() : m_linearClampSampler.Get();
+        if (commandSampler != activeSampler && commandSampler != nullptr)
+        {
+            m_context->PSSetSamplers(0, 1, &commandSampler);
+            activeSampler = commandSampler;
+        }
+
         ID3D11BlendState* commandBlendState =
-            command.mode == TextureMode::ColorPremultiplied ? m_premultipliedBlendState.Get()
-                                                            : m_blendState.Get();
+            command.mode == TextureMode::ColorPremultiplied ||
+                    command.mode == TextureMode::ColorPremultipliedNearest
+                ? m_premultipliedBlendState.Get()
+                : m_blendState.Get();
         if (commandBlendState != activeBlendState)
         {
             m_context->OMSetBlendState(commandBlendState, nullptr, 0xFFFFFFFF);
@@ -652,7 +676,9 @@ void UiRenderer::EndFrame()
             m_context->VSSetShader(m_textVertexShader.Get(), nullptr, 0);
             ID3D11PixelShader* pixelShader = m_textPixelShader.Get();
             if (command.mode == TextureMode::Color ||
-                command.mode == TextureMode::ColorPremultiplied)
+                command.mode == TextureMode::ColorPremultiplied ||
+                command.mode == TextureMode::ColorNearest ||
+                command.mode == TextureMode::ColorPremultipliedNearest)
             {
                 pixelShader = m_imagePixelShader.Get();
             }
@@ -758,9 +784,12 @@ void UiRenderer::DrawImageQuad(const Rect& destination, const Rect& uv, const Co
 
 void UiRenderer::DrawImageQuadCorners(const Rect& destination, const QuadUv& uv,
                                       const Color& color,
-                                      ID3D11ShaderResourceView* texture)
+                                      ID3D11ShaderResourceView* texture,
+                                      TextureSampling sampling)
 {
-    PushTextureQuad(destination, uv, color, texture, TextureMode::Color);
+    PushTextureQuad(destination, uv, color, texture,
+                    sampling == TextureSampling::Nearest ? TextureMode::ColorNearest
+                                                         : TextureMode::Color);
 }
 
 void UiRenderer::DrawImageQuadPremultiplied(const Rect& destination, const Rect& uv,
@@ -774,9 +803,13 @@ void UiRenderer::DrawImageQuadPremultiplied(const Rect& destination, const Rect&
 
 void UiRenderer::DrawImageQuadCornersPremultiplied(const Rect& destination, const QuadUv& uv,
                                                    const Color& color,
-                                                   ID3D11ShaderResourceView* texture)
+                                                   ID3D11ShaderResourceView* texture,
+                                                   TextureSampling sampling)
 {
-    PushTextureQuad(destination, uv, color, texture, TextureMode::ColorPremultiplied);
+    PushTextureQuad(destination, uv, color, texture,
+                    sampling == TextureSampling::Nearest
+                        ? TextureMode::ColorPremultipliedNearest
+                        : TextureMode::ColorPremultiplied);
 }
 
 void UiRenderer::FillGradientQuad(const Rect& rect, const Color& topLeft, const Color& topRight,

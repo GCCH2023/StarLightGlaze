@@ -966,7 +966,9 @@ void Application::DrawCanvasView()
         if (texture != nullptr && texture->IsReady())
         {
             m_uiHost.Renderer().DrawImageQuadCornersPremultiplied(
-                document, documentUv, { 1.0f, 1.0f, 1.0f, 1.0f }, texture->View());
+                document, documentUv, { 1.0f, 1.0f, 1.0f, 1.0f }, texture->View(),
+                m_view.zoom >= 1.0f ? gfx::UiRenderer::TextureSampling::Nearest
+                                    : gfx::UiRenderer::TextureSampling::Linear);
         }
     }
     else
