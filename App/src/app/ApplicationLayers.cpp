@@ -306,31 +306,79 @@ bool Application::CanToggleClipMask() const
     {
         return true;
     }
-    // 未剪贴：下方必须紧邻一个能当基底的普通图层，组没有 alpha 可借。
-    // 基底本身也可以已剪贴——链会一路解析到最底层，效果等同"多层共用同一个基底"。
+    // 未剪贴：下方没有可当基底的普通图层时，命令仍可用——执行时会把当前层当基底、
+    // 在它上方补一个剪贴层。只有图层数满了才真的做不了。
     const int baseIndex = index + 1;
     if (baseIndex >= static_cast<int>(layers.size()))
     {
-        return false;
+        return layers.size() < static_cast<size_t>(app::kMaxLayerCount);
     }
-    return !layers[static_cast<size_t>(baseIndex)].group;
+    return true;
 }
 
 bool Application::ToggleClipMask()
-{    if (!CanToggleClipMask())
+{
+    if (m_document.Layers().empty())
     {
         return false;
     }
-    const int index = std::clamp(m_document.ActiveLayer(), 0,
-                                 static_cast<int>(m_document.Layers().size()) - 1);
-    app::LayerItem& layer = m_document.Layers()[static_cast<size_t>(index)];
-    // 记录的是基底 id 而不是下标：图层重排后剪贴关系仍然成立。
-    layer.clipBase = layer.clipBase != 0
-                         ? 0
-                         : m_document.Layers()[static_cast<size_t>(index + 1)].id;
+    std::vector<app::LayerItem>& layers = m_document.Layers();
+    const int index = std::clamp(m_document.ActiveLayer(), 0, static_cast<int>(layers.size()) - 1);
+    app::LayerItem& layer = layers[static_cast<size_t>(index)];
+    // 组没有可借的 alpha：既不能当剪贴层，也不能被剪贴。
+    if (layer.group)
+    {
+        SLG_LOG_INFO("clip mask ignored: active layer is a group");
+        return false;
+    }
+
+    // 已剪贴：再按一次释放。
+    if (layer.clipBase != 0)
+    {
+        layer.clipBase = 0;
+        RecordHistory(L"释放剪贴蒙版");
+        BuildLayout();
+        Invalidate();
+        SLG_LOG_INFO("clip mask released: layer {}", layer.id);
+        return true;
+    }
+
+    // 常规路径：下方紧邻一个普通图层，直接剪贴过去。基底本身也可以已剪贴——
+    // 链会一路解析到最底层，效果等同"多层共用同一个基底"。
+    const int baseIndex = index + 1;
+    if (baseIndex < static_cast<int>(layers.size()) && !layers[static_cast<size_t>(baseIndex)].group)
+    {
+        const uint32_t baseId = layers[static_cast<size_t>(baseIndex)].id;
+        layers[static_cast<size_t>(index)].clipBase = baseId;
+        RecordHistory(L"剪贴蒙版");
+        BuildLayout();
+        Invalidate();
+        SLG_LOG_INFO("clip mask set: layer {} -> {}", layers[static_cast<size_t>(index)].id, baseId);
+        return true;
+    }
+
+    // 下方没有可借 alpha 的普通图层（已在最底层，或紧邻是组）：把当前层当基底，
+    // 在它上方补一个空层并剪贴过来。快捷键于是永远有结果，用户不必先手动建层。
+    if (layers.size() >= static_cast<size_t>(app::kMaxLayerCount))
+    {
+        SLG_LOG_INFO("clip mask ignored: layer count at limit");
+        return false;
+    }
+    // insert 之后原引用会失效，先把要用的字段取出来。
+    const uint32_t baseId = layer.id;
+    const uint32_t parentId = layer.parent;
+    const uint32_t number = m_document.TakeNextLayerNumber();
+    app::LayerItem clip;
+    clip.id = number;
+    clip.name = std::format(L"图层 {}", number);
+    clip.parent = parentId;
+    clip.clipBase = baseId;
+    layers.insert(layers.begin() + index, std::move(clip));
+    m_document.SetActiveLayer(index);
     RecordHistory(L"剪贴蒙版");
     BuildLayout();
     Invalidate();
+    SLG_LOG_INFO("clip mask layer added: {} clipped to {}", number, baseId);
     return true;
 }
 
