@@ -103,7 +103,8 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
         return;
     }
 
-    const float radius = brush.RadiusAt(pressure);
+    // 二值笔的笔尖大小固定由用户选择，不随笔压缩放：像素画要求每段落点直径一致。
+    const float radius = brush.binary ? brush.radius : brush.RadiusAt(pressure);
     // 二值笔先把落点吸到像素中心：硬掩码没有抗锯齿，落点停在亚像素位置时，
     // "距离 ≤ 半径"的判定会随浮点误差在边缘抖出参差的锯齿。吸到中心后圆内像素整块
     // 填满、圆外整块留空，台阶正好落在像素边界上。
@@ -118,7 +119,11 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
     const bool subPixel = radius < 0.75f;
     const int centerX = static_cast<int>(std::floor(x));
     const int centerY = static_cast<int>(std::floor(y));
-    float alpha = std::clamp(brush.OpacityAt(pressure) * brush.color.a, 0.0f, 1.0f);
+    // 二值笔直接写前景色（含颜色自身的 alpha），不乘工具不透明度与笔压：
+    // 任何透明度调制都会在像素画里留下半透明像素，看起来就像被混过色。
+    float alpha = brush.binary
+                      ? std::clamp(brush.color.a, 0.0f, 1.0f)
+                      : std::clamp(brush.OpacityAt(pressure) * brush.color.a, 0.0f, 1.0f);
     // 稀释按比例压低这一笔的覆盖度，底下的纸色会更多地透出来。
     // 二值笔不吃稀释：面板不给这一行，掩码也只有两档，再压覆盖度只会让它变成柔边。
     if (!brush.binary)
@@ -219,6 +224,25 @@ void BitmapLayer::Dab(float x, float y, const Brush& brush, bool erase, float pr
                 coverage = brush.binary ? 1.0f
                                         : 1.0f - SmoothStep(inner, radius, distance);
             }
+            if (brush.binary && !erase)
+            {
+                // 像素画的要求：盖到的像素直接写成前景色，不与原有内容做任何合成。
+                // 选区也按硬阈值取舍，避免选区边缘引入半透明像素。
+                if (selection != nullptr && selection->At(px, py) < 128)
+                {
+                    continue;
+                }
+                uint8_t* pixel = row + static_cast<size_t>(px) * 4;
+                pixel[0] = static_cast<uint8_t>(
+                    std::lround(std::clamp(source[0], 0.0f, 1.0f) * 255.0f));
+                pixel[1] = static_cast<uint8_t>(
+                    std::lround(std::clamp(source[1], 0.0f, 1.0f) * 255.0f));
+                pixel[2] = static_cast<uint8_t>(
+                    std::lround(std::clamp(source[2], 0.0f, 1.0f) * 255.0f));
+                pixel[3] = static_cast<uint8_t>(
+                    std::lround(std::clamp(brush.color.a, 0.0f, 1.0f) * 255.0f));
+                continue;
+            }
             // 纹理只调制覆盖度：笔尖纹理给出笔毛疏密，纸纹给出画布颗粒，
             // 两者都按"1 为无影响"做插值，强度为 0 时结果与纯色圆点完全一致。
             float texture = 1.0f;
@@ -285,7 +309,8 @@ void BitmapLayer::StrokeTo(float fromX, float fromY, float toX, float toY, const
 
     // 间距按低压后的实际直径取，压力很小时不会铺出一串重叠的大点；
     // 下限 0.5px 兜住极细笔尖，避免一段短线被切出成千上万个落点。
-    const float radius = brush.RadiusAt(pressure);
+    // 二值笔的直径同样不随笔压变化，保证整条线宽度一致。
+    const float radius = brush.binary ? brush.radius : brush.RadiusAt(pressure);
     const float spacing = std::max(std::clamp(brush.spacing, 0.01f, 1.0f) * radius * 2.0f, 0.5f);
     const float dx = toX - fromX;
     const float dy = toY - fromY;
