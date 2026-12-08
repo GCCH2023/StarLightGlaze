@@ -213,14 +213,14 @@ namespace app
             bool showGrid = false;
             bool showPixelGrid = false;
             int pixelGridThreshold = 8;
-            bool canvasFollowPanel = false;
+            bool canvasFollowPanel = true;
             bool darkTheme = true;
             bool toolPanel = true;
             bool propertiesPanel = true;
             bool layersPanel = true;
             bool historyPanel = true;
             bool colorPanel = true;
-            bool showNavigator = false;
+            bool showNavigator = true;
         };
 
         // 分页数量：视图 / 主题 / 面板，与 Pages() 的顺序一致。
@@ -235,6 +235,10 @@ namespace app
 
         // 用宿主当前值填满各选项。
         void Begin(const Values& current);
+        // 恢复全部选项到默认值；只改对话框里的待提交值。
+        void ResetDefaults();
+        // 只把面板显隐恢复为默认。
+        void ResetPanels();
         // 收尾阈值输入框：夹取到量程并规范化文本。
         void Commit();
         void Reset();

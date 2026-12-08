@@ -1288,6 +1288,24 @@ bool Application::ExecuteAppCommand(Command command)
         ShowSettingsDialog();
         return true;
 
+    case Command::SettingsResetDefaults:
+
+        if (m_appUi.settings.open)
+        {
+            m_appUi.settings.ResetDefaults();
+            Invalidate();
+        }
+        return true;
+
+    case Command::SettingsResetPanels:
+
+        if (m_appUi.settings.open)
+        {
+            m_appUi.settings.ResetPanels();
+            Invalidate();
+        }
+        return true;
+
     case Command::CommandPalette:
 
         ToggleCommandPalette();

@@ -64,11 +64,15 @@ struct DialogField
     bool slider = false;
     int sliderMin = 0;
     int sliderMax = 100;
+    // 操作按钮行：非零时在控件区画一个按钮，点击触发该命令；
+    // 按钮文字放在 value 里，label 留空。
+    int actionCommand = 0;
 
     bool IsChoice() const noexcept { return edit == nullptr && !choices.empty(); }
     bool IsInfo() const noexcept { return edit == nullptr && choices.empty(); }
     bool IsCheckbox() const noexcept { return checked != nullptr; }
     bool IsSlider() const noexcept { return slider && edit != nullptr; }
+    bool IsAction() const noexcept { return actionCommand != 0; }
     bool HasTrailing() const noexcept
     {
         return !trailingChoices.empty() || trailingReserve > 0.0f;
@@ -199,9 +203,14 @@ private:
     void DrawSwatch(gfx::UiRenderer& renderer, size_t row, const Theme& theme) const;
     // 滑块行：从输入框文本解析当前值并画轨道与滑块。
     void DrawSliderField(gfx::UiRenderer& renderer, size_t row, const Theme& theme) const;
+    // 操作按钮行：在控件区画按钮，点击通过 command 回调触发。
+    void DrawActionField(gfx::UiRenderer& renderer, gfx::TextRenderer& text, size_t row,
+                         const Theme& theme) const;
     int SliderValue(const DialogField& field) const;
     // 按横坐标更新滑块对应的数值，并同步写回输入框。
     void UpdateSliderFromX(size_t row, float x);
+    // 命中操作按钮行；未命中返回 -1。
+    int HitTestActionRow(float x, float y) const;
     // 切换分页：换字段、清焦点并重算几何。
     void SetPage(int index);
 
@@ -248,6 +257,9 @@ private:
     bool m_openChoiceTrailing = false;
     // 正在拖动的滑块行；-1 表示没有。
     int m_draggingSliderRow = -1;
+    // 操作按钮行的悬停与按下状态。
+    int m_hoveredActionRow = -1;
+    int m_pressedActionRow = -1;
     MenuPopup m_choicePopup;
 };
 

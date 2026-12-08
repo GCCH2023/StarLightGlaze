@@ -436,7 +436,11 @@ void Dialog::Draw(const WidgetDrawContext& context) const
     {
         const DialogField& field = m_fields[i];
         text.DrawTextLeft(renderer, m_fieldLabelBounds[i], 0.0f, field.label, lineStyle);
-        if (field.IsCheckbox())
+        if (field.IsAction())
+        {
+            DrawActionField(renderer, text, i, theme);
+        }
+        else if (field.IsCheckbox())
         {
             DrawCheckbox(renderer, text, m_fieldBounds[i], L"", *field.checked, false,
                          static_cast<int>(i) == m_focusedField, scale, theme);
@@ -604,6 +608,27 @@ void Dialog::DrawSliderField(gfx::UiRenderer& renderer, size_t row, const Theme&
                              thumbRadius, theme.thumb);
 }
 
+void Dialog::DrawActionField(gfx::UiRenderer& renderer, gfx::TextRenderer& text, size_t row,
+                             const Theme& theme) const
+{
+    const DialogField& field = m_fields[row];
+    const gfx::Rect& box = m_fieldBounds[row];
+    if (box.IsEmpty())
+    {
+        return;
+    }
+    const bool down = static_cast<int>(row) == m_pressedActionRow;
+    const bool hot = static_cast<int>(row) == m_hoveredActionRow;
+    const float radius = 4.0f * m_scale;
+    const gfx::Color fill = down ? theme.controlPressed
+                                 : (hot ? theme.controlHover : theme.panelRaised);
+    renderer.FillRoundedRect(box, radius, fill);
+    renderer.StrokeRoundedRect(box, radius, std::max(1.0f, m_scale), theme.border);
+    gfx::TextStyle style = theme.bodyStyle;
+    style.color = hot || down ? theme.textPrimary : theme.textSecondary;
+    text.DrawTextCentered(renderer, box, field.value, style);
+}
+
 int Dialog::SliderValue(const DialogField& field) const
 {
     if (field.edit == nullptr)
@@ -703,6 +728,8 @@ void Dialog::SetPage(int index)
     m_activePage = index;
     m_fields = m_pages[static_cast<size_t>(index)].fields;
     m_draggingSliderRow = -1;
+    m_hoveredActionRow = -1;
+    m_pressedActionRow = -1;
     ResetChoice();
     m_focusedField = -1;
     m_focusedButton = -1;
@@ -802,6 +829,8 @@ void Dialog::ResetInteraction() noexcept
     m_focusedField = -1;
     m_focusedButton = -1;
     m_draggingSliderRow = -1;
+    m_hoveredActionRow = -1;
+    m_pressedActionRow = -1;
     m_pointerCaptured = false;
 }
 
@@ -832,7 +861,8 @@ void Dialog::FocusField(int index)
     else
     {
         const DialogField& field = m_fields[static_cast<size_t>(index)];
-        if (field.IsInfo() && !field.trailingSwatch && !field.IsCheckbox())
+        if (field.IsAction() ||
+            (field.IsInfo() && !field.trailingSwatch && !field.IsCheckbox()))
         {
             index = -1;
         }
@@ -879,7 +909,8 @@ void Dialog::CycleFocus(int direction)
             return true;
         }
         const DialogField& field = m_fields[static_cast<size_t>(index)];
-        return !field.IsInfo() || field.trailingSwatch || field.IsCheckbox();
+        return !field.IsAction() &&
+               (!field.IsInfo() || field.trailingSwatch || field.IsCheckbox());
     };
     int index = m_focusedField >= 0
                     ? m_focusedField
@@ -959,6 +990,15 @@ bool Dialog::OnPointerDown(const PointerInput& in)
             }
         }
     }
+    const int actionRow = HitTestActionRow(in.x, in.y);
+    if (actionRow >= 0)
+    {
+        m_pressedActionRow = actionRow;
+        m_hoveredActionRow = actionRow;
+        SetPointerCapture(true);
+        RequestInvalidate();
+        return true;
+    }
     if (field >= 0)
     {
         FocusField(field);
@@ -1028,6 +1068,15 @@ bool Dialog::OnPointerMove(const PointerInput& in)
         UpdateSliderFromX(static_cast<size_t>(m_draggingSliderRow), in.x);
         return true;
     }
+    if (!IsChoiceOpen())
+    {
+        const int action = HitTestActionRow(in.x, in.y);
+        if (action != m_hoveredActionRow)
+        {
+            m_hoveredActionRow = action;
+            RequestInvalidate();
+        }
+    }
     if (IsChoiceOpen())
     {
         const int item = HitTestChoiceItem(in.x, in.y);
@@ -1051,6 +1100,18 @@ bool Dialog::OnPointerMove(const PointerInput& in)
 
 void Dialog::OnPointerUp(const PointerInput& in)
 {
+    if (m_pressedActionRow >= 0)
+    {
+        const int pressed = m_pressedActionRow;
+        m_pressedActionRow = -1;
+        SetPointerCapture(false);
+        RequestInvalidate();
+        if (HitTestActionRow(in.x, in.y) == pressed && m_callbacks.command)
+        {
+            m_callbacks.command(m_fields[static_cast<size_t>(pressed)].actionCommand);
+        }
+        return;
+    }
     if (m_draggingSliderRow >= 0)
     {
         UpdateSliderFromX(static_cast<size_t>(m_draggingSliderRow), in.x);
@@ -1090,9 +1151,19 @@ void Dialog::OnPointerUp(const PointerInput& in)
 
 void Dialog::PointerLeave()
 {
+    bool changed = false;
     if (m_hoveredButton >= 0)
     {
         m_hoveredButton = -1;
+        changed = true;
+    }
+    if (m_hoveredActionRow >= 0)
+    {
+        m_hoveredActionRow = -1;
+        changed = true;
+    }
+    if (changed)
+    {
         RequestInvalidate();
     }
 }
@@ -1102,6 +1173,7 @@ void Dialog::CancelPointer() noexcept
     m_pressedButton = -1;
     m_choicePressed = -1;
     m_draggingSliderRow = -1;
+    m_pressedActionRow = -1;
     m_pointerCaptured = false;
 }
 
@@ -1457,6 +1529,22 @@ int Dialog::HitTestField(float x, float y) const
             (i < m_fieldSliderBounds.size() && m_fieldSliderBounds[i].Contains(x, y)) ||
             (i < m_fieldTrailingBounds.size() && m_fieldTrailingBounds[i].Contains(x, y)) ||
             (m_fields[i].IsCheckbox() && m_fieldLabelBounds[i].Contains(x, y)))
+        {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+int Dialog::HitTestActionRow(float x, float y) const
+{
+    if (!IsOpen() || !m_bounds.Contains(x, y))
+    {
+        return -1;
+    }
+    for (size_t i = 0; i < m_fieldBounds.size(); ++i)
+    {
+        if (m_fields[i].IsAction() && m_fieldBounds[i].Contains(x, y))
         {
             return static_cast<int>(i);
         }

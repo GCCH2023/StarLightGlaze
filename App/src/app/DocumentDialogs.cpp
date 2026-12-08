@@ -485,6 +485,23 @@ void SettingsDialogState::Commit()
     pixelGridThreshold.Commit();
 }
 
+void SettingsDialogState::ResetDefaults()
+{
+    value = Values{};
+    pixelGridThreshold.SetValue(value.pixelGridThreshold);
+    pixelGridThreshold.Edit().ClearHistory();
+}
+
+void SettingsDialogState::ResetPanels()
+{
+    value.toolPanel = true;
+    value.propertiesPanel = true;
+    value.layersPanel = true;
+    value.historyPanel = true;
+    value.colorPanel = true;
+    value.showNavigator = true;
+}
+
 void SettingsDialogState::Reset()
 {
     open = false;
@@ -531,6 +548,17 @@ std::vector<ui::DialogPage> SettingsDialogState::Pages()
     panels.fields.push_back(CheckboxRow(L"历史面板", &value.historyPanel));
     panels.fields.push_back(CheckboxRow(L"颜色面板", &value.colorPanel));
     panels.fields.push_back(CheckboxRow(L"导航器", &value.showNavigator));
+
+    // 面板页底部的两个表单操作：只改待提交值，点确定后才生效。
+    ui::DialogField resetPanels;
+    resetPanels.value = L"重置面板布局";
+    resetPanels.actionCommand = static_cast<int>(Command::SettingsResetPanels);
+    panels.fields.push_back(std::move(resetPanels));
+
+    ui::DialogField resetAll;
+    resetAll.value = L"恢复默认设置";
+    resetAll.actionCommand = static_cast<int>(Command::SettingsResetDefaults);
+    panels.fields.push_back(std::move(resetAll));
 
     return { std::move(view), std::move(theme), std::move(panels) };
 }
