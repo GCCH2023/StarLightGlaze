@@ -10,7 +10,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(StarLightGlaze
-    VERSION 0.1.0
+    VERSION 0.2.0
     DESCRIPTION "StarLightGlaze 自绘 GUI 框架与绘图应用"
     LANGUAGES CXX)
 

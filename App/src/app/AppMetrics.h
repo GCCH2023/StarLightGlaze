@@ -52,7 +52,7 @@ inline constexpr wchar_t kMenuMnemonics[kMenuCount] = {
 };
 
 // 版本号：与 CMake 的 project(VERSION) 保持一致，关于对话框等处统一展示。
-inline constexpr const wchar_t* kAppVersion = L"0.1.0";
+inline constexpr const wchar_t* kAppVersion = L"0.2.0";
 
 // ---- 属性面板 ----
 inline constexpr const wchar_t* kSliderLabels[kSliderCount] = {
