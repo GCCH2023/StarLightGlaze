@@ -106,10 +106,11 @@ public:
               gfx::TextRenderer& text, const gfx::Rect& windowBounds,
               std::vector<DialogField> fields = {});
     // 分页表单：页签可点击，切换页只换字段，不改变标题与按钮。
+    // activePage 为打开时停在的页，越界会被夹到合法范围。
     void Open(std::wstring title, std::vector<std::wstring> lines,
               std::vector<DialogButton> buttons, float scale, const Theme& theme,
               gfx::TextRenderer& text, const gfx::Rect& windowBounds,
-              std::vector<DialogPage> pages);
+              std::vector<DialogPage> pages, int activePage = 0);
 
     void SetCaretVisible(bool visible) noexcept { m_caretVisible = visible; }
     void Draw(const WidgetDrawContext& context) const override;
@@ -179,6 +180,8 @@ public:
     int ChoiceCount() const noexcept;
 
     bool IsOpen() const noexcept { return !m_buttons.empty(); }
+    // 当前分页下标；单页表单恒为 0。
+    int ActivePage() const noexcept { return m_activePage; }
     const std::vector<DialogButton>& Buttons() const noexcept { return m_buttons; }
     const std::vector<DialogField>& Fields() const noexcept { return m_fields; }
     // 主按钮下标，没有主按钮时返回 -1。

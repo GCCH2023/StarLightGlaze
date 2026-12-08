@@ -145,6 +145,9 @@ void RegisterEditorSettings(core::Settings& settings, EditorState& state, AppUi&
     settings.Bind(L"view.navigator", state.showNavigator);
     settings.Bind(L"view.canvasFollowPanel", canvasFollowPanel);
     settings.Bind(L"view.navigatorDocked", navigatorDocked);
+    // 记住设置对话框上次停留的页签，重开时直接回到该页。
+    settings.Bind(L"view.settingsPage", ui.settings.page, 0,
+                  SettingsDialogState::kPageCount - 1);
 
     // ---- 颜色 ----
     // 主色与辅色存 #RRGGBBAA；主色读回后要把色相/饱和度/明度记忆值重算一遍，

@@ -108,7 +108,7 @@ void Application::ShowSettingsDialog()
     {
         m_appUi.dialog.Open(spec.title, spec.lines, spec.buttons, m_uiHost.DpiScale(),
                             m_uiHost.ThemeRef(), m_uiHost.Text(), windowBounds,
-                            m_appUi.settings.Pages());
+                            m_appUi.settings.Pages(), m_appUi.settings.page);
     });
     ResetTooltip();
     Invalidate();
@@ -2496,6 +2496,11 @@ void Application::CloseDialog()
         CloseColorPicker();
     }
     SLG_LOG_INFO("dialog closed");
+    if (m_appUi.settings.open)
+    {
+        // 记住关闭时停留的页签，下次打开设置仍然回到这一页。
+        m_appUi.settings.page = m_appUi.dialog.ActivePage();
+    }
     m_appUi.dialog.Close();
     EndTextSelection(false);
     // 文档与滤镜表单统一复位。

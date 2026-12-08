@@ -84,7 +84,7 @@ void Dialog::Open(std::wstring title, std::vector<std::wstring> lines,
 void Dialog::Open(std::wstring title, std::vector<std::wstring> lines,
                   std::vector<DialogButton> buttons, float scale, const Theme& theme,
                   gfx::TextRenderer& text, const gfx::Rect& windowBounds,
-                  std::vector<DialogPage> pages)
+                  std::vector<DialogPage> pages, int activePage)
 {
     const bool releaseCapture = m_pointerCaptured;
     ResetInteraction();
@@ -96,11 +96,13 @@ void Dialog::Open(std::wstring title, std::vector<std::wstring> lines,
     m_lines = std::move(lines);
     m_buttons = std::move(buttons);
     m_pages = std::move(pages);
-    m_activePage = 0;
+    m_activePage = m_pages.empty()
+                       ? 0
+                       : std::clamp(activePage, 0, static_cast<int>(m_pages.size()) - 1);
     m_fields.clear();
     if (!m_pages.empty())
     {
-        m_fields = m_pages.front().fields;
+        m_fields = m_pages[static_cast<size_t>(m_activePage)].fields;
     }
     m_theme = &theme;
     m_text = &text;

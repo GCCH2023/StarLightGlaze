@@ -223,9 +223,14 @@ namespace app
             bool showNavigator = false;
         };
 
+        // 分页数量：视图 / 主题 / 面板，与 Pages() 的顺序一致。
+        static constexpr int kPageCount = 3;
+
         Values value;
         // 阈值输入框：量程与配置持久化范围一致。
         ui::NumberField pixelGridThreshold{ 2, 64 };
+        // 上次停留的页签；跨开关保留，再次打开时回到该页。
+        int page = 0;
         bool open = false;
 
         // 用宿主当前值填满各选项。
