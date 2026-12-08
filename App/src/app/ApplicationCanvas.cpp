@@ -1031,6 +1031,69 @@ void Application::DrawCanvasView()
         m_uiHost.Renderer().PopClip();
     }
 
+    if (m_state.activeTool == kToolBinPen && m_view.zoom >= 8.0f)
+    {
+        // 二值笔用于像素画：单个像素放大到足够大时叠加逐像素网格，方便对齐并检查锯齿。
+        // 与上面的常规网格相互独立，可以同时显示。
+        float docX0 = 0.0f;
+        float docY0 = 0.0f;
+        float docX1 = 0.0f;
+        float docY1 = 0.0f;
+        m_view.ScreenToDocument(m_canvasBounds.left, m_canvasBounds.top, m_document.Width(),
+                                m_document.Height(), docX0, docY0);
+        m_view.ScreenToDocument(m_canvasBounds.right, m_canvasBounds.bottom, m_document.Width(),
+                                m_document.Height(), docX1, docY1);
+        // 90° 倍数旋转下屏幕矩形仍对应文档里的轴对齐矩形，取两角即可得可视范围。
+        const float left = std::max(0.0f, std::min(docX0, docX1));
+        const float top = std::max(0.0f, std::min(docY0, docY1));
+        const float right =
+            std::min(static_cast<float>(m_document.Width()), std::max(docX0, docX1));
+        const float bottom =
+            std::min(static_cast<float>(m_document.Height()), std::max(docY0, docY1));
+        if (right > left && bottom > top)
+        {
+            const gfx::Color pixelGridColor = m_uiHost.ThemeRef().gridLine;
+            const auto drawPixelLine = [&](float fromX, float fromY, float toX, float toY)
+            {
+                float x0 = 0.0f;
+                float y0 = 0.0f;
+                float x1 = 0.0f;
+                float y1 = 0.0f;
+                m_view.DocumentToScreen(fromX, fromY, m_document.Width(), m_document.Height(),
+                                        x0, y0);
+                m_view.DocumentToScreen(toX, toY, m_document.Width(), m_document.Height(), x1,
+                                        y1);
+                // 线宽固定 1 物理像素，放大后不会把相邻像素块吃掉。
+                if (std::abs(x1 - x0) < 0.5f)
+                {
+                    m_uiHost.Renderer().FillRect(
+                        { x0, std::min(y0, y1), x0 + 1.0f, std::max(y0, y1) },
+                        pixelGridColor);
+                }
+                else
+                {
+                    m_uiHost.Renderer().FillRect(
+                        { std::min(x0, x1), y0, std::max(x0, x1), y0 + 1.0f },
+                        pixelGridColor);
+                }
+            };
+            m_uiHost.Renderer().PushClip(document);
+            const int firstX = static_cast<int>(std::ceil(left));
+            const int lastX = static_cast<int>(std::floor(right));
+            for (int x = firstX; x <= lastX; ++x)
+            {
+                drawPixelLine(static_cast<float>(x), top, static_cast<float>(x), bottom);
+            }
+            const int firstY = static_cast<int>(std::ceil(top));
+            const int lastY = static_cast<int>(std::floor(bottom));
+            for (int y = firstY; y <= lastY; ++y)
+            {
+                drawPixelLine(left, static_cast<float>(y), right, static_cast<float>(y));
+            }
+            m_uiHost.Renderer().PopClip();
+        }
+    }
+
     DrawSelectionOverlay();
     DrawShapeEditOverlay();
     DrawShapeOverlay();
