@@ -2,6 +2,8 @@
 
 #include "core/Log.h"
 
+#include <algorithm>
+
 namespace app
 {
 
@@ -14,6 +16,14 @@ void Application::ToggleGrid()
     m_state.showGrid = !m_state.showGrid;
     SLG_LOG_INFO("grid {}", m_state.showGrid ? "on" : "off");
     BuildLayout();
+    Invalidate();
+}
+
+void Application::TogglePixelGrid()
+{
+    // 逐像素网格只影响绘制，不改布局；放大不足时由绘制处自行跳过。
+    m_state.showPixelGrid = !m_state.showPixelGrid;
+    SLG_LOG_INFO("pixel grid {}", m_state.showPixelGrid ? "on" : "off");
     Invalidate();
 }
 

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <format>
 #include <string>
 #include <vector>
 
@@ -59,7 +60,8 @@ Application::WelcomeLayout Application::BuildWelcomeLayout() const
                                          : static_cast<float>(recentCount) * kRowHeight * scale;
 
     const float contentH = pad * 2.0f + titleH + kTitleGap * scale + captionH +
-                           kActionTopGap * scale + (kActionHeight * 2.0f + kActionGap) * scale +
+                           kActionTopGap * scale +
+                           (kActionHeight * 3.0f + kActionGap * 2.0f) * scale +
                            kSectionTopGap * scale + kSectionHeaderHeight * scale + listH;
     const float available = m_canvasBounds.Width() - pad;
     const float width = std::min(kCardWidth * scale, std::max(available, kCardMinWidth * scale));
@@ -79,6 +81,8 @@ Application::WelcomeLayout Application::BuildWelcomeLayout() const
     y = layout.subtitleRect.bottom + kActionTopGap * scale;
     layout.newAction = { x0, y, x1, y + kActionHeight * scale };
     y = layout.newAction.bottom + kActionGap * scale;
+    layout.quickNewAction = { x0, y, x1, y + kActionHeight * scale };
+    y = layout.quickNewAction.bottom + kActionGap * scale;
     layout.openAction = { x0, y, x1, y + kActionHeight * scale };
     y = layout.openAction.bottom + kSectionTopGap * scale;
     layout.sectionHeader = { x0, y, x1, y + kSectionHeaderHeight * scale };
@@ -117,15 +121,19 @@ int Application::WelcomeHoverAt(int x, int y) const
     {
         return 1;
     }
-    if (layout.openAction.Contains(fx, fy))
+    if (layout.quickNewAction.Contains(fx, fy))
     {
         return 2;
+    }
+    if (layout.openAction.Contains(fx, fy))
+    {
+        return 3;
     }
     for (std::size_t i = 0; i < layout.rows.size(); ++i)
     {
         if (layout.rows[i].Contains(fx, fy))
         {
-            return static_cast<int>(i) + 3;
+            return static_cast<int>(i) + 4;
         }
     }
     return 0;
@@ -184,7 +192,11 @@ void Application::DrawWelcomeScreen()
         text.DrawTextRight(renderer, rect, kActionPadding * scale, shortcut, caption);
     };
     drawAction(layout.newAction, L"新建图像", L"Ctrl+N", 1);
-    drawAction(layout.openAction, L"打开图像", L"Ctrl+O", 2);
+    // 右侧顺带显示将要沿用的尺寸，用户点之前就知道会建多大的图。
+    const std::wstring quickHint = std::format(L"{} × {}", m_state.documentDefaults.width,
+                                               m_state.documentDefaults.height);
+    drawAction(layout.quickNewAction, L"按上次设置新建", quickHint.c_str(), 2);
+    drawAction(layout.openAction, L"打开图像", L"Ctrl+O", 3);
 
     text.DrawTextLeft(renderer, layout.sectionHeader, 0.0f, L"最近打开", caption);
 
@@ -196,7 +208,7 @@ void Application::DrawWelcomeScreen()
     for (std::size_t i = 0; i < layout.rows.size(); ++i)
     {
         const gfx::Rect& row = layout.rows[i];
-        if (m_welcomeHover == static_cast<int>(i) + 3)
+        if (m_welcomeHover == static_cast<int>(i) + 4)
         {
             renderer.FillRoundedRect(row, itemRadius, theme.controlHover);
         }
@@ -235,11 +247,16 @@ bool Application::HandleWelcomePrimaryClick(int x, int y)
     }
     if (hover == 2)
     {
+        RequestNewDocumentWithLastSettings();
+        return true;
+    }
+    if (hover == 3)
+    {
         ExecuteMenuCommand(static_cast<int>(Command::OpenDocument));
         return true;
     }
 
-    const std::size_t index = static_cast<std::size_t>(hover - 3);
+    const std::size_t index = static_cast<std::size_t>(hover - 4);
     const std::vector<std::wstring>& recent = m_docIO.RecentFiles();
     if (index >= recent.size())
     {

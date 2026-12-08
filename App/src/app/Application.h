@@ -227,7 +227,7 @@ private:
     void CenterCanvasDuringSplitterDrag();
     void ToggleCanvasFollowPanel();
     void DrawCanvasView();
-    // 空文档时的欢迎页：标题、新建/打开两个入口，以及最近打开的文件列表。
+    // 空文档时的欢迎页：标题、新建/按上次设置新建/打开三个入口，以及最近打开的文件列表。
     // 布局由 BuildWelcomeLayout 统一产出，绘制与命中读同一份矩形，
     // 不会出现"画在一处、点在另一处"。
     struct WelcomeLayout
@@ -236,6 +236,7 @@ private:
         gfx::Rect titleRect;
         gfx::Rect subtitleRect;
         gfx::Rect newAction;
+        gfx::Rect quickNewAction;
         gfx::Rect openAction;
         gfx::Rect sectionHeader;
         gfx::Rect emptyHint;
@@ -244,7 +245,7 @@ private:
     WelcomeLayout BuildWelcomeLayout() const;
     void DrawWelcomeScreen();
     bool HandleWelcomePrimaryClick(int x, int y);
-    // 悬停项编码：0 无，1 新建，2 打开，3+i 表示第 i 个最近文件。
+    // 悬停项编码：0 无，1 新建，2 按上次设置新建，3 打开，4+i 表示第 i 个最近文件。
     int WelcomeHoverAt(int x, int y) const;
     bool CanvasContains(int x, int y) const;
     bool HandlePenPointer(const ui::PenPointerInput& in);
@@ -669,6 +670,9 @@ private:
     void RelayoutColorPicker(const gfx::Rect& windowBounds);
 
     void ShowAboutDialog();
+    // 统一设置对话框：目前只有视图选项，确定时写回并持久化。
+    void ShowSettingsDialog();
+    void ApplySettingsDialog();
     void ShowNewDocumentDialog();
     void CloseDialog();
     void NormalizeDialogFields();
@@ -786,13 +790,20 @@ private:
     // ---- 滤镜 ----
     // 当前图层能否作为滤镜目标：必须是已分配像素、未锁定的普通图层。
     bool CanFilterActiveLayer() const;
+    // 当前图层能否作为“图像描边”目标：允许空白图层（提交时再分配像素），
+    // 但至少要有一层可见像素提供轮廓。
+    bool CanImageOutline() const;
     // 对当前图层整层提交一次后台滤镜；成功入队后由完成回调记像素历史。
     bool ApplyLayerFilter(const paint::FilterSettings& settings, std::wstring& error);
+    bool ApplyLayerFilter(const paint::FilterSettings& settings, FilterScope scope,
+                          std::wstring& error);
     // 反相没有参数，菜单点击后立即执行。
     void InvertActiveLayer();
     void ShowBrightnessContrastDialog();
     void ShowHueSaturationDialog();
     void ShowGaussianBlurDialog();
+    void ShowOutlineDialog();
+    void ShowImageOutlineDialog();
     // 当前打开的滤镜对话框按表单值执行；失败时把原因写进摘要行并保留对话框。
     bool ApplyFilterDialog();
     void UpdateFilterSummary();
@@ -914,6 +925,8 @@ private:
     // 关窗/切文档前把进行中的改名与文字编辑落定，避免确认框看不到最新改动。
     void SettleDocumentEdits();
     void RequestNewDocument();
+    // 空白工作区的一键新建：沿用上次新建的尺寸、分辨率与背景，不再弹表单。
+    void RequestNewDocumentWithLastSettings();
     void RequestOpenDocument();
     void RequestOpenRecent(std::wstring path);
     void RequestCloseWindow(bool continuing = false);
@@ -1052,6 +1065,7 @@ private:
     void OnSliderEdit(ui::WidgetId id, float position);
     void OnSliderEnd(ui::WidgetId id, bool cancelled);
     void ToggleGrid();
+    void TogglePixelGrid();
     // persist 为 true 时同步写回工作区；启动阶段还没创建窗口，也允许调用。
     void SetTheme(ui::ThemeKind kind, bool persist);
 
@@ -1088,6 +1102,13 @@ private:
     static constexpr int kHueRowSummary = 2;
     static constexpr int kBlurRowRadius = 0;
     static constexpr int kBlurRowSummary = 1;
+    // 描边：范围、宽度、位置、颜色、不透明度、摘要。
+    static constexpr int kOutlineRowScope = 0;
+    static constexpr int kOutlineRowWidth = 1;
+    static constexpr int kOutlineRowPosition = 2;
+    static constexpr int kOutlineRowColor = 3;
+    static constexpr int kOutlineRowOpacity = 4;
+    static constexpr int kOutlineRowSummary = 5;
     static constexpr float kMinZoom = 0.02f;
     static constexpr float kMaxZoom = 64.0f;
     // 半径下限 0.5px 对应直径 1px：Dab 对亚像素半径做落点像素实心填充，

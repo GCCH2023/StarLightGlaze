@@ -203,13 +203,63 @@ namespace app
         gfx::Color SwatchColor() const;
     };
 
+    // 统一设置对话框：分「视图 / 主题 / 面板」三页，字段值在打开时捕获、
+    // 确定时写回。开关项用复选框，阈值用滑块加输入框。
+    struct SettingsDialogState
+    {
+        // 打开时的宿主状态快照：各选项直接指向这里，关闭时无需回拷。
+        struct Values
+        {
+            bool showGrid = false;
+            // 常规网格间距，单位是文档像素。
+            int gridSize = 120;
+            bool showPixelGrid = false;
+            int pixelGridThreshold = 8;
+            bool canvasFollowPanel = true;
+            bool darkTheme = true;
+            bool toolPanel = true;
+            bool propertiesPanel = true;
+            bool layersPanel = true;
+            bool historyPanel = true;
+            bool colorPanel = true;
+            bool showNavigator = true;
+        };
+
+        // 分页数量：视图 / 主题 / 面板，与 Pages() 的顺序一致。
+        static constexpr int kPageCount = 3;
+
+        Values value;
+        // 阈值与网格间距的输入框：量程与配置持久化范围一致。
+        ui::NumberField pixelGridThreshold{ 2, 64 };
+        ui::NumberField gridSize{ 4, 1024 };
+        // 上次停留的页签；跨开关保留，再次打开时回到该页。
+        int page = 0;
+        bool open = false;
+
+        // 用宿主当前值填满各选项。
+        void Begin(const Values& current);
+        // 恢复全部选项到默认值；只改对话框里的待提交值。
+        void ResetDefaults();
+        // 只把面板显隐恢复为默认。
+        void ResetPanels();
+        // 收尾阈值输入框：夹取到量程并规范化文本。
+        void Commit();
+        void Reset();
+        std::vector<ui::DialogPage> Pages();
+        int PixelGridThreshold() const { return pixelGridThreshold.Value(); }
+        int GridSize() const { return gridSize.Value(); }
+    };
+
+    DialogSpec SettingsDialogSpec();
+
     // 滤镜对话框的种类：三份表单共用一组参数控件，打开哪份由 kind 决定。
     enum class FilterDialogKind
     {
         None,
         BrightnessContrast,
         HueSaturation,
-        GaussianBlur
+        GaussianBlur,
+        Outline
     };
 
     // 滤镜表单：参数保留上次使用值，字段提交、摘要与滤镜设置都收在这里。
@@ -220,6 +270,16 @@ namespace app
         ui::NumberField hue{ -180, 180 };
         ui::NumberField saturation{ -100, 100 };
         ui::NumberField blurRadius{ 0, paint::kMaxBlurRadius };
+        ui::NumberField outlineWidth{ 1, paint::kMaxOutlineWidth };
+        ui::NumberField outlineOpacity{ 0, 100 };
+        // 0 外侧、1 居中、2 内侧；0 选区边界、1 图层内容。
+        int outlinePosition = 0;
+        int outlineScope = 1;
+        bool outlineHasSelection = false;
+        // true：图像描边（输入整幅可见图像，结果写回当前图层）；false：图层/选区描边。
+        bool imageOutline = false;
+        gfx::Color outlineColor{ 0.0f, 0.0f, 0.0f, 1.0f };
+        bool outlineColorPick = false;
         std::wstring error;
         FilterDialogKind kind = FilterDialogKind::None;
 
@@ -227,9 +287,13 @@ namespace app
         bool IsBrightness() const noexcept { return kind == FilterDialogKind::BrightnessContrast; }
         bool IsHue() const noexcept { return kind == FilterDialogKind::HueSaturation; }
         bool IsBlur() const noexcept { return kind == FilterDialogKind::GaussianBlur; }
+        bool IsOutline() const noexcept { return kind == FilterDialogKind::Outline; }
 
         // 打开前清错误并丢弃该表单的历史。
         void Begin(FilterDialogKind dialogKind);
+        void Begin(FilterDialogKind dialogKind, const gfx::Color& foreground, bool hasSelection);
+        void Begin(FilterDialogKind dialogKind, const gfx::Color& foreground, bool hasSelection,
+                   bool wholeImage);
         void Commit();
         void Reset();
         std::vector<ui::DialogField> Fields();
@@ -239,7 +303,8 @@ namespace app
         std::wstring Summary(const std::wstring& layerName) const;
     };
 
-    DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName);
+    DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName,
+                                bool imageOutline = false, bool targetHidden = false);
 
     // 当前打开的是哪一份文档表单；宿主据此决定提交与刷新哪一份摘要。
     enum class DocumentDialogKind

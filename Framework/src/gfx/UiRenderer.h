@@ -32,6 +32,13 @@ public:
     void BeginFrame(uint32_t width, uint32_t height);
     void EndFrame();
 
+    // 纹理取样方式：放大查看像素时用 Nearest，缩小时用 Linear 避免闪烁。
+    enum class TextureSampling
+    {
+        Linear,
+        Nearest,
+    };
+
     // 裁剪栈：PushClip 把新矩形与当前裁剪求交，PopClip 恢复上一层。
     // 嵌套滚动、弹层覆盖与画布叠加都用这一对，调用方不再需要知道外层裁剪是什么。
     void PushClip(const Rect& rect);
@@ -69,8 +76,18 @@ public:
     void DrawImageQuad(const Rect& destination, const Rect& uv, const Color& color,
                        ID3D11ShaderResourceView* texture);
     // 逐角 UV，用于 90° 旋转或镜像的贴图（四角 UV 不在一个矩形里）。
+    // sampling 为 Nearest 时按最近的纹素取样，放大画布可看到清晰的像素块。
     void DrawImageQuadCorners(const Rect& destination, const QuadUv& uv, const Color& color,
-                              ID3D11ShaderResourceView* texture);
+                              ID3D11ShaderResourceView* texture,
+                              TextureSampling sampling = TextureSampling::Linear);
+    // 预乘 alpha 纹理：color 的 RGB 需与 A 相同（通常都传不透明度），
+    // 这样双线性采样与 ONE / INV_SRC_ALPHA 混合都不会在边缘渗出黑色。
+    void DrawImageQuadPremultiplied(const Rect& destination, const Rect& uv, const Color& color,
+                                    ID3D11ShaderResourceView* texture);
+    void DrawImageQuadCornersPremultiplied(const Rect& destination, const QuadUv& uv,
+                                           const Color& color,
+                                           ID3D11ShaderResourceView* texture,
+                                           TextureSampling sampling = TextureSampling::Linear);
 
 private:
     struct RectInstance
@@ -128,6 +145,11 @@ private:
     {
         Mask,
         Color,
+        // 纹理已是预乘 alpha，混合时源颜色不再乘一次 alpha。
+        ColorPremultiplied,
+        // 与 Color 相同，但取样用最近纹素：放大画布时像素块不被插值糊掉。
+        ColorNearest,
+        ColorPremultipliedNearest,
         // 顶点色直出，不采样纹理（四角渐变用）。
         Solid
     };
@@ -181,7 +203,9 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_textBuffer;
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> m_rasterizerState;
     Microsoft::WRL::ComPtr<ID3D11BlendState> m_blendState;
+    Microsoft::WRL::ComPtr<ID3D11BlendState> m_premultipliedBlendState;
     Microsoft::WRL::ComPtr<ID3D11SamplerState> m_linearClampSampler;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> m_pointClampSampler;
 
     uint32_t m_rectCapacity = 0;
     uint32_t m_gradientRectCapacity = 0;

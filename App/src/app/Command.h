@@ -142,7 +142,20 @@ enum class Command : int
     TextPaste,
     TextSelectAll,
     // 菜单内部命令：路径由 MenuEntry::tag 携带，不进命令注册表与快捷键绑定。
-    OpenRecent
+    OpenRecent,
+    // 沿当前图层内容或选区边界添加描边，结果写回当前图层。
+    // 放在末尾，避免新增命令改变已有命令的整数 id 与已保存的快捷键绑定。
+    LayerOutline,
+    // 以整幅可见图像为轮廓添加描边，结果写入当前图层。
+    ImageOutline,
+    // 逐像素网格：手动显示，二值笔在放大时也会自动显示。
+    ViewPixelGrid,
+    // 统一设置对话框：帮助菜单的入口，集中管理视图等偏好。
+    SettingsDialog,
+    // 设置对话框内的表单操作：全部恢复默认值、重置面板显示选项。
+    // 只改对话框里的待提交值，确定前不影响宿主。
+    SettingsResetDefaults,
+    SettingsResetPanels
 };
 
 struct CommandInfo

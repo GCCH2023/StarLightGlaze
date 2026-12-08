@@ -61,6 +61,7 @@ namespace
         case Command::ImageSize:
         case Command::CanvasSize:
         case Command::ImageBackgroundColor:
+        case Command::ImageOutline:
         case Command::ImageCropToSelection:
         case Command::ImageCropToContent:
         case Command::RotateDocumentClockwise:
@@ -189,6 +190,7 @@ void Application::BuildCommands()
     registry.Add(Command::ImageSize, L"image.size", L"图像大小", L"图像");
     registry.Add(Command::CanvasSize, L"image.canvasSize", L"画布大小", L"图像");
     registry.Add(Command::ImageBackgroundColor, L"image.backgroundColor", L"背景色", L"图像");
+    registry.Add(Command::ImageOutline, L"image.outline", L"描边", L"图像");
     registry.Add(Command::ImageCropToSelection, L"image.cropToSelection", L"裁剪到选区",
                  L"图像");
     registry.Add(Command::ImageCropToContent, L"image.cropToContent", L"裁剪到内容边界",
@@ -234,6 +236,7 @@ void Application::BuildCommands()
     registry.Add(Command::LayerNewVector, L"layer.newVector", L"新建矢量图层", layer,
                  { chord(L'N', true, false, true) });
     registry.Add(Command::LayerRasterize, L"layer.rasterize", L"栅格化图层", layer);
+    registry.Add(Command::LayerOutline, L"layer.outline", L"描边", layer);
     registry.Add(Command::LayerDuplicate, L"layer.duplicate", L"创建图层副本", layer,
                  { chord(L'J', true) });
     registry.Add(Command::LayerMergeDown, L"layer.mergeDown", L"向下合并", layer,
@@ -249,6 +252,7 @@ void Application::BuildCommands()
 
     registry.Add(Command::ToggleGrid, L"view.grid", L"显示网格", view,
                  { chord(ui::key::Quote, true) });
+    registry.Add(Command::ViewPixelGrid, L"view.pixelGrid", L"显示像素网格", view);
     // 主题只切配色，不分配快捷键：单键区留给工具与颜色操作。
     registry.Add(Command::ThemeDark, L"view.themeDark", L"深色主题", view);
     registry.Add(Command::ThemeLight, L"view.themeLight", L"浅色主题", view);
@@ -321,6 +325,7 @@ void Application::BuildCommands()
     registry.Add(Command::SplitAreaTopBottom, L"layout.splitTopBottom", L"上下分割区域", L"布局");
 
     registry.Add(Command::About, L"help.about", L"关于 StarLightGlaze", help);
+    registry.Add(Command::SettingsDialog, L"help.settings", L"设置", help);
     // 对话框按钮只由按钮自身触发，不参与搜索与匹配。
     registry.Add(Command::DialogConfirm, L"dialog.confirm", L"确定", L"对话框");
     registry.Add(Command::DialogCancel, L"dialog.cancel", L"取消", L"对话框");
@@ -519,7 +524,9 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
         return app::BuildImageMenu(shortcut,
                                    HasDocument() && !m_processingTask.has_value(),
                                    HasDocument() && !m_processingTask.has_value() &&
-                                       HasSelection());
+                                       HasSelection(),
+                                   HasDocument() && !m_processingTask.has_value() &&
+                                       CanImageOutline());
     case 3:
     {
         LayerMenuState state;
@@ -532,6 +539,7 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
         state.canMergeVisible = HasDocument() && CanMergeVisibleLayers();
         state.canFlatten = HasDocument() && CanFlattenImage();
         state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
+        state.canOutline = HasDocument() && CanFilterActiveLayer();
         return app::BuildLayerMenu(shortcut, state);
     }
     case 4:
@@ -543,19 +551,10 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
     case 6:
     {
         ViewMenuState state;
-        state.showGrid = m_state.showGrid;
-        state.canvasFollowPanel = m_canvasFollowPanel;
-        state.toolPanel = m_appUi.layoutCtrl.Visible(area::kToolPanel);
-        state.propertiesPanel = m_appUi.layoutCtrl.Visible(area::kProperties);
-        state.layersPanel = m_appUi.layoutCtrl.Visible(area::kSidePanel);
-        state.historyPanel = m_appUi.layoutCtrl.Visible(area::kHistory);
-        state.colorPanel = m_appUi.layoutCtrl.Visible(area::kColor);
         state.maximized = m_appUi.layoutCtrl.Maximized() != area::kRoot;
         state.canSplit = m_appUi.layoutCtrl.NextHiddenPanel() != area::kRoot;
-        state.darkTheme = m_appUi.themeKind == ui::ThemeKind::Dark;
         state.mirrorX = m_view.mirrorX;
         state.mirrorY = m_view.mirrorY;
-        state.showNavigator = m_state.showNavigator;
         state.navigatorDocked = m_navigatorDocked;
         return app::BuildViewMenu(shortcut, state);
     }
@@ -595,6 +594,7 @@ std::vector<ui::MenuEntry> Application::BuildLayerContextEntries() const
     state.canMergeVisible = HasDocument() && CanMergeVisibleLayers();
     state.canFlatten = HasDocument() && CanFlattenImage();
     state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
+    state.canOutline = HasDocument() && CanFilterActiveLayer();
     return app::BuildLayerContextMenu(
         [this](int command) { return ShortcutText(command); }, state,
         HasDocument() && m_document.Layers().size() > 1);
@@ -763,6 +763,11 @@ bool Application::ExecuteImageCommand(Command command)
         ShowBackgroundColorDialog();
         return true;
 
+    case Command::ImageOutline:
+
+        ShowImageOutlineDialog();
+        return true;
+
     case Command::ImageCropToSelection:
 
         CropDocumentToSelection();
@@ -896,6 +901,10 @@ bool Application::ExecuteDialogCommand(Command command)
             // 滤镜执行失败时保留对话框，参数与原因都还在。
             return true;
         }
+        if (m_appUi.settings.open)
+        {
+            ApplySettingsDialog();
+        }
         SLG_LOG_INFO("dialog confirmed");
         CloseDialog();
         return true;
@@ -984,6 +993,11 @@ bool Application::ExecuteEditLayerCommand(Command command)
 
         return true;
 
+    case Command::LayerOutline:
+        ShowOutlineDialog();
+
+        return true;
+
     case Command::LayerDuplicate:
         DuplicateLayer();
 
@@ -1054,6 +1068,11 @@ bool Application::ExecuteViewCommand(Command command)
     {
     case Command::ToggleGrid:
         ToggleGrid();
+
+        return true;
+
+    case Command::ViewPixelGrid:
+        TogglePixelGrid();
 
         return true;
 
@@ -1262,6 +1281,29 @@ bool Application::ExecuteAppCommand(Command command)
     case Command::About:
 
         ShowAboutDialog();
+        return true;
+
+    case Command::SettingsDialog:
+
+        ShowSettingsDialog();
+        return true;
+
+    case Command::SettingsResetDefaults:
+
+        if (m_appUi.settings.open)
+        {
+            m_appUi.settings.ResetDefaults();
+            Invalidate();
+        }
+        return true;
+
+    case Command::SettingsResetPanels:
+
+        if (m_appUi.settings.open)
+        {
+            m_appUi.settings.ResetPanels();
+            Invalidate();
+        }
         return true;
 
     case Command::CommandPalette:
@@ -1622,6 +1664,7 @@ void Application::CloseColorPicker()
 {
     m_appUi.newDoc.colorPick = false;
     m_appUi.background.colorPick = false;
+    m_appUi.filter.outlineColorPick = false;
     m_appUi.quickColorPick = false;
     if (!m_appUi.colorPicker.IsOpen())
     {
@@ -1945,6 +1988,14 @@ void Application::ApplyColorToBrush()
         // 对话框里的取色器改的是新建画布的背景色，不动画笔。
         m_appUi.newDoc.backgroundColor = m_appUi.colorPicker.Color();
         m_appUi.newDoc.background = kNewDocBackgroundCustom;
+        Invalidate();
+        return;
+    }
+    if (m_appUi.filter.outlineColorPick)
+    {
+        // 描边对话框里的取色器只改描边颜色，不动画笔。
+        m_appUi.filter.outlineColor = m_appUi.colorPicker.Color();
+        UpdateFilterSummary();
         Invalidate();
         return;
     }

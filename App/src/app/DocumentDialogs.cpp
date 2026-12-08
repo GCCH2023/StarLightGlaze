@@ -461,7 +461,125 @@ gfx::Color BackgroundColorDialogState::SwatchColor() const
     return BackgroundChoiceColor(background, color);
 }
 
-DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName)
+DialogSpec SettingsDialogSpec()
+{
+    return { L"设置",
+             {},
+             {
+                 { L"取消", static_cast<int>(Command::DialogCancel), false },
+                 { L"确定", static_cast<int>(Command::DialogConfirm), true },
+             } };
+}
+
+void SettingsDialogState::Begin(const Values& current)
+{
+    value = current;
+    // 输入框自带量程：越界值在这里就被夹回各自范围。
+    pixelGridThreshold.SetValue(current.pixelGridThreshold);
+    pixelGridThreshold.Edit().ClearHistory();
+    gridSize.SetValue(current.gridSize);
+    gridSize.Edit().ClearHistory();
+    open = true;
+}
+
+void SettingsDialogState::Commit()
+{
+    pixelGridThreshold.Commit();
+    gridSize.Commit();
+}
+
+void SettingsDialogState::ResetDefaults()
+{
+    value = Values{};
+    pixelGridThreshold.SetValue(value.pixelGridThreshold);
+    pixelGridThreshold.Edit().ClearHistory();
+    gridSize.SetValue(value.gridSize);
+    gridSize.Edit().ClearHistory();
+}
+
+void SettingsDialogState::ResetPanels()
+{
+    value.toolPanel = true;
+    value.propertiesPanel = true;
+    value.layersPanel = true;
+    value.historyPanel = true;
+    value.colorPanel = true;
+    value.showNavigator = true;
+}
+
+void SettingsDialogState::Reset()
+{
+    open = false;
+}
+
+namespace
+{
+    // 设置页里的复选框行：标签与布尔值一一对应。
+    ui::DialogField CheckboxRow(std::wstring label, bool* checked)
+    {
+        ui::DialogField field;
+        field.label = std::move(label);
+        field.checked = checked;
+        return field;
+    }
+} // namespace
+
+std::vector<ui::DialogPage> SettingsDialogState::Pages()
+{
+    ui::DialogPage view;
+    view.label = L"视图";
+    view.fields.push_back(CheckboxRow(L"显示网格", &value.showGrid));
+
+    ui::DialogField grid;
+    grid.label = L"网格大小（文档像素）";
+    grid.edit = &gridSize.Edit();
+    grid.numeric = true;
+    grid.slider = true;
+    grid.sliderMin = gridSize.Minimum();
+    grid.sliderMax = gridSize.Maximum();
+    view.fields.push_back(std::move(grid));
+
+    view.fields.push_back(CheckboxRow(L"显示像素网格", &value.showPixelGrid));
+
+    ui::DialogField threshold;
+    threshold.label = L"像素网格阈值（屏幕像素）";
+    threshold.edit = &pixelGridThreshold.Edit();
+    threshold.numeric = true;
+    threshold.slider = true;
+    threshold.sliderMin = pixelGridThreshold.Minimum();
+    threshold.sliderMax = pixelGridThreshold.Maximum();
+    view.fields.push_back(std::move(threshold));
+    view.fields.push_back(CheckboxRow(L"画布随面板缩放", &value.canvasFollowPanel));
+
+    ui::DialogPage theme;
+    theme.label = L"主题";
+    theme.fields.push_back(CheckboxRow(L"深色主题", &value.darkTheme));
+
+    ui::DialogPage panels;
+    panels.label = L"面板";
+    panels.fields.push_back(CheckboxRow(L"工具列", &value.toolPanel));
+    panels.fields.push_back(CheckboxRow(L"属性面板", &value.propertiesPanel));
+    panels.fields.push_back(CheckboxRow(L"图层面板", &value.layersPanel));
+    panels.fields.push_back(CheckboxRow(L"历史面板", &value.historyPanel));
+    panels.fields.push_back(CheckboxRow(L"颜色面板", &value.colorPanel));
+    panels.fields.push_back(CheckboxRow(L"导航器", &value.showNavigator));
+
+    // 面板页底部的两个表单操作：只改待提交值，点确定后才生效。
+    ui::DialogField resetPanels;
+    resetPanels.value = L"重置面板布局";
+    resetPanels.actionCommand = static_cast<int>(Command::SettingsResetPanels);
+    panels.fields.push_back(std::move(resetPanels));
+
+    ui::DialogField resetAll;
+    resetAll.value = L"恢复默认设置";
+    resetAll.actionCommand = static_cast<int>(Command::SettingsResetDefaults);
+    panels.fields.push_back(std::move(resetAll));
+
+    return { std::move(view), std::move(theme), std::move(panels) };
+}
+
+DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName,
+                            bool imageOutline, bool targetHidden)
 {
     switch (kind)
     {
@@ -480,6 +598,25 @@ DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName
                  { std::format(L"按半径平滑当前图层「{}」，边缘向外延伸。", layerName) },
                  { { L"取消", static_cast<int>(Command::DialogCancel), false },
                    { L"确定", static_cast<int>(Command::DialogConfirm), true } } };
+    case FilterDialogKind::Outline:
+        if (imageOutline)
+        {
+            // 目标图层不可见时描边写进去也看不到，提前说明并会在完成后显示该层。
+            return { L"图像描边",
+                     { targetHidden
+                           ? std::format(
+                                 L"沿整幅图像内容添加描边，结果写入当前图层「{}」。"
+                                 L"该图层当前不可见，完成后会自动显示。",
+                                 layerName)
+                           : std::format(L"沿整幅图像内容添加描边，结果写入当前图层「{}」。",
+                                         layerName) },
+                     { { L"取消", static_cast<int>(Command::DialogCancel), false },
+                       { L"确定", static_cast<int>(Command::DialogConfirm), true } } };
+        }
+        return { L"描边",
+                 { std::format(L"沿当前图层「{}」的内容或选区边界添加描边。", layerName) },
+                 { { L"取消", static_cast<int>(Command::DialogCancel), false },
+                   { L"确定", static_cast<int>(Command::DialogConfirm), true } } };
     case FilterDialogKind::None:
         break;
     }
@@ -488,8 +625,21 @@ DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName
 
 void FilterDialogState::Begin(FilterDialogKind dialogKind)
 {
+    Begin(dialogKind, gfx::Color{ 0.0f, 0.0f, 0.0f, 1.0f }, false);
+}
+
+void FilterDialogState::Begin(FilterDialogKind dialogKind, const gfx::Color& foreground,
+                              bool hasSelection)
+{
+    Begin(dialogKind, foreground, hasSelection, false);
+}
+
+void FilterDialogState::Begin(FilterDialogKind dialogKind, const gfx::Color& foreground,
+                              bool hasSelection, bool wholeImage)
+{
     kind = dialogKind;
     error.clear();
+    imageOutline = wholeImage;
     switch (kind)
     {
     case FilterDialogKind::BrightnessContrast:
@@ -502,6 +652,23 @@ void FilterDialogState::Begin(FilterDialogKind dialogKind)
         break;
     case FilterDialogKind::GaussianBlur:
         blurRadius.Edit().ClearHistory();
+        break;
+    case FilterDialogKind::Outline:
+        outlineWidth.Edit().ClearHistory();
+        outlineOpacity.Edit().ClearHistory();
+        if (outlineWidth.Edit().Text().empty())
+        {
+            outlineWidth.SetValue(2);
+        }
+        if (outlineOpacity.Edit().Text().empty())
+        {
+            outlineOpacity.SetValue(100);
+        }
+        outlineHasSelection = hasSelection;
+        // 无选区时只有一个“图层内容”选项，索引从 0 开始；有选区时 0 是选区边界。
+        outlineScope = 0;
+        outlineColor = foreground.a > 0.0f ? foreground : gfx::Color{ 0.0f, 0.0f, 0.0f, 1.0f };
+        outlineColorPick = false;
         break;
     case FilterDialogKind::None:
         break;
@@ -523,6 +690,10 @@ void FilterDialogState::Commit()
     case FilterDialogKind::GaussianBlur:
         blurRadius.Commit();
         break;
+    case FilterDialogKind::Outline:
+        outlineWidth.Commit();
+        outlineOpacity.Commit();
+        break;
     case FilterDialogKind::None:
         break;
     }
@@ -531,6 +702,7 @@ void FilterDialogState::Commit()
 void FilterDialogState::Reset()
 {
     kind = FilterDialogKind::None;
+    outlineColorPick = false;
 }
 
 std::vector<ui::DialogField> FilterDialogState::Fields()
@@ -543,6 +715,14 @@ std::vector<ui::DialogField> FilterDialogState::Fields()
         field.edit = edit;
         field.numeric = true;
         field.allowSign = true;
+        return field;
+    };
+    const auto numericRow = [](std::wstring label, ui::TextField* edit)
+    {
+        ui::DialogField field;
+        field.label = std::move(label);
+        field.edit = edit;
+        field.numeric = true;
         return field;
     };
     const auto summaryRow = []
@@ -572,6 +752,41 @@ std::vector<ui::DialogField> FilterDialogState::Fields()
         fields.push_back(std::move(radius));
         break;
     }
+    case FilterDialogKind::Outline:
+    {
+        ui::DialogField scope;
+        scope.label = L"范围";
+        if (imageOutline)
+        {
+            scope.value = L"整幅图像";
+        }
+        else
+        {
+            scope.choices = outlineHasSelection
+                                ? std::vector<std::wstring>{ L"选区边界", L"图层内容" }
+                                : std::vector<std::wstring>{ L"图层内容" };
+            scope.choiceIndex = &outlineScope;
+        }
+        fields.push_back(std::move(scope));
+
+        fields.push_back(numericRow(L"宽度", &outlineWidth.Edit()));
+
+        ui::DialogField position;
+        position.label = L"位置";
+        position.choices = { L"外侧", L"居中", L"内侧" };
+        position.choiceIndex = &outlinePosition;
+        fields.push_back(std::move(position));
+
+        ui::DialogField color;
+        color.label = L"颜色";
+        color.trailingReserve = 44.0f;
+        color.trailingSwatch = true;
+        color.swatchColor = outlineColor;
+        fields.push_back(std::move(color));
+
+        fields.push_back(numericRow(L"不透明度", &outlineOpacity.Edit()));
+        break;
+    }
     case FilterDialogKind::None:
         break;
     }
@@ -597,6 +812,18 @@ bool FilterDialogState::FillSettings(paint::FilterSettings& settings) const
         settings.kind = paint::FilterKind::GaussianBlur;
         settings.blurRadius = static_cast<float>(blurRadius.Value());
         return true;
+    case FilterDialogKind::Outline:
+        settings.kind = paint::FilterKind::Outline;
+        settings.outlineOnly = imageOutline;
+        settings.outlineWidth = std::max(1, outlineWidth.Value());
+        settings.outlinePosition = static_cast<paint::OutlinePosition>(
+            std::clamp(outlinePosition, 0, 2));
+        settings.outlineColor = outlineColor;
+        settings.outlineColor.a *=
+            static_cast<float>(std::clamp(outlineOpacity.Value(), 0, 100)) / 100.0f;
+        settings.outlineSelectionBoundary =
+            !imageOutline && outlineHasSelection && outlineScope == 0;
+        return true;
     case FilterDialogKind::None:
         break;
     }
@@ -619,6 +846,18 @@ std::wstring FilterDialogState::Summary(const std::wstring& layerName) const
                            saturation.Value());
     case FilterDialogKind::GaussianBlur:
         return std::format(L"{}：半径 {} 像素", layerName, blurRadius.Value());
+    case FilterDialogKind::Outline:
+    {
+        static const wchar_t* kPositions[] = { L"外侧", L"居中", L"内侧" };
+        const wchar_t* position =
+            kPositions[std::clamp(outlinePosition, 0, 2)];
+        const wchar_t* scope =
+            imageOutline ? L"整幅图像"
+                         : (outlineHasSelection && outlineScope == 0 ? L"选区边界" : L"图层内容");
+        const std::wstring target = imageOutline ? std::wstring(L"图像") : layerName;
+        return std::format(L"{}：{}，{}，宽度 {} 像素，{}%", target, scope, position,
+                           outlineWidth.Value(), outlineOpacity.Value());
+    }
     case FilterDialogKind::None:
         break;
     }

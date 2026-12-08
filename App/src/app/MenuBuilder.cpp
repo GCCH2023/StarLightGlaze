@@ -62,7 +62,7 @@ std::vector<ui::MenuEntry> BuildEditMenu(const MenuShortcutFn& shortcut, bool ca
 }
 
 std::vector<ui::MenuEntry> BuildImageMenu(const MenuShortcutFn& shortcut, bool canTransform,
-                                          bool canCrop)
+                                          bool canCrop, bool canOutline)
 {
     (void)shortcut;
     return {
@@ -71,6 +71,7 @@ std::vector<ui::MenuEntry> BuildImageMenu(const MenuShortcutFn& shortcut, bool c
         MenuItem(L"裁剪到选区", L"", Command::ImageCropToSelection, canCrop, false, L'T'),
         MenuItem(L"裁剪到内容边界", L"", Command::ImageCropToContent, canTransform, false, L'D'),
         MenuItem(L"背景色…", L"", Command::ImageBackgroundColor, canTransform, false, L'B'),
+        MenuItem(L"描边…", L"", Command::ImageOutline, canOutline, false, L'O'),
         MenuSeparator(),
         MenuSubmenu(L"旋转文档",
                     {
@@ -129,37 +130,6 @@ std::vector<ui::MenuEntry> BuildViewMenu(const MenuShortcutFn& shortcut,
                                          const ViewMenuState& state)
 {
     return {
-        MenuItem(L"显示网格", shortcut(static_cast<int>(Command::ToggleGrid)),
-                 Command::ToggleGrid, true, state.showGrid, L'G'),
-        MenuItem(L"画布随面板缩放",
-                 shortcut(static_cast<int>(Command::ToggleCanvasFollowPanel)),
-                 Command::ToggleCanvasFollowPanel, true, state.canvasFollowPanel, 0),
-        MenuSeparator(),
-        MenuSubmenu(L"面板",
-                    {
-                        MenuItem(L"工具列", shortcut(static_cast<int>(Command::TogglePanelTools)),
-                                 Command::TogglePanelTools, true, state.toolPanel, L'T'),
-                        MenuItem(L"属性面板",
-                                 shortcut(static_cast<int>(Command::TogglePanelProperties)),
-                                 Command::TogglePanelProperties, true, state.propertiesPanel,
-                                 L'P'),
-                        MenuItem(L"图层面板",
-                                 shortcut(static_cast<int>(Command::TogglePanelLayers)),
-                                 Command::TogglePanelLayers, true, state.layersPanel, L'L'),
-                        MenuItem(L"历史面板",
-                                 shortcut(static_cast<int>(Command::TogglePanelHistory)),
-                                 Command::TogglePanelHistory, true, state.historyPanel, L'H'),
-                        MenuItem(L"颜色面板",
-                                 shortcut(static_cast<int>(Command::TogglePanelColor)),
-                                 Command::TogglePanelColor, true, state.colorPanel, L'C'),
-                    },
-                    L'P'),
-        MenuSubmenu(L"主题",
-                    {
-                        MenuItem(L"深色", L"", Command::ThemeDark, true, state.darkTheme, L'D'),
-                        MenuItem(L"浅色", L"", Command::ThemeLight, true, !state.darkTheme, L'L'),
-                    },
-                    L'T'),
         MenuItem(state.maximized ? L"还原区域" : L"最大化区域",
                  shortcut(static_cast<int>(Command::ToggleMaximizeArea)),
                  Command::ToggleMaximizeArea, true, false, L'M'),
@@ -203,8 +173,6 @@ std::vector<ui::MenuEntry> BuildViewMenu(const MenuShortcutFn& shortcut,
                                  Command::ResetViewTransform, true, false, L'T'),
                     },
                     L'T'),
-        MenuItem(L"导航器", shortcut(static_cast<int>(Command::ToggleNavigator)),
-                 Command::ToggleNavigator, true, state.showNavigator, L'V'),
         MenuItem(state.navigatorDocked ? L"浮出导航器" : L"停靠导航器", L"",
                  Command::DockNavigator, true, false, L'K'),
     };
@@ -236,6 +204,7 @@ std::vector<ui::MenuEntry> BuildLayerMenu(const MenuShortcutFn& shortcut,
                  Command::LayerNewVector, state.hasDocument, false, L'S'),
         MenuItem(L"栅格化图层", shortcut(static_cast<int>(Command::LayerRasterize)),
                  Command::LayerRasterize, state.canRasterize, false, L'R'),
+        MenuItem(L"描边…", L"", Command::LayerOutline, state.canOutline, false, L'O'),
         MenuSeparator(),
         MenuItem(L"重命名图层", shortcut(static_cast<int>(Command::LayerRename)),
                  Command::LayerRename, state.hasDocument, false, L'N'),
@@ -269,6 +238,8 @@ std::vector<ui::MenuEntry> BuildDocumentTabMenu(const MenuShortcutFn& shortcut,
 std::vector<ui::MenuEntry> BuildHelpMenu()
 {
     return {
+        MenuItem(L"设置…", L"", Command::SettingsDialog, true, false, L'S'),
+        MenuSeparator(),
         MenuItem(L"关于 StarLightGlaze", L"", Command::About, true, false, L'A'),
     };
 }

@@ -494,6 +494,12 @@ void Application::ConfigurePopups()
                 m_appUi.dialog.SetFieldSwatch(kBackgroundRowColor, m_appUi.background.SwatchColor(),
                                         m_appUi.background.colorPick && m_appUi.colorPicker.IsOpen());
             }
+            else if (m_appUi.filter.IsOutline())
+            {
+                m_appUi.dialog.SetFieldSwatch(kOutlineRowColor, m_appUi.filter.outlineColor,
+                                              m_appUi.filter.outlineColorPick &&
+                                                  m_appUi.colorPicker.IsOpen());
+            }
             m_appUi.dialog.SetCaretVisible(m_appUi.caretVisible);
             m_appUi.dialog.Draw(context);
         };

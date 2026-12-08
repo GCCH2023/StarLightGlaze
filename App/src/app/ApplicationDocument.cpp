@@ -77,6 +77,91 @@ void Application::ShowAboutDialog()
     SLG_LOG_INFO("dialog opened: about");
 }
 
+void Application::ShowSettingsDialog()
+{
+    if (!m_windowHost->NativeWindow())
+    {
+        return;
+    }
+    CommitLayerRename();
+    CloseColorPicker();
+
+    // 打开时把当前有效状态拷进快照，之后对话框里的修改只作用于快照。
+    SettingsDialogState::Values values;
+    values.showGrid = m_state.showGrid;
+    values.gridSize = m_state.gridSize;
+    values.showPixelGrid = m_state.showPixelGrid;
+    values.pixelGridThreshold = m_state.pixelGridThreshold;
+    values.canvasFollowPanel = m_canvasFollowPanel;
+    values.darkTheme = m_appUi.themeKind == ui::ThemeKind::Dark;
+    values.toolPanel = m_appUi.layoutCtrl.Visible(area::kToolPanel);
+    values.propertiesPanel = m_appUi.layoutCtrl.Visible(area::kProperties);
+    values.layersPanel = m_appUi.layoutCtrl.Visible(area::kSidePanel);
+    values.historyPanel = m_appUi.layoutCtrl.Visible(area::kHistory);
+    values.colorPanel = m_appUi.layoutCtrl.Visible(area::kColor);
+    values.showNavigator = m_navigatorDocked ? m_appUi.layoutCtrl.Visible(area::kNavigator)
+                                             : m_state.showNavigator;
+
+    const gfx::Rect windowBounds = m_windowHost->ClientBounds();
+    m_appUi.settings.Begin(values);
+    const DialogSpec spec = SettingsDialogSpec();
+    m_appUi.popups.Open(&m_appUi.dialog, [&]
+    {
+        m_appUi.dialog.Open(spec.title, spec.lines, spec.buttons, m_uiHost.DpiScale(),
+                            m_uiHost.ThemeRef(), m_uiHost.Text(), windowBounds,
+                            m_appUi.settings.Pages(), m_appUi.settings.page);
+    });
+    ResetTooltip();
+    Invalidate();
+    SLG_LOG_INFO("dialog opened: settings");
+}
+
+void Application::ApplySettingsDialog()
+{
+    // 输入框可能还停在未规范化的文本上，先收尾再读值。
+    m_appUi.settings.Commit();
+    const SettingsDialogState::Values& value = m_appUi.settings.value;
+
+    const bool gridChanged = m_state.showGrid != value.showGrid;
+    m_state.showGrid = value.showGrid;
+    m_state.gridSize = m_appUi.settings.GridSize();
+    m_state.showPixelGrid = value.showPixelGrid;
+    m_state.pixelGridThreshold = m_appUi.settings.PixelGridThreshold();
+    m_canvasFollowPanel = value.canvasFollowPanel;
+
+    // 主题只换配色；持久化统一放到末尾一次完成。
+    SetTheme(value.darkTheme ? ui::ThemeKind::Dark : ui::ThemeKind::Light, false);
+
+    // 面板显隐走统一出口：变化时重建布局并写回工作区。
+    SetPanelVisible(area::kToolPanel, value.toolPanel);
+    SetPanelVisible(area::kProperties, value.propertiesPanel);
+    SetPanelVisible(area::kSidePanel, value.layersPanel);
+    SetPanelVisible(area::kHistory, value.historyPanel);
+    SetPanelVisible(area::kColor, value.colorPanel);
+    if (m_navigatorDocked)
+    {
+        SetPanelVisible(area::kNavigator, value.showNavigator);
+    }
+    else if (m_state.showNavigator != value.showNavigator)
+    {
+        // 浮出形态不在布局树里，直接改状态并收起可能残留的拖动。
+        m_state.showNavigator = value.showNavigator;
+        m_appUi.navigatorPanel->CancelPointer();
+    }
+
+    // 常规网格的显隐会影响画布布局，其余选项只影响绘制。
+    if (gridChanged)
+    {
+        BuildLayout();
+    }
+    SaveWorkspace();
+    Invalidate();
+    SLG_LOG_INFO("settings applied: grid {} pixelGrid {} threshold {} follow {} dark {}",
+                m_state.showGrid ? "on" : "off", m_state.showPixelGrid ? "on" : "off",
+                m_state.pixelGridThreshold, m_canvasFollowPanel ? "on" : "off",
+                value.darkTheme ? "on" : "off");
+}
+
 void Application::ResetDocumentLayers(int layerCount)
 {
     // 图层表本身归 DocumentLifecycle；面板滚动与多选是界面状态，留在这里。
@@ -1764,6 +1849,37 @@ void Application::RequestNewDocument()
     ShowNewDocumentDialog();
 }
 
+void Application::RequestNewDocumentWithLastSettings()
+{
+    if (!m_windowHost->NativeWindow())
+    {
+        return;
+    }
+    // 这个入口只服务空白工作区；已有文档时仍走完整的新建对话框。
+    if (HasDocument())
+    {
+        RequestNewDocument();
+        return;
+    }
+    if (m_appUi.dialog.IsOpen() && m_appUi.pending.dialog == PendingDialog::None)
+    {
+        CloseDialog();
+    }
+    SettleDocumentEdits();
+
+    // 尺寸、分辨率跨会话记在文档默认值里，背景则跟着新建表单的持久化字段走。
+    const EditorState::DocumentDefaults& defaults = m_state.documentDefaults;
+    // 名称序号与新建对话框共用，避免一键新建出来的文档都叫同一个名字。
+    const std::wstring name = std::format(L"未命名 {}", ++m_appUi.newDoc.serial);
+    std::wstring error;
+    if (!CreateDocument(defaults.width, defaults.height, m_appUi.newDoc.SwatchColor(), name,
+                        defaults.resolution, defaults.resolutionUnit, nullptr,
+                        app::kInitialLayerCount, &error))
+    {
+        ShowFileError(error.empty() ? L"无法按上次设置创建图像" : error);
+    }
+}
+
 void Application::RequestOpenDocument()
 {
     if (!m_windowHost->NativeWindow())
@@ -2218,7 +2334,8 @@ void Application::OnDialogFieldEdited()
         m_appUi.canvasSize.error.clear();
         UpdateCanvasSizeSummary();
     }
-    if (m_appUi.filter.IsBrightness() || m_appUi.filter.IsHue() || m_appUi.filter.IsBlur())
+    if (m_appUi.filter.IsBrightness() || m_appUi.filter.IsHue() || m_appUi.filter.IsBlur() ||
+        m_appUi.filter.IsOutline())
     {
         m_appUi.filter.error.clear();
         UpdateFilterSummary();
@@ -2234,7 +2351,9 @@ void Application::OpenDialogColorPicker()
 {
     // 同一时刻只有一份文档对话框，按打开的表单决定色块所在行与结果去向。
     const bool backgroundDialog = m_appUi.background.open;
-    const int row = backgroundDialog ? kBackgroundRowColor : kNewDocRowBackground;
+    const bool outlineDialog = m_appUi.filter.IsOutline();
+    const int row = backgroundDialog ? kBackgroundRowColor
+                                    : outlineDialog ? kOutlineRowColor : kNewDocRowBackground;
     gfx::Rect swatch{};
     if (!m_appUi.dialog.IsOpen() ||
         !m_appUi.dialog.FieldTrailingBounds(static_cast<size_t>(row), &swatch))
@@ -2252,6 +2371,11 @@ void Application::OpenDialogColorPicker()
     {
         m_appUi.background.colorPick = true;
         m_appUi.colorPicker.SetColor(m_appUi.background.SwatchColor());
+    }
+    else if (outlineDialog)
+    {
+        m_appUi.filter.outlineColorPick = true;
+        m_appUi.colorPicker.SetColor(m_appUi.filter.outlineColor);
     }
     else
     {
@@ -2316,6 +2440,22 @@ void Application::SelectDialogChoice(int row, bool trailing, int item)
         return;
     }
 
+    if (m_appUi.filter.IsOutline())
+    {
+        if (!trailing && row == kOutlineRowPosition)
+        {
+            m_appUi.filter.outlinePosition = std::clamp(item, 0, 2);
+        }
+        else if (!trailing && row == kOutlineRowScope)
+        {
+            m_appUi.filter.outlineScope = std::clamp(item, 0, 1);
+        }
+        m_appUi.filter.error.clear();
+        UpdateFilterSummary();
+        Invalidate();
+        return;
+    }
+
     if (!trailing && row == kNewDocRowPreset)
     {
         m_appUi.newDoc.preset = item;
@@ -2352,11 +2492,17 @@ void Application::CloseDialog()
     }
     CancelImeComposition();
     NormalizeDialogFields();
-    if (m_appUi.newDoc.colorPick || m_appUi.background.colorPick)
+    if (m_appUi.newDoc.colorPick || m_appUi.background.colorPick ||
+        m_appUi.filter.outlineColorPick)
     {
         CloseColorPicker();
     }
     SLG_LOG_INFO("dialog closed");
+    if (m_appUi.settings.open)
+    {
+        // 记住关闭时停留的页签，下次打开设置仍然回到这一页。
+        m_appUi.settings.page = m_appUi.dialog.ActivePage();
+    }
     m_appUi.dialog.Close();
     EndTextSelection(false);
     // 文档与滤镜表单统一复位。
@@ -2365,6 +2511,7 @@ void Application::CloseDialog()
     m_appUi.canvasSize.Reset();
     m_appUi.background.Reset();
     m_appUi.filter.Reset();
+    m_appUi.settings.Reset();
     m_appUi.pending.Clear();
     StopCaretBlink();
     Invalidate();
@@ -2388,6 +2535,11 @@ void Application::NormalizeDialogFields()
         return;
     case DocumentDialogKind::None:
         break;
+    }
+    if (m_appUi.settings.open)
+    {
+        m_appUi.settings.Commit();
+        return;
     }
     if (m_appUi.filter.IsOpen())
     {

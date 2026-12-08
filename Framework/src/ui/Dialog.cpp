@@ -36,6 +36,13 @@ namespace
     constexpr float kFieldMinWidth = 140.0f;
     constexpr float kTrailingGap = 8.0f;
     constexpr float kTrailingWidth = 88.0f;
+    // 滑块行的数值输入框宽度；其余空间留给滑块。
+    constexpr float kSliderEditWidth = 64.0f;
+    // 分页页签：高度、与正文/表单的间距，以及单个页签的内边距。
+    constexpr float kPageTabHeight = 26.0f;
+    constexpr float kPageTabGap = 10.0f;
+    constexpr float kPageTabPadding = 12.0f;
+    constexpr float kPageTabItemGap = 4.0f;
 
     gfx::Rect Expand(const gfx::Rect& rect, float margin)
     {
@@ -68,6 +75,17 @@ void Dialog::Open(std::wstring title, std::vector<std::wstring> lines,
                   gfx::TextRenderer& text, const gfx::Rect& windowBounds,
                   std::vector<DialogField> fields)
 {
+    std::vector<DialogPage> pages;
+    pages.push_back({ L"", std::move(fields) });
+    Open(std::move(title), std::move(lines), std::move(buttons), scale, theme, text,
+         windowBounds, std::move(pages));
+}
+
+void Dialog::Open(std::wstring title, std::vector<std::wstring> lines,
+                  std::vector<DialogButton> buttons, float scale, const Theme& theme,
+                  gfx::TextRenderer& text, const gfx::Rect& windowBounds,
+                  std::vector<DialogPage> pages, int activePage)
+{
     const bool releaseCapture = m_pointerCaptured;
     ResetInteraction();
     if (releaseCapture && m_callbacks.captureChanged)
@@ -77,7 +95,15 @@ void Dialog::Open(std::wstring title, std::vector<std::wstring> lines,
     m_title = std::move(title);
     m_lines = std::move(lines);
     m_buttons = std::move(buttons);
-    m_fields = std::move(fields);
+    m_pages = std::move(pages);
+    m_activePage = m_pages.empty()
+                       ? 0
+                       : std::clamp(activePage, 0, static_cast<int>(m_pages.size()) - 1);
+    m_fields.clear();
+    if (!m_pages.empty())
+    {
+        m_fields = m_pages[static_cast<size_t>(m_activePage)].fields;
+    }
     m_theme = &theme;
     m_text = &text;
     ComputeGeometry(scale, theme, text, windowBounds);
@@ -108,7 +134,13 @@ void Dialog::ComputeGeometry(float scale, const Theme& theme, gfx::TextRenderer&
     m_buttonBounds.assign(m_buttons.size(), {});
     m_fieldLabelBounds.assign(m_fields.size(), {});
     m_fieldBounds.assign(m_fields.size(), {});
+    m_fieldSliderBounds.assign(m_fields.size(), {});
     m_fieldTrailingBounds.assign(m_fields.size(), {});
+    m_pageBounds.assign(m_pages.size(), {});
+
+    const bool hasPages = m_pages.size() > 1;
+    const float tabStripHeight = hasPages ? kPageTabHeight * m_scale : 0.0f;
+    const float tabGap = hasPages ? kPageTabGap * m_scale : 0.0f;
 
     const float lineHeight = text.LineHeight(theme.bodyStyle);
     float textWidth = text.MeasureWidth(m_title, theme.titleStyle);
@@ -116,25 +148,58 @@ void Dialog::ComputeGeometry(float scale, const Theme& theme, gfx::TextRenderer&
     {
         textWidth = std::max(textWidth, text.MeasureWidth(line, theme.bodyStyle));
     }
+    if (hasPages)
+    {
+        // 页签排在同一行，整体宽度也是对话框最小宽度的一部分。
+        float pagesWidth = 0.0f;
+        for (const DialogPage& page : m_pages)
+        {
+            pagesWidth += text.MeasureWidth(page.label, theme.bodyStyle) +
+                          (kPageTabPadding * 2.0f + kPageTabItemGap) * m_scale;
+        }
+        textWidth = std::max(textWidth, pagesWidth);
+    }
 
     float labelWidth = 0.0f;
     float trailingWidth = 0.0f;
-    for (const DialogField& field : m_fields)
+    // 分页时按所有页里最宽/行数最多的一页定型，切页时对话框尺寸不变。
+    const auto visitFields = [this, hasPages](auto&& visit)
     {
-        labelWidth = std::max(labelWidth,
-                              text.MeasureWidth(field.label, theme.bodyStyle) +
-                                  kLabelGap * m_scale);
-        if (!field.HasTrailing())
+        if (hasPages)
         {
-            continue;
+            for (const DialogPage& page : m_pages)
+            {
+                for (const DialogField& field : page.fields)
+                {
+                    visit(field);
+                }
+            }
         }
-        const float reserve = field.trailingReserve > 0.0f
-                                  ? field.trailingReserve
-                                  : (field.trailingWidth > 0.0f ? field.trailingWidth
-                                                                : kTrailingWidth);
-        trailingWidth = std::max(trailingWidth, (reserve + kTrailingGap) * m_scale);
-    }
-    if (!m_fields.empty())
+        else
+        {
+            for (const DialogField& field : m_fields)
+            {
+                visit(field);
+            }
+        }
+    };
+    visitFields(
+        [&](const DialogField& field)
+        {
+            labelWidth = std::max(labelWidth,
+                                  text.MeasureWidth(field.label, theme.bodyStyle) +
+                                      kLabelGap * m_scale);
+            if (!field.HasTrailing())
+            {
+                return;
+            }
+            const float reserve = field.trailingReserve > 0.0f
+                                      ? field.trailingReserve
+                                      : (field.trailingWidth > 0.0f ? field.trailingWidth
+                                                                    : kTrailingWidth);
+            trailingWidth = std::max(trailingWidth, (reserve + kTrailingGap) * m_scale);
+        });
+    if (!m_fields.empty() || hasPages)
     {
         textWidth = std::max(textWidth, labelWidth + kFieldMinWidth * m_scale + trailingWidth);
     }
@@ -166,15 +231,25 @@ void Dialog::ComputeGeometry(float scale, const Theme& theme, gfx::TextRenderer&
                       static_cast<float>(m_lines.size() - 1) * kLineGap * m_scale;
     }
     float fieldsHeight = 0.0f;
-    if (!m_fields.empty())
+    size_t rowCount = m_fields.size();
+    if (hasPages)
     {
-        fieldsHeight = static_cast<float>(m_fields.size()) * kFieldHeight * m_scale +
-                       static_cast<float>(m_fields.size() - 1) * kFieldGap * m_scale;
+        rowCount = 0;
+        for (const DialogPage& page : m_pages)
+        {
+            rowCount = std::max(rowCount, page.fields.size());
+        }
+    }
+    if (rowCount > 0)
+    {
+        fieldsHeight = static_cast<float>(rowCount) * kFieldHeight * m_scale +
+                       static_cast<float>(rowCount - 1) * kFieldGap * m_scale;
     }
     const float formGap =
-        (!m_fields.empty() && !m_lines.empty()) ? kFormGap * m_scale : 0.0f;
+        ((!m_fields.empty() || hasPages) && !m_lines.empty()) ? kFormGap * m_scale : 0.0f;
     const float height = (kHeaderHeight + kContentTopGap + kContentBottomGap + kButtonHeight +
-                          kBottomPadding) * m_scale + linesHeight + formGap + fieldsHeight;
+                          kBottomPadding) * m_scale + linesHeight + formGap + tabStripHeight +
+                         tabGap + fieldsHeight;
 
     const float left = windowBounds.left + (windowBounds.Width() - width) * 0.5f;
     const float top = windowBounds.top + (windowBounds.Height() - height) * 0.5f;
@@ -189,11 +264,25 @@ void Dialog::ComputeGeometry(float scale, const Theme& theme, gfx::TextRenderer&
         lineTop += lineHeight + kLineGap * m_scale;
     }
 
+    const float fieldLeft = left + kPadding * m_scale;
+    const float fieldRight = left + width - kPadding * m_scale;
+    const float tabsTop = lineTop + formGap;
+    if (hasPages)
+    {
+        float tabLeft = fieldLeft;
+        for (size_t i = 0; i < m_pages.size(); ++i)
+        {
+            const float tabWidth = text.MeasureWidth(m_pages[i].label, theme.bodyStyle) +
+                                   kPageTabPadding * 2.0f * m_scale;
+            m_pageBounds[i] = { tabLeft, tabsTop, tabLeft + tabWidth,
+                                tabsTop + kPageTabHeight * m_scale };
+            tabLeft += tabWidth + kPageTabItemGap * m_scale;
+        }
+    }
+
     if (!m_fields.empty())
     {
-        const float fieldLeft = left + kPadding * m_scale;
-        const float fieldRight = left + width - kPadding * m_scale;
-        float fieldTop = lineTop + formGap;
+        float fieldTop = tabsTop + tabStripHeight + tabGap;
         for (size_t i = 0; i < m_fields.size(); ++i)
         {
             const DialogField& field = m_fields[i];
@@ -214,6 +303,16 @@ void Dialog::ComputeGeometry(float scale, const Theme& theme, gfx::TextRenderer&
                                              fieldRight, rowBottom };
             }
             m_fieldBounds[i] = { fieldLeft + labelWidth, rowTop, controlRight, rowBottom };
+            if (field.IsSlider())
+            {
+                // 滑块占左侧，输入框固定在右侧；两者共用同一行的纵向中心。
+                const float editLeft =
+                    std::max(fieldLeft + labelWidth,
+                             controlRight - kSliderEditWidth * m_scale - kTrailingGap * m_scale);
+                m_fieldSliderBounds[i] = { fieldLeft + labelWidth, rowTop, editLeft, rowBottom };
+                m_fieldBounds[i] = { editLeft + kTrailingGap * m_scale, rowTop, controlRight,
+                                     rowBottom };
+            }
             fieldTop += (kFieldHeight + kFieldGap) * m_scale;
         }
     }
@@ -312,12 +411,46 @@ void Dialog::Draw(const WidgetDrawContext& context) const
         text.DrawTextLeft(renderer, m_lineBounds[i], 0.0f, m_lines[i], lineStyle);
     }
 
+    for (size_t i = 0; i < m_pageBounds.size(); ++i)
+    {
+        if (m_pageBounds[i].IsEmpty())
+        {
+            continue;
+        }
+        const bool active = static_cast<int>(i) == m_activePage;
+        gfx::TextStyle pageStyle = theme.bodyStyle;
+        pageStyle.color = active ? theme.textPrimary : theme.textSecondary;
+        text.DrawTextCentered(renderer, m_pageBounds[i], m_pages[i].label, pageStyle);
+        if (active)
+        {
+            const float underline = std::max(2.0f * scale, 1.5f);
+            renderer.FillRect({ m_pageBounds[i].left + 6.0f * scale,
+                                m_pageBounds[i].bottom - underline,
+                                m_pageBounds[i].right - 6.0f * scale,
+                                m_pageBounds[i].bottom },
+                              theme.accent);
+        }
+    }
+
     for (size_t i = 0; i < m_fields.size(); ++i)
     {
         const DialogField& field = m_fields[i];
         text.DrawTextLeft(renderer, m_fieldLabelBounds[i], 0.0f, field.label, lineStyle);
-        if (field.edit != nullptr)
+        if (field.IsAction())
         {
+            DrawActionField(renderer, text, i, theme);
+        }
+        else if (field.IsCheckbox())
+        {
+            DrawCheckbox(renderer, text, m_fieldBounds[i], L"", *field.checked, false,
+                         static_cast<int>(i) == m_focusedField, scale, theme);
+        }
+        else if (field.edit != nullptr)
+        {
+            if (field.IsSlider())
+            {
+                DrawSliderField(renderer, i, theme);
+            }
             DrawTextField(renderer, text, *field.edit, m_fieldBounds[i], scale,
                           static_cast<int>(i) == m_focusedField, m_caretVisible, theme);
             if (!field.trailingChoices.empty())
@@ -342,6 +475,11 @@ void Dialog::Draw(const WidgetDrawContext& context) const
             gfx::TextStyle valueStyle = theme.bodyStyle;
             valueStyle.color = theme.textPrimary;
             text.DrawTextLeft(renderer, m_fieldBounds[i], 0.0f, field.value, valueStyle);
+            // 信息行也可以只挂一个颜色块，例如描边颜色。
+            if (field.trailingSwatch && field.trailingChoices.empty())
+            {
+                DrawSwatch(renderer, i, theme);
+            }
         }
     }
 
@@ -428,6 +566,131 @@ void Dialog::SetFieldSwatch(size_t index, gfx::Color color, bool active)
     field.swatchActive = active;
 }
 
+void Dialog::DrawSliderField(gfx::UiRenderer& renderer, size_t row, const Theme& theme) const
+{
+    const DialogField& field = m_fields[row];
+    const gfx::Rect& box = m_fieldSliderBounds[row];
+    if (box.IsEmpty())
+    {
+        return;
+    }
+    const float trackHeight = 4.0f * m_scale;
+    const float inset = 8.0f * m_scale;
+    const float centerY = (box.top + box.bottom) * 0.5f;
+    const gfx::Rect track{ box.left + inset, centerY - trackHeight * 0.5f,
+                           box.right - inset, centerY + trackHeight * 0.5f };
+    const int value = SliderValue(field);
+    const int span = std::max(1, field.sliderMax - field.sliderMin);
+    const float position = std::clamp(
+        static_cast<float>(value - field.sliderMin) / static_cast<float>(span), 0.0f, 1.0f);
+
+    renderer.FillRoundedRect(track, trackHeight * 0.5f, theme.track);
+    const float fillRight = track.left + track.Width() * position;
+    if (fillRight > track.left)
+    {
+        renderer.FillRoundedRect({ track.left, track.top, fillRight, track.bottom },
+                                 trackHeight * 0.5f, theme.accent);
+    }
+
+    const float thumbRadius = 6.0f * m_scale;
+    const float thumbX = std::clamp(
+        fillRight, track.left + thumbRadius,
+        std::max(track.right - thumbRadius, track.left + thumbRadius));
+    const bool active = static_cast<int>(row) == m_draggingSliderRow;
+    if (active)
+    {
+        const float halo = thumbRadius + 4.0f * m_scale;
+        renderer.FillRoundedRect({ thumbX - halo, centerY - halo, thumbX + halo, centerY + halo },
+                                 halo, { theme.accent.r, theme.accent.g, theme.accent.b, 0.25f });
+    }
+    renderer.FillRoundedRect({ thumbX - thumbRadius, centerY - thumbRadius,
+                               thumbX + thumbRadius, centerY + thumbRadius },
+                             thumbRadius, theme.thumb);
+}
+
+void Dialog::DrawActionField(gfx::UiRenderer& renderer, gfx::TextRenderer& text, size_t row,
+                             const Theme& theme) const
+{
+    const DialogField& field = m_fields[row];
+    const gfx::Rect& box = m_fieldBounds[row];
+    if (box.IsEmpty())
+    {
+        return;
+    }
+    const bool down = static_cast<int>(row) == m_pressedActionRow;
+    const bool hot = static_cast<int>(row) == m_hoveredActionRow;
+    const float radius = 4.0f * m_scale;
+    const gfx::Color fill = down ? theme.controlPressed
+                                 : (hot ? theme.controlHover : theme.panelRaised);
+    renderer.FillRoundedRect(box, radius, fill);
+    renderer.StrokeRoundedRect(box, radius, std::max(1.0f, m_scale), theme.border);
+    gfx::TextStyle style = theme.bodyStyle;
+    style.color = hot || down ? theme.textPrimary : theme.textSecondary;
+    text.DrawTextCentered(renderer, box, field.value, style);
+}
+
+int Dialog::SliderValue(const DialogField& field) const
+{
+    if (field.edit == nullptr)
+    {
+        return field.sliderMin;
+    }
+    // 输入框只收数字，直接按文本解析；空串取下界。
+    int value = 0;
+    bool hasDigit = false;
+    for (const wchar_t ch : field.edit->Text())
+    {
+        if (ch < L'0' || ch > L'9')
+        {
+            continue;
+        }
+        hasDigit = true;
+        value = value * 10 + (ch - L'0');
+        if (value > 1000000)
+        {
+            value = 1000000;
+            break;
+        }
+    }
+    if (!hasDigit)
+    {
+        return field.sliderMin;
+    }
+    return std::clamp(value, field.sliderMin, field.sliderMax);
+}
+
+void Dialog::UpdateSliderFromX(size_t row, float x)
+{
+    if (row >= m_fields.size())
+    {
+        return;
+    }
+    DialogField& field = m_fields[row];
+    const gfx::Rect& box = m_fieldSliderBounds[row];
+    if (!field.IsSlider() || box.IsEmpty())
+    {
+        return;
+    }
+    const float inset = 8.0f * m_scale;
+    const float left = box.left + inset;
+    const float right = std::max(box.right - inset, left + 1.0f);
+    const float position = std::clamp((x - left) / (right - left), 0.0f, 1.0f);
+    const int span = std::max(1, field.sliderMax - field.sliderMin);
+    const int value = std::clamp(
+        field.sliderMin + static_cast<int>(std::lround(position * static_cast<float>(span))),
+        field.sliderMin, field.sliderMax);
+    if (SliderValue(field) == value && field.edit->Text() == std::to_wstring(value))
+    {
+        return;
+    }
+    field.edit->SetText(std::to_wstring(value));
+    if (m_callbacks.fieldEdited)
+    {
+        m_callbacks.fieldEdited();
+    }
+    RequestInvalidate();
+}
+
 void Dialog::Close()
 {
     const bool releaseCapture = m_pointerCaptured;
@@ -441,6 +704,9 @@ void Dialog::Close()
     m_title.clear();
     m_lines.clear();
     m_lineBounds.clear();
+    m_pages.clear();
+    m_pageBounds.clear();
+    m_activePage = 0;
     m_buttons.clear();
     m_buttonBounds.clear();
     m_fields.clear();
@@ -450,6 +716,32 @@ void Dialog::Close()
     m_theme = nullptr;
     m_text = nullptr;
     m_caretVisible = false;
+}
+
+void Dialog::SetPage(int index)
+{
+    if (index < 0 || index >= static_cast<int>(m_pages.size()) || index == m_activePage)
+    {
+        return;
+    }
+    const int previous = m_focusedField;
+    m_activePage = index;
+    m_fields = m_pages[static_cast<size_t>(index)].fields;
+    m_draggingSliderRow = -1;
+    m_hoveredActionRow = -1;
+    m_pressedActionRow = -1;
+    ResetChoice();
+    m_focusedField = -1;
+    m_focusedButton = -1;
+    if (previous >= 0 && m_callbacks.fieldFocused)
+    {
+        m_callbacks.fieldFocused(previous, -1);
+    }
+    if (m_theme != nullptr && m_text != nullptr)
+    {
+        ComputeGeometry(m_scale, *m_theme, *m_text, m_windowBounds);
+    }
+    RequestInvalidate();
 }
 
 bool Dialog::OpenChoice(size_t row, bool trailing)
@@ -536,6 +828,9 @@ void Dialog::ResetInteraction() noexcept
     m_pressedButton = -1;
     m_focusedField = -1;
     m_focusedButton = -1;
+    m_draggingSliderRow = -1;
+    m_hoveredActionRow = -1;
+    m_pressedActionRow = -1;
     m_pointerCaptured = false;
 }
 
@@ -559,9 +854,18 @@ const ui::TextField* Dialog::FocusedEdit() const
 
 void Dialog::FocusField(int index)
 {
-    if (index < 0 || index >= static_cast<int>(m_fields.size()) || m_fields[static_cast<size_t>(index)].IsInfo())
+    if (index < 0 || index >= static_cast<int>(m_fields.size()))
     {
         index = -1;
+    }
+    else
+    {
+        const DialogField& field = m_fields[static_cast<size_t>(index)];
+        if (field.IsAction() ||
+            (field.IsInfo() && !field.trailingSwatch && !field.IsCheckbox()))
+        {
+            index = -1;
+        }
     }
     const int previous = m_focusedField;
     m_focusedField = index;
@@ -600,7 +904,13 @@ void Dialog::CycleFocus(int direction)
     }
     const auto focusable = [this, fields](int index)
     {
-        return index >= fields || !m_fields[static_cast<size_t>(index)].IsInfo();
+        if (index >= fields)
+        {
+            return true;
+        }
+        const DialogField& field = m_fields[static_cast<size_t>(index)];
+        return !field.IsAction() &&
+               (!field.IsInfo() || field.trailingSwatch || field.IsCheckbox());
     };
     int index = m_focusedField >= 0
                     ? m_focusedField
@@ -668,10 +978,49 @@ bool Dialog::OnPointerDown(const PointerInput& in)
     }
 
     const int field = HitTestField(in.x, in.y);
+    if (field < 0 && m_pages.size() > 1)
+    {
+        // 页签不与表单行重叠；没有命中字段时再检查分页。
+        for (size_t i = 0; i < m_pageBounds.size(); ++i)
+        {
+            if (!m_pageBounds[i].IsEmpty() && m_pageBounds[i].Contains(in.x, in.y))
+            {
+                SetPage(static_cast<int>(i));
+                return true;
+            }
+        }
+    }
+    const int actionRow = HitTestActionRow(in.x, in.y);
+    if (actionRow >= 0)
+    {
+        m_pressedActionRow = actionRow;
+        m_hoveredActionRow = actionRow;
+        SetPointerCapture(true);
+        RequestInvalidate();
+        return true;
+    }
     if (field >= 0)
     {
         FocusField(field);
-        const DialogField& formField = m_fields[static_cast<size_t>(field)];
+        DialogField& formField = m_fields[static_cast<size_t>(field)];
+        if (formField.IsCheckbox())
+        {
+            *formField.checked = !*formField.checked;
+            if (m_callbacks.fieldEdited)
+            {
+                m_callbacks.fieldEdited();
+            }
+            RequestInvalidate();
+            return true;
+        }
+        if (formField.IsSlider() &&
+            m_fieldSliderBounds[static_cast<size_t>(field)].Contains(in.x, in.y))
+        {
+            m_draggingSliderRow = field;
+            SetPointerCapture(true);
+            UpdateSliderFromX(static_cast<size_t>(field), in.x);
+            return true;
+        }
         gfx::Rect trailing{};
         const bool onTrailing = FieldTrailingBounds(static_cast<size_t>(field), &trailing) &&
                                 trailing.Contains(in.x, in.y);
@@ -714,6 +1063,20 @@ bool Dialog::OnPointerMove(const PointerInput& in)
     {
         return false;
     }
+    if (m_draggingSliderRow >= 0)
+    {
+        UpdateSliderFromX(static_cast<size_t>(m_draggingSliderRow), in.x);
+        return true;
+    }
+    if (!IsChoiceOpen())
+    {
+        const int action = HitTestActionRow(in.x, in.y);
+        if (action != m_hoveredActionRow)
+        {
+            m_hoveredActionRow = action;
+            RequestInvalidate();
+        }
+    }
     if (IsChoiceOpen())
     {
         const int item = HitTestChoiceItem(in.x, in.y);
@@ -737,6 +1100,26 @@ bool Dialog::OnPointerMove(const PointerInput& in)
 
 void Dialog::OnPointerUp(const PointerInput& in)
 {
+    if (m_pressedActionRow >= 0)
+    {
+        const int pressed = m_pressedActionRow;
+        m_pressedActionRow = -1;
+        SetPointerCapture(false);
+        RequestInvalidate();
+        if (HitTestActionRow(in.x, in.y) == pressed && m_callbacks.command)
+        {
+            m_callbacks.command(m_fields[static_cast<size_t>(pressed)].actionCommand);
+        }
+        return;
+    }
+    if (m_draggingSliderRow >= 0)
+    {
+        UpdateSliderFromX(static_cast<size_t>(m_draggingSliderRow), in.x);
+        m_draggingSliderRow = -1;
+        SetPointerCapture(false);
+        RequestInvalidate();
+        return;
+    }
     if (m_choicePressed >= 0)
     {
         m_choicePressed = -1;
@@ -768,9 +1151,19 @@ void Dialog::OnPointerUp(const PointerInput& in)
 
 void Dialog::PointerLeave()
 {
+    bool changed = false;
     if (m_hoveredButton >= 0)
     {
         m_hoveredButton = -1;
+        changed = true;
+    }
+    if (m_hoveredActionRow >= 0)
+    {
+        m_hoveredActionRow = -1;
+        changed = true;
+    }
+    if (changed)
+    {
         RequestInvalidate();
     }
 }
@@ -779,6 +1172,8 @@ void Dialog::CancelPointer() noexcept
 {
     m_pressedButton = -1;
     m_choicePressed = -1;
+    m_draggingSliderRow = -1;
+    m_pressedActionRow = -1;
     m_pointerCaptured = false;
 }
 
@@ -843,11 +1238,24 @@ bool Dialog::OnKey(const KeyInput& in)
     }
 
     if ((in.key == key::Enter || in.key == key::Space) && m_focusedField >= 0 &&
-        m_focusedField < static_cast<int>(m_fields.size()) &&
-        m_fields[static_cast<size_t>(m_focusedField)].IsChoice())
+        m_focusedField < static_cast<int>(m_fields.size()))
     {
-        OpenChoice(static_cast<size_t>(m_focusedField), false);
-        return true;
+        DialogField& field = m_fields[static_cast<size_t>(m_focusedField)];
+        if (field.IsCheckbox())
+        {
+            *field.checked = !*field.checked;
+            if (m_callbacks.fieldEdited)
+            {
+                m_callbacks.fieldEdited();
+            }
+            RequestInvalidate();
+            return true;
+        }
+        if (field.IsChoice())
+        {
+            OpenChoice(static_cast<size_t>(m_focusedField), false);
+            return true;
+        }
     }
     if (in.key == key::Escape)
     {
@@ -1112,13 +1520,31 @@ int Dialog::HitTestField(float x, float y) const
     }
     for (size_t i = 0; i < m_fieldBounds.size(); ++i)
     {
-        // 只读信息行不参与聚焦。
-        if (m_fields[i].IsInfo())
+        // 只读信息行不参与聚焦；但挂了颜色块或复选框的行仍可点。
+        if (m_fields[i].IsInfo() && !m_fields[i].trailingSwatch && !m_fields[i].IsCheckbox())
         {
             continue;
         }
         if (m_fieldBounds[i].Contains(x, y) ||
-            (i < m_fieldTrailingBounds.size() && m_fieldTrailingBounds[i].Contains(x, y)))
+            (i < m_fieldSliderBounds.size() && m_fieldSliderBounds[i].Contains(x, y)) ||
+            (i < m_fieldTrailingBounds.size() && m_fieldTrailingBounds[i].Contains(x, y)) ||
+            (m_fields[i].IsCheckbox() && m_fieldLabelBounds[i].Contains(x, y)))
+        {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+int Dialog::HitTestActionRow(float x, float y) const
+{
+    if (!IsOpen() || !m_bounds.Contains(x, y))
+    {
+        return -1;
+    }
+    for (size_t i = 0; i < m_fieldBounds.size(); ++i)
+    {
+        if (m_fields[i].IsAction() && m_fieldBounds[i].Contains(x, y))
         {
             return static_cast<int>(i);
         }

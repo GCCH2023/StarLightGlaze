@@ -3,6 +3,7 @@
 #include "app/Document.h"
 #include "app/DocumentTransform.h"
 #include "core/TaskSystem.h"
+#include "paint/ImageCodec.h"
 #include "paint/ImageFilter.h"
 #include "paint/SelectionMask.h"
 
@@ -35,11 +36,21 @@ namespace app
                                     const std::shared_ptr<paint::SelectionMask>& selection,
                                     const DocumentTaskStamp& stamp);
 
+    // 滤镜作用范围：当前图层，或以整幅可见图像为输入、把描边写回当前图层。
+    enum class FilterScope
+    {
+        ActiveLayer = 0,
+        ImageOutline,
+    };
+
     struct LayerFilterSnapshot
     {
         uint32_t layerId = 0;
         paint::FilterSettings settings;
+        // 滤镜输入：普通滤镜是当前图层，图像描边是所有可见图层的合成结果。
         std::shared_ptr<paint::BitmapLayer> source;
+        // 真正要被写回并用于撤销的当前图层内容。
+        std::shared_ptr<paint::BitmapLayer> before;
         std::shared_ptr<paint::SelectionMask> selection;
     };
 
@@ -48,11 +59,16 @@ namespace app
         std::vector<uint8_t> before;
         std::vector<uint8_t> after;
         std::wstring error;
+        // 历史面板里的操作名：描边与普通滤镜区分开。
+        std::wstring historyLabel;
+        // 图像描边写进隐藏图层时，提交后把目标层显示出来，否则结果不可见。
+        bool revealLayer = false;
     };
 
     bool CaptureLayerFilter(const Document& document,
                             const std::shared_ptr<paint::SelectionMask>& selection,
-                            const paint::FilterSettings& settings, LayerFilterSnapshot& snapshot,
+                            const paint::FilterSettings& settings, FilterScope scope,
+                            const paint::ImageData* composite, LayerFilterSnapshot& snapshot,
                             std::wstring& error);
     bool ComputeLayerFilter(const LayerFilterSnapshot& snapshot,
                             const core::CancellationToken& token, LayerFilterResult& result,

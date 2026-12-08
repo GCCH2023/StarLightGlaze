@@ -773,8 +773,8 @@ void Application::PaintNavigatorThumbnail(gfx::UiRenderer& renderer, const gfx::
         // 合成路径下逐层缩略图无法还原混合模式，直接画整幅合成结果。
         if (m_compositeTexture != nullptr && m_compositeTexture->IsReady())
         {
-            renderer.DrawImageQuadCorners(content, uv, { 1.0f, 1.0f, 1.0f, 1.0f },
-                                          m_compositeTexture->View());
+            renderer.DrawImageQuadCornersPremultiplied(content, uv, { 1.0f, 1.0f, 1.0f, 1.0f },
+                                                       m_compositeTexture->View());
         }
     }
     else
@@ -965,8 +965,10 @@ void Application::DrawCanvasView()
         gfx::Texture2D* texture = CompositeTexture();
         if (texture != nullptr && texture->IsReady())
         {
-            m_uiHost.Renderer().DrawImageQuadCorners(document, documentUv, { 1.0f, 1.0f, 1.0f, 1.0f },
-                                      texture->View());
+            m_uiHost.Renderer().DrawImageQuadCornersPremultiplied(
+                document, documentUv, { 1.0f, 1.0f, 1.0f, 1.0f }, texture->View(),
+                m_view.zoom >= 1.0f ? gfx::UiRenderer::TextureSampling::Nearest
+                                    : gfx::UiRenderer::TextureSampling::Linear);
         }
     }
     else
@@ -991,7 +993,15 @@ void Application::DrawCanvasView()
 
     if (m_state.showGrid)
     {
-        constexpr float kGridStep = 120.0f;
+        // 网格间距以文档像素为单位，由设置对话框配置；下限 1 避免死循环。
+        float gridStep = static_cast<float>(std::max(1, m_state.gridSize));
+        // 缩小时线距不足约 10 屏幕像素会糊成一片：按 2 的倍数合并网格线，
+        // 合并后的线仍落在原网格尺寸的整数倍上，放大回去就恢复细网格。
+        constexpr float kMinGridScreenSpacing = 10.0f;
+        while (gridStep * m_view.zoom < kMinGridScreenSpacing && gridStep < 1.0e7f)
+        {
+            gridStep *= 2.0f;
+        }
         const float lineWidth = std::max(1.0f, scale);
         const gfx::Color gridColor = m_uiHost.ThemeRef().gridLine;
 
@@ -1016,17 +1026,81 @@ void Application::DrawCanvasView()
                               gridColor);
             }
         };
-        for (float docX = kGridStep; docX < static_cast<float>(m_document.Width());
-             docX += kGridStep)
+        for (float docX = gridStep; docX < static_cast<float>(m_document.Width());
+             docX += gridStep)
         {
             drawGridLine(docX, 0.0f, docX, static_cast<float>(m_document.Height()));
         }
-        for (float docY = kGridStep; docY < static_cast<float>(m_document.Height());
-             docY += kGridStep)
+        for (float docY = gridStep; docY < static_cast<float>(m_document.Height());
+             docY += gridStep)
         {
             drawGridLine(0.0f, docY, static_cast<float>(m_document.Width()), docY);
         }
         m_uiHost.Renderer().PopClip();
+    }
+
+    if ((m_state.showPixelGrid || m_state.activeTool == kToolBinPen) &&
+        m_view.zoom >= static_cast<float>(m_state.pixelGridThreshold))
+    {
+        // 逐像素网格：视图菜单可手动开启；二值笔用于像素画，选中时自动开启。
+        // 单个像素放大到足够大才画，与上面的常规网格相互独立，可以同时显示。
+        float docX0 = 0.0f;
+        float docY0 = 0.0f;
+        float docX1 = 0.0f;
+        float docY1 = 0.0f;
+        m_view.ScreenToDocument(m_canvasBounds.left, m_canvasBounds.top, m_document.Width(),
+                                m_document.Height(), docX0, docY0);
+        m_view.ScreenToDocument(m_canvasBounds.right, m_canvasBounds.bottom, m_document.Width(),
+                                m_document.Height(), docX1, docY1);
+        // 90° 倍数旋转下屏幕矩形仍对应文档里的轴对齐矩形，取两角即可得可视范围。
+        const float left = std::max(0.0f, std::min(docX0, docX1));
+        const float top = std::max(0.0f, std::min(docY0, docY1));
+        const float right =
+            std::min(static_cast<float>(m_document.Width()), std::max(docX0, docX1));
+        const float bottom =
+            std::min(static_cast<float>(m_document.Height()), std::max(docY0, docY1));
+        if (right > left && bottom > top)
+        {
+            const gfx::Color pixelGridColor = m_uiHost.ThemeRef().gridLine;
+            const auto drawPixelLine = [&](float fromX, float fromY, float toX, float toY)
+            {
+                float x0 = 0.0f;
+                float y0 = 0.0f;
+                float x1 = 0.0f;
+                float y1 = 0.0f;
+                m_view.DocumentToScreen(fromX, fromY, m_document.Width(), m_document.Height(),
+                                        x0, y0);
+                m_view.DocumentToScreen(toX, toY, m_document.Width(), m_document.Height(), x1,
+                                        y1);
+                // 线宽固定 1 物理像素，放大后不会把相邻像素块吃掉。
+                if (std::abs(x1 - x0) < 0.5f)
+                {
+                    m_uiHost.Renderer().FillRect(
+                        { x0, std::min(y0, y1), x0 + 1.0f, std::max(y0, y1) },
+                        pixelGridColor);
+                }
+                else
+                {
+                    m_uiHost.Renderer().FillRect(
+                        { std::min(x0, x1), y0, std::max(x0, x1), y0 + 1.0f },
+                        pixelGridColor);
+                }
+            };
+            m_uiHost.Renderer().PushClip(document);
+            const int firstX = static_cast<int>(std::ceil(left));
+            const int lastX = static_cast<int>(std::floor(right));
+            for (int x = firstX; x <= lastX; ++x)
+            {
+                drawPixelLine(static_cast<float>(x), top, static_cast<float>(x), bottom);
+            }
+            const int firstY = static_cast<int>(std::ceil(top));
+            const int lastY = static_cast<int>(std::floor(bottom));
+            for (int y = firstY; y <= lastY; ++y)
+            {
+                drawPixelLine(left, static_cast<float>(y), right, static_cast<float>(y));
+            }
+            m_uiHost.Renderer().PopClip();
+        }
     }
 
     DrawSelectionOverlay();
