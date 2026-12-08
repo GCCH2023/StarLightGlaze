@@ -204,22 +204,23 @@ namespace app
     };
 
     // 统一设置对话框：目前只有「视图」一页，字段值在打开时捕获、确定时写回。
-    // 选择行直接改写下面的成员，关闭时无需任何提交动作。
+    // 开关项用复选框，阈值用滑块加输入框，行内直接改写下面的成员。
     struct SettingsDialogState
     {
-        // 0 关闭、1 开启；阈值是下拉下标，对应 4/8/12/16 屏幕像素。
-        int showGrid = 0;
-        int showPixelGrid = 0;
-        int pixelGridThresholdChoice = 1;
-        int canvasFollowPanel = 0;
+        bool showGrid = false;
+        bool showPixelGrid = false;
+        // 单个文档像素占多少屏幕像素时显示逐像素网格。
+        ui::NumberField pixelGridThreshold{ 2, 64 };
+        bool canvasFollowPanel = false;
         bool open = false;
 
-        // 用宿主当前值填满各选项；阈值取最接近的一档。
+        // 用宿主当前值填满各选项。
         void Begin(bool grid, bool pixelGrid, int thresholdScreenPixels, bool followPanel);
+        // 收尾阈值输入框：夹取到量程并规范化文本。
+        void Commit();
         void Reset();
         std::vector<ui::DialogField> Fields();
-        // 下拉下标换算回屏幕像素阈值。
-        int PixelGridThreshold() const;
+        int PixelGridThreshold() const { return pixelGridThreshold.Value(); }
     };
 
     DialogSpec SettingsDialogSpec();

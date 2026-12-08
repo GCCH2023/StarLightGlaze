@@ -36,6 +36,8 @@ namespace
     constexpr float kFieldMinWidth = 140.0f;
     constexpr float kTrailingGap = 8.0f;
     constexpr float kTrailingWidth = 88.0f;
+    // 滑块行的数值输入框宽度；其余空间留给滑块。
+    constexpr float kSliderEditWidth = 64.0f;
 
     gfx::Rect Expand(const gfx::Rect& rect, float margin)
     {
@@ -108,6 +110,7 @@ void Dialog::ComputeGeometry(float scale, const Theme& theme, gfx::TextRenderer&
     m_buttonBounds.assign(m_buttons.size(), {});
     m_fieldLabelBounds.assign(m_fields.size(), {});
     m_fieldBounds.assign(m_fields.size(), {});
+    m_fieldSliderBounds.assign(m_fields.size(), {});
     m_fieldTrailingBounds.assign(m_fields.size(), {});
 
     const float lineHeight = text.LineHeight(theme.bodyStyle);
@@ -214,6 +217,16 @@ void Dialog::ComputeGeometry(float scale, const Theme& theme, gfx::TextRenderer&
                                              fieldRight, rowBottom };
             }
             m_fieldBounds[i] = { fieldLeft + labelWidth, rowTop, controlRight, rowBottom };
+            if (field.IsSlider())
+            {
+                // 滑块占左侧，输入框固定在右侧；两者共用同一行的纵向中心。
+                const float editLeft =
+                    std::max(fieldLeft + labelWidth,
+                             controlRight - kSliderEditWidth * m_scale - kTrailingGap * m_scale);
+                m_fieldSliderBounds[i] = { fieldLeft + labelWidth, rowTop, editLeft, rowBottom };
+                m_fieldBounds[i] = { editLeft + kTrailingGap * m_scale, rowTop, controlRight,
+                                     rowBottom };
+            }
             fieldTop += (kFieldHeight + kFieldGap) * m_scale;
         }
     }
@@ -316,8 +329,17 @@ void Dialog::Draw(const WidgetDrawContext& context) const
     {
         const DialogField& field = m_fields[i];
         text.DrawTextLeft(renderer, m_fieldLabelBounds[i], 0.0f, field.label, lineStyle);
-        if (field.edit != nullptr)
+        if (field.IsCheckbox())
         {
+            DrawCheckbox(renderer, text, m_fieldBounds[i], L"", *field.checked, false,
+                         static_cast<int>(i) == m_focusedField, scale, theme);
+        }
+        else if (field.edit != nullptr)
+        {
+            if (field.IsSlider())
+            {
+                DrawSliderField(renderer, i, theme);
+            }
             DrawTextField(renderer, text, *field.edit, m_fieldBounds[i], scale,
                           static_cast<int>(i) == m_focusedField, m_caretVisible, theme);
             if (!field.trailingChoices.empty())
@@ -433,6 +455,110 @@ void Dialog::SetFieldSwatch(size_t index, gfx::Color color, bool active)
     field.swatchActive = active;
 }
 
+void Dialog::DrawSliderField(gfx::UiRenderer& renderer, size_t row, const Theme& theme) const
+{
+    const DialogField& field = m_fields[row];
+    const gfx::Rect& box = m_fieldSliderBounds[row];
+    if (box.IsEmpty())
+    {
+        return;
+    }
+    const float trackHeight = 4.0f * m_scale;
+    const float inset = 8.0f * m_scale;
+    const float centerY = (box.top + box.bottom) * 0.5f;
+    const gfx::Rect track{ box.left + inset, centerY - trackHeight * 0.5f,
+                           box.right - inset, centerY + trackHeight * 0.5f };
+    const int value = SliderValue(field);
+    const int span = std::max(1, field.sliderMax - field.sliderMin);
+    const float position = std::clamp(
+        static_cast<float>(value - field.sliderMin) / static_cast<float>(span), 0.0f, 1.0f);
+
+    renderer.FillRoundedRect(track, trackHeight * 0.5f, theme.track);
+    const float fillRight = track.left + track.Width() * position;
+    if (fillRight > track.left)
+    {
+        renderer.FillRoundedRect({ track.left, track.top, fillRight, track.bottom },
+                                 trackHeight * 0.5f, theme.accent);
+    }
+
+    const float thumbRadius = 6.0f * m_scale;
+    const float thumbX = std::clamp(
+        fillRight, track.left + thumbRadius,
+        std::max(track.right - thumbRadius, track.left + thumbRadius));
+    const bool active = static_cast<int>(row) == m_draggingSliderRow;
+    if (active)
+    {
+        const float halo = thumbRadius + 4.0f * m_scale;
+        renderer.FillRoundedRect({ thumbX - halo, centerY - halo, thumbX + halo, centerY + halo },
+                                 halo, { theme.accent.r, theme.accent.g, theme.accent.b, 0.25f });
+    }
+    renderer.FillRoundedRect({ thumbX - thumbRadius, centerY - thumbRadius,
+                               thumbX + thumbRadius, centerY + thumbRadius },
+                             thumbRadius, theme.thumb);
+}
+
+int Dialog::SliderValue(const DialogField& field) const
+{
+    if (field.edit == nullptr)
+    {
+        return field.sliderMin;
+    }
+    // 输入框只收数字，直接按文本解析；空串取下界。
+    int value = 0;
+    bool hasDigit = false;
+    for (const wchar_t ch : field.edit->Text())
+    {
+        if (ch < L'0' || ch > L'9')
+        {
+            continue;
+        }
+        hasDigit = true;
+        value = value * 10 + (ch - L'0');
+        if (value > 1000000)
+        {
+            value = 1000000;
+            break;
+        }
+    }
+    if (!hasDigit)
+    {
+        return field.sliderMin;
+    }
+    return std::clamp(value, field.sliderMin, field.sliderMax);
+}
+
+void Dialog::UpdateSliderFromX(size_t row, float x)
+{
+    if (row >= m_fields.size())
+    {
+        return;
+    }
+    DialogField& field = m_fields[row];
+    const gfx::Rect& box = m_fieldSliderBounds[row];
+    if (!field.IsSlider() || box.IsEmpty())
+    {
+        return;
+    }
+    const float inset = 8.0f * m_scale;
+    const float left = box.left + inset;
+    const float right = std::max(box.right - inset, left + 1.0f);
+    const float position = std::clamp((x - left) / (right - left), 0.0f, 1.0f);
+    const int span = std::max(1, field.sliderMax - field.sliderMin);
+    const int value = std::clamp(
+        field.sliderMin + static_cast<int>(std::lround(position * static_cast<float>(span))),
+        field.sliderMin, field.sliderMax);
+    if (SliderValue(field) == value && field.edit->Text() == std::to_wstring(value))
+    {
+        return;
+    }
+    field.edit->SetText(std::to_wstring(value));
+    if (m_callbacks.fieldEdited)
+    {
+        m_callbacks.fieldEdited();
+    }
+    RequestInvalidate();
+}
+
 void Dialog::Close()
 {
     const bool releaseCapture = m_pointerCaptured;
@@ -541,6 +667,7 @@ void Dialog::ResetInteraction() noexcept
     m_pressedButton = -1;
     m_focusedField = -1;
     m_focusedButton = -1;
+    m_draggingSliderRow = -1;
     m_pointerCaptured = false;
 }
 
@@ -564,11 +691,17 @@ const ui::TextField* Dialog::FocusedEdit() const
 
 void Dialog::FocusField(int index)
 {
-    if (index < 0 || index >= static_cast<int>(m_fields.size()) ||
-        (m_fields[static_cast<size_t>(index)].IsInfo() &&
-         !m_fields[static_cast<size_t>(index)].trailingSwatch))
+    if (index < 0 || index >= static_cast<int>(m_fields.size()))
     {
         index = -1;
+    }
+    else
+    {
+        const DialogField& field = m_fields[static_cast<size_t>(index)];
+        if (field.IsInfo() && !field.trailingSwatch && !field.IsCheckbox())
+        {
+            index = -1;
+        }
     }
     const int previous = m_focusedField;
     m_focusedField = index;
@@ -607,8 +740,12 @@ void Dialog::CycleFocus(int direction)
     }
     const auto focusable = [this, fields](int index)
     {
-        return index >= fields || !m_fields[static_cast<size_t>(index)].IsInfo() ||
-               m_fields[static_cast<size_t>(index)].trailingSwatch;
+        if (index >= fields)
+        {
+            return true;
+        }
+        const DialogField& field = m_fields[static_cast<size_t>(index)];
+        return !field.IsInfo() || field.trailingSwatch || field.IsCheckbox();
     };
     int index = m_focusedField >= 0
                     ? m_focusedField
@@ -679,7 +816,25 @@ bool Dialog::OnPointerDown(const PointerInput& in)
     if (field >= 0)
     {
         FocusField(field);
-        const DialogField& formField = m_fields[static_cast<size_t>(field)];
+        DialogField& formField = m_fields[static_cast<size_t>(field)];
+        if (formField.IsCheckbox())
+        {
+            *formField.checked = !*formField.checked;
+            if (m_callbacks.fieldEdited)
+            {
+                m_callbacks.fieldEdited();
+            }
+            RequestInvalidate();
+            return true;
+        }
+        if (formField.IsSlider() &&
+            m_fieldSliderBounds[static_cast<size_t>(field)].Contains(in.x, in.y))
+        {
+            m_draggingSliderRow = field;
+            SetPointerCapture(true);
+            UpdateSliderFromX(static_cast<size_t>(field), in.x);
+            return true;
+        }
         gfx::Rect trailing{};
         const bool onTrailing = FieldTrailingBounds(static_cast<size_t>(field), &trailing) &&
                                 trailing.Contains(in.x, in.y);
@@ -722,6 +877,11 @@ bool Dialog::OnPointerMove(const PointerInput& in)
     {
         return false;
     }
+    if (m_draggingSliderRow >= 0)
+    {
+        UpdateSliderFromX(static_cast<size_t>(m_draggingSliderRow), in.x);
+        return true;
+    }
     if (IsChoiceOpen())
     {
         const int item = HitTestChoiceItem(in.x, in.y);
@@ -745,6 +905,14 @@ bool Dialog::OnPointerMove(const PointerInput& in)
 
 void Dialog::OnPointerUp(const PointerInput& in)
 {
+    if (m_draggingSliderRow >= 0)
+    {
+        UpdateSliderFromX(static_cast<size_t>(m_draggingSliderRow), in.x);
+        m_draggingSliderRow = -1;
+        SetPointerCapture(false);
+        RequestInvalidate();
+        return;
+    }
     if (m_choicePressed >= 0)
     {
         m_choicePressed = -1;
@@ -787,6 +955,7 @@ void Dialog::CancelPointer() noexcept
 {
     m_pressedButton = -1;
     m_choicePressed = -1;
+    m_draggingSliderRow = -1;
     m_pointerCaptured = false;
 }
 
@@ -851,11 +1020,24 @@ bool Dialog::OnKey(const KeyInput& in)
     }
 
     if ((in.key == key::Enter || in.key == key::Space) && m_focusedField >= 0 &&
-        m_focusedField < static_cast<int>(m_fields.size()) &&
-        m_fields[static_cast<size_t>(m_focusedField)].IsChoice())
+        m_focusedField < static_cast<int>(m_fields.size()))
     {
-        OpenChoice(static_cast<size_t>(m_focusedField), false);
-        return true;
+        DialogField& field = m_fields[static_cast<size_t>(m_focusedField)];
+        if (field.IsCheckbox())
+        {
+            *field.checked = !*field.checked;
+            if (m_callbacks.fieldEdited)
+            {
+                m_callbacks.fieldEdited();
+            }
+            RequestInvalidate();
+            return true;
+        }
+        if (field.IsChoice())
+        {
+            OpenChoice(static_cast<size_t>(m_focusedField), false);
+            return true;
+        }
     }
     if (in.key == key::Escape)
     {
@@ -1120,13 +1302,15 @@ int Dialog::HitTestField(float x, float y) const
     }
     for (size_t i = 0; i < m_fieldBounds.size(); ++i)
     {
-        // 只读信息行不参与聚焦；但挂了颜色块的只读行要能点到色块。
-        if (m_fields[i].IsInfo() && !m_fields[i].trailingSwatch)
+        // 只读信息行不参与聚焦；但挂了颜色块或复选框的行仍可点。
+        if (m_fields[i].IsInfo() && !m_fields[i].trailingSwatch && !m_fields[i].IsCheckbox())
         {
             continue;
         }
         if (m_fieldBounds[i].Contains(x, y) ||
-            (i < m_fieldTrailingBounds.size() && m_fieldTrailingBounds[i].Contains(x, y)))
+            (i < m_fieldSliderBounds.size() && m_fieldSliderBounds[i].Contains(x, y)) ||
+            (i < m_fieldTrailingBounds.size() && m_fieldTrailingBounds[i].Contains(x, y)) ||
+            (m_fields[i].IsCheckbox() && m_fieldLabelBounds[i].Contains(x, y)))
         {
             return static_cast<int>(i);
         }

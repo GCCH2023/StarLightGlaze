@@ -150,11 +150,6 @@ enum class Command : int
     ImageOutline,
     // 逐像素网格：手动显示，二值笔在放大时也会自动显示。
     ViewPixelGrid,
-    // 逐像素网格显示阈值：单个文档像素达到多少屏幕像素才开始绘制。
-    PixelGridThreshold4,
-    PixelGridThreshold8,
-    PixelGridThreshold12,
-    PixelGridThreshold16,
     // 统一设置对话框：帮助菜单的入口，集中管理视图等偏好。
     SettingsDialog
 };

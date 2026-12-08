@@ -6,9 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <format>
-#include <iterator>
 #include <utility>
 
 namespace app
@@ -463,12 +461,6 @@ gfx::Color BackgroundColorDialogState::SwatchColor() const
     return BackgroundChoiceColor(background, color);
 }
 
-// 像素网格阈值的可选档位，与设置对话框下拉项顺序一致。
-namespace
-{
-    constexpr int kPixelGridThresholds[] = { 4, 8, 12, 16 };
-} // namespace
-
 DialogSpec SettingsDialogSpec()
 {
     return { L"设置",
@@ -482,23 +474,18 @@ DialogSpec SettingsDialogSpec()
 void SettingsDialogState::Begin(bool grid, bool pixelGrid, int thresholdScreenPixels,
                                 bool followPanel)
 {
-    showGrid = grid ? 1 : 0;
-    showPixelGrid = pixelGrid ? 1 : 0;
-    canvasFollowPanel = followPanel ? 1 : 0;
-    // 阈值夹到最近的一档：旧配置里可能存着自定义值。
-    int best = 0;
-    int bestDistance = -1;
-    for (int index = 0; index < static_cast<int>(std::size(kPixelGridThresholds)); ++index)
-    {
-        const int distance = std::abs(thresholdScreenPixels - kPixelGridThresholds[index]);
-        if (bestDistance < 0 || distance < bestDistance)
-        {
-            best = index;
-            bestDistance = distance;
-        }
-    }
-    pixelGridThresholdChoice = best;
+    showGrid = grid;
+    showPixelGrid = pixelGrid;
+    canvasFollowPanel = followPanel;
+    // 阈值输入框自带量程：越界值在这里就被夹回 2..64。
+    pixelGridThreshold.SetValue(thresholdScreenPixels);
+    pixelGridThreshold.Edit().ClearHistory();
     open = true;
+}
+
+void SettingsDialogState::Commit()
+{
+    pixelGridThreshold.Commit();
 }
 
 void SettingsDialogState::Reset()
@@ -508,21 +495,33 @@ void SettingsDialogState::Reset()
 
 std::vector<ui::DialogField> SettingsDialogState::Fields()
 {
-    return {
-        { L"显示网格", nullptr, false, {}, { L"关闭", L"开启" }, &showGrid },
-        { L"显示像素网格", nullptr, false, {}, { L"关闭", L"开启" }, &showPixelGrid },
-        { L"像素网格阈值", nullptr, false, {},
-          { L"每像素 ≥ 4 屏幕像素", L"每像素 ≥ 8 屏幕像素", L"每像素 ≥ 12 屏幕像素",
-            L"每像素 ≥ 16 屏幕像素" },
-          &pixelGridThresholdChoice },
-        { L"画布随面板缩放", nullptr, false, {}, { L"关闭", L"开启" }, &canvasFollowPanel },
-    };
-}
+    std::vector<ui::DialogField> fields;
 
-int SettingsDialogState::PixelGridThreshold() const
-{
-    const int count = static_cast<int>(std::size(kPixelGridThresholds));
-    return kPixelGridThresholds[std::clamp(pixelGridThresholdChoice, 0, count - 1)];
+    ui::DialogField grid;
+    grid.label = L"显示网格";
+    grid.checked = &showGrid;
+    fields.push_back(std::move(grid));
+
+    ui::DialogField pixelGrid;
+    pixelGrid.label = L"显示像素网格";
+    pixelGrid.checked = &showPixelGrid;
+    fields.push_back(std::move(pixelGrid));
+
+    ui::DialogField threshold;
+    threshold.label = L"像素网格阈值";
+    threshold.edit = &pixelGridThreshold.Edit();
+    threshold.numeric = true;
+    threshold.slider = true;
+    threshold.sliderMin = pixelGridThreshold.Minimum();
+    threshold.sliderMax = pixelGridThreshold.Maximum();
+    fields.push_back(std::move(threshold));
+
+    ui::DialogField follow;
+    follow.label = L"画布随面板缩放";
+    follow.checked = &canvasFollowPanel;
+    fields.push_back(std::move(follow));
+
+    return fields;
 }
 
 DialogSpec FilterDialogSpec(FilterDialogKind kind, const std::wstring& layerName,

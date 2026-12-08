@@ -57,9 +57,18 @@ struct DialogField
     // 现有表单都用位置初始化，插在中间会让所有 `{ 标签, 编辑框, numeric, ... }`
     // 静默错位到 value 上。
     bool allowSign = false;
+    // 复选框行：checked 非空时整行可点，点击直接取反。
+    bool* checked = nullptr;
+    // 滑块行：edit 非空且 slider 为真时，输入框左侧再画一条滑块，
+    // 两者共用同一个 TextField，量程为 [sliderMin, sliderMax]。
+    bool slider = false;
+    int sliderMin = 0;
+    int sliderMax = 100;
 
     bool IsChoice() const noexcept { return edit == nullptr && !choices.empty(); }
     bool IsInfo() const noexcept { return edit == nullptr && choices.empty(); }
+    bool IsCheckbox() const noexcept { return checked != nullptr; }
+    bool IsSlider() const noexcept { return slider && edit != nullptr; }
     bool HasTrailing() const noexcept
     {
         return !trailingChoices.empty() || trailingReserve > 0.0f;
@@ -174,6 +183,11 @@ private:
     void DrawChoiceField(gfx::UiRenderer& renderer, gfx::TextRenderer& text, size_t row,
                          bool trailing, const Theme& theme) const;
     void DrawSwatch(gfx::UiRenderer& renderer, size_t row, const Theme& theme) const;
+    // 滑块行：从输入框文本解析当前值并画轨道与滑块。
+    void DrawSliderField(gfx::UiRenderer& renderer, size_t row, const Theme& theme) const;
+    int SliderValue(const DialogField& field) const;
+    // 按横坐标更新滑块对应的数值，并同步写回输入框。
+    void UpdateSliderFromX(size_t row, float x);
 
     void ResetChoice() noexcept;
     void ResetInteraction() noexcept;
@@ -192,6 +206,8 @@ private:
     std::vector<DialogField> m_fields;
     std::vector<gfx::Rect> m_fieldLabelBounds;
     std::vector<gfx::Rect> m_fieldBounds;
+    // 滑块行的轨道区域；其余行留空。
+    std::vector<gfx::Rect> m_fieldSliderBounds;
     std::vector<gfx::Rect> m_fieldTrailingBounds;
     float m_scale = 1.0f;
     gfx::Rect m_windowBounds;
@@ -210,6 +226,8 @@ private:
 
     int m_openChoiceRow = -1;
     bool m_openChoiceTrailing = false;
+    // 正在拖动的滑块行；-1 表示没有。
+    int m_draggingSliderRow = -1;
     MenuPopup m_choicePopup;
 };
 

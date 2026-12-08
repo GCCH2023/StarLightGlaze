@@ -103,12 +103,14 @@ void Application::ShowSettingsDialog()
 
 void Application::ApplySettingsDialog()
 {
-    const bool showGrid = m_appUi.settings.showGrid != 0;
+    // 输入框可能还停在未规范化的文本上，先收尾再读值。
+    m_appUi.settings.Commit();
+    const bool showGrid = m_appUi.settings.showGrid;
     const bool gridChanged = m_state.showGrid != showGrid;
     m_state.showGrid = showGrid;
-    m_state.showPixelGrid = m_appUi.settings.showPixelGrid != 0;
+    m_state.showPixelGrid = m_appUi.settings.showPixelGrid;
     m_state.pixelGridThreshold = m_appUi.settings.PixelGridThreshold();
-    m_canvasFollowPanel = m_appUi.settings.canvasFollowPanel != 0;
+    m_canvasFollowPanel = m_appUi.settings.canvasFollowPanel;
     // 常规网格的显隐会影响画布布局，其余选项只影响绘制。
     if (gridChanged)
     {
@@ -2356,33 +2358,6 @@ void Application::SelectDialogChoice(int row, bool trailing, int item)
 
     m_appUi.dialog.CloseChoice();
 
-    // 设置对话框只有选择行：命中行就把条目写回对应选项。
-    if (m_appUi.settings.open)
-    {
-        if (!trailing)
-        {
-            switch (row)
-            {
-            case kSettingsRowGrid:
-                m_appUi.settings.showGrid = std::clamp(item, 0, 1);
-                break;
-            case kSettingsRowPixelGrid:
-                m_appUi.settings.showPixelGrid = std::clamp(item, 0, 1);
-                break;
-            case kSettingsRowPixelGridThreshold:
-                m_appUi.settings.pixelGridThresholdChoice = std::clamp(item, 0, 3);
-                break;
-            case kSettingsRowCanvasFollowPanel:
-                m_appUi.settings.canvasFollowPanel = std::clamp(item, 0, 1);
-                break;
-            default:
-                break;
-            }
-        }
-        Invalidate();
-        return;
-    }
-
     // 两个新对话框的行序与新建文档不同，先按当前对话框分流，免得命中错的行。
     if (m_appUi.imageSize.open)
     {
@@ -2516,6 +2491,11 @@ void Application::NormalizeDialogFields()
         return;
     case DocumentDialogKind::None:
         break;
+    }
+    if (m_appUi.settings.open)
+    {
+        m_appUi.settings.Commit();
+        return;
     }
     if (m_appUi.filter.IsOpen())
     {

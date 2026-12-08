@@ -1066,8 +1066,6 @@ private:
     void OnSliderEnd(ui::WidgetId id, bool cancelled);
     void ToggleGrid();
     void TogglePixelGrid();
-    // 逐像素网格阈值：单个文档像素占多少屏幕像素时开始显示。
-    void SetPixelGridThreshold(int screenPixels);
     // persist 为 true 时同步写回工作区；启动阶段还没创建窗口，也允许调用。
     void SetTheme(ui::ThemeKind kind, bool persist);
 
@@ -1111,11 +1109,6 @@ private:
     static constexpr int kOutlineRowColor = 3;
     static constexpr int kOutlineRowOpacity = 4;
     static constexpr int kOutlineRowSummary = 5;
-    // 设置对话框的行序（选项行，选择结果写回 SettingsDialogState）。
-    static constexpr int kSettingsRowGrid = 0;
-    static constexpr int kSettingsRowPixelGrid = 1;
-    static constexpr int kSettingsRowPixelGridThreshold = 2;
-    static constexpr int kSettingsRowCanvasFollowPanel = 3;
     static constexpr float kMinZoom = 0.02f;
     static constexpr float kMaxZoom = 64.0f;
     // 半径下限 0.5px 对应直径 1px：Dab 对亚像素半径做落点像素实心填充，
