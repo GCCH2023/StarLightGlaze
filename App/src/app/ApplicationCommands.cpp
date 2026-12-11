@@ -92,6 +92,7 @@ namespace
         case Command::LayerFlatten:
         case Command::LayerRemove:
         case Command::LayerRename:
+        case Command::LayerClear:
             return true;
         default:
             return false;
@@ -249,6 +250,7 @@ void Application::BuildCommands()
                  { chord(L'E', true, true) });
     registry.Add(Command::LayerFlatten, L"layer.flatten", L"拼合图像", layer);
     registry.Add(Command::LayerRemove, L"layer.remove", L"删除图层", layer);
+    registry.Add(Command::LayerClear, L"layer.clear", L"清空图层", layer);
     registry.Add(Command::LayerRename, L"layer.rename", L"重命名图层", layer,
                  { label(L"F2") });
     registry.Add(Command::KeymapSettings, L"edit.keymap", L"快捷键设置", edit,
@@ -542,6 +544,7 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
         state.canMergeDown = HasDocument() && CanMergeLayerDown();
         state.canMergeVisible = HasDocument() && CanMergeVisibleLayers();
         state.canFlatten = HasDocument() && CanFlattenImage();
+        state.canClear = HasDocument() && CanClearActiveLayer();
         state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
         state.canOutline = HasDocument() && CanFilterActiveLayer();
         state.canClip = HasDocument() && CanToggleClipMask();
@@ -599,6 +602,7 @@ std::vector<ui::MenuEntry> Application::BuildLayerContextEntries() const
     state.canMergeDown = HasDocument() && CanMergeLayerDown();
     state.canMergeVisible = HasDocument() && CanMergeVisibleLayers();
     state.canFlatten = HasDocument() && CanFlattenImage();
+    state.canClear = HasDocument() && CanClearActiveLayer();
     state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
     state.canOutline = HasDocument() && CanFilterActiveLayer();
     state.canClip = HasDocument() && CanToggleClipMask();
@@ -1034,6 +1038,10 @@ bool Application::ExecuteEditLayerCommand(Command command)
     case Command::LayerRemove:
         RemoveActiveLayer();
 
+        return true;
+
+    case Command::LayerClear:
+        ClearActiveLayer();
         return true;
 
     case Command::LayerRename:

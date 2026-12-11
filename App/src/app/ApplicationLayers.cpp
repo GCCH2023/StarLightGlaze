@@ -27,6 +27,7 @@
 #include <filesystem>
 #include <initializer_list>
 #include <iterator>
+#include <new>
 #include <vector>
 
 namespace app
@@ -209,6 +210,76 @@ bool Application::RemoveActiveLayer()
     RecordHistory(L"删除图层");
     BuildLayout();
     Invalidate();
+    return true;
+}
+
+bool Application::CanClearActiveLayer() const
+{
+    if (m_processingTask || DocumentEditInProgress() || m_document.Layers().empty())
+    {
+        return false;
+    }
+    const int index = std::clamp(m_document.ActiveLayer(), 0,
+                                 static_cast<int>(m_document.Layers().size()) - 1);
+    const app::LayerItem& layer = m_document.Layers()[static_cast<size_t>(index)];
+    if (layer.group || LayerEffectivelyLocked(index))
+    {
+        return false;
+    }
+    // 没有内容可清时菜单项直接置灰，避免点下一条什么都不发生的历史记录。
+    return (layer.pixels != nullptr && layer.pixels->Width() > 0 &&
+            layer.pixels->Height() > 0) ||
+           layer.text != nullptr || !layer.shapes.empty();
+}
+
+bool Application::ClearActiveLayer()
+{
+    if (!CanClearActiveLayer())
+    {
+        return false;
+    }
+    // 正在编辑的文字先落定，随后整层内容一起清掉。
+    if (m_appUi.textEditLayer >= 0)
+    {
+        CommitTextEdit();
+    }
+    const int index = std::clamp(m_document.ActiveLayer(), 0,
+                                 static_cast<int>(m_document.Layers().size()) - 1);
+    app::LayerItem& layer = m_document.Layers()[static_cast<size_t>(index)];
+
+    std::vector<PixelPatch> patches;
+    paint::BitmapLayer* pixels = layer.pixels.get();
+    if (pixels != nullptr && pixels->Width() > 0 && pixels->Height() > 0 &&
+        pixels->Pixels() != nullptr)
+    {
+        // 像素内容由补丁负责：结构快照共享同一块像素，存不下"清空前的样子"。
+        PixelPatch patch;
+        patch.layerId = layer.id;
+        patch.left = 0;
+        patch.top = 0;
+        patch.right = pixels->Width();
+        patch.bottom = pixels->Height();
+        const std::size_t bytes = static_cast<std::size_t>(patch.right) *
+                                  static_cast<std::size_t>(patch.bottom) * 4u;
+        try
+        {
+            patch.before.assign(pixels->Pixels(), pixels->Pixels() + bytes);
+            patch.after.assign(bytes, 0);
+        }
+        catch (const std::bad_alloc&)
+        {
+            SLG_LOG_WARN("layer clear rejected: undo buffer allocation failed");
+            return false;
+        }
+        pixels->Clear();
+        patches.push_back(std::move(patch));
+    }
+    // 文字与矢量对象属于结构数据，随 EditorSnapshot 一起撤销。
+    layer.text.reset();
+    layer.shapes.clear();
+    RecordHistory(std::move(patches), L"清空图层");
+    Invalidate();
+    SLG_LOG_INFO("layer cleared: {}", layer.id);
     return true;
 }
 
@@ -1147,11 +1218,12 @@ void Application::DrawLayerTiles(const app::LayerItem& layer, float opacity)
         return;
     }
 
-    // 放大到 100% 及以上按最近纹素取样：硬边笔迹（二值笔等）的像素块保持清晰，
-    // 不被双线性插值糊成一片渐变；缩小时仍用线性取样，避免细线闪烁。
+    // 最近邻取样只给二值笔放大查看：像素画要清晰的像素块。普通画笔仍用线性取样，
+    // 否则柔边在放大或高 DPI 下会被量化成明显锯齿。
+    const bool pixelArt = m_state.activeTool == kToolBinPen && m_view.zoom >= 1.0f;
     const gfx::UiRenderer::TextureSampling sampling =
-        m_view.zoom >= 1.0f ? gfx::UiRenderer::TextureSampling::Nearest
-                            : gfx::UiRenderer::TextureSampling::Linear;
+        pixelArt ? gfx::UiRenderer::TextureSampling::Nearest
+                 : gfx::UiRenderer::TextureSampling::Linear;
 
     // 瓦片纹理与文档同向存放：屏幕角对应的文档角点已知，UV 就是该角点在
     // 格子内的比例。旋转/镜像只影响哪个文档角点落在屏幕的左上等位置，

@@ -36,6 +36,7 @@ namespace app
         bool canMergeDown = false;
         bool canMergeVisible = false;
         bool canFlatten = false;
+        bool canClear = false;
         bool canRasterize = false;
         bool canOutline = false;
         // 剪贴蒙版：能否切换，以及当前层是否已经在剪贴状态（决定菜单文案与勾选）。

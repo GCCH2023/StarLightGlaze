@@ -158,7 +158,9 @@ enum class Command : int
     SettingsResetPanels,
     // 剪贴蒙版：把当前层剪贴到下方图层（已剪贴时再执行一次是释放）。
     // 追加在末尾：新增命令不能改变已有命令的整数 id 与已保存的快捷键绑定。
-    LayerClipMask
+    LayerClipMask,
+    // 清空当前图层的内容（像素、文字、矢量形状），保留图层本身。
+    LayerClear
 };
 
 struct CommandInfo
