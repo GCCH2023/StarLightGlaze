@@ -202,7 +202,7 @@ void ListPanel::Draw(const PanelPaint& paint) const
     {
         const ListTitleButton& spec = m_buttons[index];
         Button button(IdAt(spec.slot), boxes[index]);
-        button.SetIcon(spec.icon).SetEnabled(spec.enabled);
+        button.SetIcon(spec.icon).SetEnabled(spec.enabled).SetToggle(spec.active);
         button.Draw(paint.renderer, paint.text, paint.state, paint.theme, paint.scale);
     }
 

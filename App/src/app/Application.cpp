@@ -1161,6 +1161,7 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
             NewLayer,
             NewVectorLayer,
             DeleteLayer,
+            ToggleClipMask,
             FloatNavigator,
             ToggleGrid,
             ApplyShapeColor,
@@ -1180,6 +1181,7 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
             { app::widget::kLayerAdd, Action::NewLayer },
             { app::widget::kLayerNewVector, Action::NewVectorLayer },
             { app::widget::kLayerRemove, Action::DeleteLayer },
+            { app::widget::kLayerClipMask, Action::ToggleClipMask },
             { app::widget::kNavigatorFloat, Action::FloatNavigator },
             { app::widget::kCheckGrid, Action::ToggleGrid },
             { app::widget::kShapeColorRow, Action::ApplyShapeColor },
@@ -1212,6 +1214,9 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
                 break;
             case Action::DeleteLayer:
                 RemoveActiveLayer();
+                break;
+            case Action::ToggleClipMask:
+                ToggleClipMask();
                 break;
             case Action::FloatNavigator:
                 FloatNavigator();
@@ -1719,6 +1724,9 @@ void Application::PushPanelModels()
         const bool canRemove = hasDocument && count > 1;
         const bool canGroup = canAdd && active >= 0 && active < count &&
                               !m_document.Layers()[static_cast<size_t>(active)].group;
+        // 剪贴是保持型按钮：点一下剪贴、再点释放，已剪贴时图标用强调色。
+        const bool canClip = hasDocument && CanToggleClipMask();
+        const bool clipped = hasDocument && ActiveLayerClipped();
         // 段内槽位由本应用的分段算出，面板不知道它们是几号。
         const auto slot = [](ui::WidgetId id) { return id - app::widget::kLayerBase; };
         m_appUi.layersPanel->SetTitleButtons({
@@ -1726,6 +1734,7 @@ void Application::PushPanelModels()
             { slot(app::widget::kLayerNewVector), ui::ControlIcon::Path, canAdd },
             { slot(app::widget::kLayerAdd), ui::ControlIcon::Plus, canAdd },
             { slot(app::widget::kLayerRemove), ui::ControlIcon::Minus, canRemove },
+            { slot(app::widget::kLayerClipMask), ui::ControlIcon::ClipMask, canClip, clipped },
         });
     }
 }

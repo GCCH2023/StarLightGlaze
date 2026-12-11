@@ -460,6 +460,16 @@ private:
     bool CanMergeLayerDown() const;
     bool CanMergeVisibleLayers() const;
     bool CanFlattenImage() const;
+    // 清空当前图层的内容（像素、文字、矢量形状），保留图层本身并记一步历史。
+    bool ClearActiveLayer();
+    bool CanClearActiveLayer() const;
+    // 剪贴蒙版：把当前层剪贴到下方第一个非组图层；已剪贴时再执行一次是释放。
+    bool ToggleClipMask();
+    bool CanToggleClipMask() const;
+    // 当前层是否处于剪贴状态：菜单勾选与图层面板标记都读它。
+    bool ActiveLayerClipped() const;
+    // 图层被删/被合并后，断掉指向不存在基底的剪贴关系，避免留下悬空引用。
+    void PruneClipLinks();
     // 图层剪贴板：与系统文本剪贴板无关，只保存一份图层元数据与像素副本。
     bool CopyActiveLayer();
     bool CutActiveLayer();

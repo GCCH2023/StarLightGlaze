@@ -20,6 +20,8 @@ struct ListTitleButton
     WidgetId slot = 1;
     ControlIcon icon = ControlIcon::None;
     bool enabled = false;
+    // 保持型按钮的按下态（例如"当前层已剪贴"）：激活时图标用强调色。
+    bool active = false;
 };
 
 // 标题栏带按钮的滚动列表：行的模型、几何、绘制与命中都交给 ui::ListView，

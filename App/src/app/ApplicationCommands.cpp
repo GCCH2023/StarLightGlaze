@@ -85,12 +85,14 @@ namespace
         case Command::LayerNewGroup:
         case Command::LayerNewVector:
         case Command::LayerRasterize:
+        case Command::LayerClipMask:
         case Command::LayerDuplicate:
         case Command::LayerMergeDown:
         case Command::LayerMergeVisible:
         case Command::LayerFlatten:
         case Command::LayerRemove:
         case Command::LayerRename:
+        case Command::LayerClear:
             return true;
         default:
             return false;
@@ -236,6 +238,9 @@ void Application::BuildCommands()
     registry.Add(Command::LayerNewVector, L"layer.newVector", L"新建矢量图层", layer,
                  { chord(L'N', true, false, true) });
     registry.Add(Command::LayerRasterize, L"layer.rasterize", L"栅格化图层", layer);
+    // Photoshop 习惯：Ctrl+Alt+G 剪贴到下方图层，再按一次释放。
+    registry.Add(Command::LayerClipMask, L"layer.clipMask", L"剪贴蒙版", layer,
+                 { chord(L'G', true, false, true) });
     registry.Add(Command::LayerOutline, L"layer.outline", L"描边", layer);
     registry.Add(Command::LayerDuplicate, L"layer.duplicate", L"创建图层副本", layer,
                  { chord(L'J', true) });
@@ -245,6 +250,7 @@ void Application::BuildCommands()
                  { chord(L'E', true, true) });
     registry.Add(Command::LayerFlatten, L"layer.flatten", L"拼合图像", layer);
     registry.Add(Command::LayerRemove, L"layer.remove", L"删除图层", layer);
+    registry.Add(Command::LayerClear, L"layer.clear", L"清空图层", layer);
     registry.Add(Command::LayerRename, L"layer.rename", L"重命名图层", layer,
                  { label(L"F2") });
     registry.Add(Command::KeymapSettings, L"edit.keymap", L"快捷键设置", edit,
@@ -538,8 +544,11 @@ std::vector<ui::MenuEntry> Application::BuildMenuEntries(int openMenu) const
         state.canMergeDown = HasDocument() && CanMergeLayerDown();
         state.canMergeVisible = HasDocument() && CanMergeVisibleLayers();
         state.canFlatten = HasDocument() && CanFlattenImage();
+        state.canClear = HasDocument() && CanClearActiveLayer();
         state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
         state.canOutline = HasDocument() && CanFilterActiveLayer();
+        state.canClip = HasDocument() && CanToggleClipMask();
+        state.clipped = HasDocument() && ActiveLayerClipped();
         return app::BuildLayerMenu(shortcut, state);
     }
     case 4:
@@ -593,8 +602,11 @@ std::vector<ui::MenuEntry> Application::BuildLayerContextEntries() const
     state.canMergeDown = HasDocument() && CanMergeLayerDown();
     state.canMergeVisible = HasDocument() && CanMergeVisibleLayers();
     state.canFlatten = HasDocument() && CanFlattenImage();
+    state.canClear = HasDocument() && CanClearActiveLayer();
     state.canRasterize = HasDocument() && CanRasterizeActiveLayer();
     state.canOutline = HasDocument() && CanFilterActiveLayer();
+    state.canClip = HasDocument() && CanToggleClipMask();
+    state.clipped = HasDocument() && ActiveLayerClipped();
     return app::BuildLayerContextMenu(
         [this](int command) { return ShortcutText(command); }, state,
         HasDocument() && m_document.Layers().size() > 1);
@@ -993,6 +1005,11 @@ bool Application::ExecuteEditLayerCommand(Command command)
 
         return true;
 
+    case Command::LayerClipMask:
+        ToggleClipMask();
+
+        return true;
+
     case Command::LayerOutline:
         ShowOutlineDialog();
 
@@ -1021,6 +1038,10 @@ bool Application::ExecuteEditLayerCommand(Command command)
     case Command::LayerRemove:
         RemoveActiveLayer();
 
+        return true;
+
+    case Command::LayerClear:
+        ClearActiveLayer();
         return true;
 
     case Command::LayerRename:

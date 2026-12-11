@@ -1210,6 +1210,13 @@ intptr_t Win32WindowHost::Dispatch(uint32_t messageValue, uintptr_t wParamValue,
             }
             in.x = static_cast<float>(point.x);
             in.y = static_cast<float>(point.y);
+            // 触控笔移动不会带动系统光标：按下后光标（以及由它承载的画笔圆圈）
+            // 会停在落笔处，看起来像不跟手。笔尖按下与移动时把光标同步过来。
+            if (info.pointerType == PT_PEN &&
+                (message == WM_POINTERDOWN || message == WM_POINTERUPDATE))
+            {
+                SetCursorPos(info.ptPixelLocation.x, info.ptPixelLocation.y);
+            }
             if (info.pointerType == PT_PEN)
             {
                 POINTER_PEN_INFO pen{};

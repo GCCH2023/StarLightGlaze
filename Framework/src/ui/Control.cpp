@@ -133,6 +133,16 @@ namespace
             text.DrawTextCentered(renderer, bounds, L"✓", style);
             break;
         }
+        case ControlIcon::ClipMask:
+        {
+            // 上沿横线代表基底，向下的箭头代表被压进基底 alpha 的当前层。
+            renderer.FillRoundedRect(box(0.14f, 0.14f, 0.86f, 0.24f), size * 0.02f, color);
+            renderer.FillRect(box(0.45f, 0.32f, 0.55f, 0.62f), color);
+            // 箭头用上下两条递减的横杠堆出三角，小尺寸下比斜线干净。
+            renderer.FillRect(box(0.30f, 0.60f, 0.70f, 0.70f), color);
+            renderer.FillRect(box(0.38f, 0.72f, 0.62f, 0.82f), color);
+            break;
+        }
         case ControlIcon::None:
             break;
         }

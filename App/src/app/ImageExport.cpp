@@ -90,6 +90,31 @@ bool CaptureImageExport(const Document& document, const std::wstring& path,
             copy.pixels.assign(source.Pixels(), source.Pixels() + byteSize);
             copy.blend = layer.blend;
             copy.opacity = layer.opacity;
+            // 剪贴蒙版在捕获阶段就烘焙进 alpha：导出快照只带像素与合成参数，
+            // 不保存图层 id，交给导出线程再解析关系会缺上下文。
+            const int clipBase = app::ResolveClipBase(layers, static_cast<int>(index));
+            if (clipBase >= 0)
+            {
+                const LayerItem& base = layers[static_cast<size_t>(clipBase)];
+                if (base.pixels == nullptr || !EffectivelyVisible(layers, clipBase) ||
+                    base.pixels->Width() != snapshot.width ||
+                    base.pixels->Height() != snapshot.height)
+                {
+                    // 基底不可见或不可用：这一层整层不导出。
+                    continue;
+                }
+                const float clipOpacity = base.opacity;
+                const uint8_t* mask = base.pixels->Pixels();
+                uint8_t* target = copy.pixels.data();
+                const std::size_t pixels = byteSize / 4;
+                for (std::size_t pos = 0; pos < pixels; ++pos)
+                {
+                    const float alpha =
+                        static_cast<float>(target[pos * 4 + 3]) / 255.0f * clipOpacity *
+                        (static_cast<float>(mask[pos * 4 + 3]) / 255.0f);
+                    target[pos * 4 + 3] = static_cast<uint8_t>(alpha * 255.0f + 0.5f);
+                }
+            }
             snapshot.layers.push_back(std::move(copy));
         }
     }

@@ -965,10 +965,14 @@ void Application::DrawCanvasView()
         gfx::Texture2D* texture = CompositeTexture();
         if (texture != nullptr && texture->IsReady())
         {
+            // 最近邻取样只给二值笔放大查看：像素画要清晰的像素块。普通画笔的柔边
+            // 一旦被最近邻放大就会量化成台阶，看起来就是明显的锯齿。
+            const bool pixelArt = m_state.activeTool == kToolBinPen && m_view.zoom >= 1.0f;
+            const gfx::UiRenderer::TextureSampling sampling =
+                pixelArt ? gfx::UiRenderer::TextureSampling::Nearest
+                         : gfx::UiRenderer::TextureSampling::Linear;
             m_uiHost.Renderer().DrawImageQuadCornersPremultiplied(
-                document, documentUv, { 1.0f, 1.0f, 1.0f, 1.0f }, texture->View(),
-                m_view.zoom >= 1.0f ? gfx::UiRenderer::TextureSampling::Nearest
-                                    : gfx::UiRenderer::TextureSampling::Linear);
+                document, documentUv, { 1.0f, 1.0f, 1.0f, 1.0f }, texture->View(), sampling);
         }
     }
     else

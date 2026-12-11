@@ -106,6 +106,9 @@ struct LayerItem
     // 合成参数：只影响这一层叠到下层时的结果，不改动像素。
     paint::BlendMode blend = paint::BlendMode::Normal;
     float opacity = 1.0f;
+    // 剪贴蒙版：非 0 时这一层只显示在基底图层（记录的图层 id）有像素的位置。
+    // 0 表示不剪贴。基底自己也被剪贴时，实际约束一路取到最底下那一层。
+    uint32_t clipBase = 0;
     // 像素：按需分配，空指针表示这一层还没被画过（读取时视为整层透明），
     // 组永远为空。拷贝条目时共享同一份像素——撤销还原的是"条目指向哪块像素"，
     // 而不是像素内容本身（内容由笔画历史负责）。
@@ -117,5 +120,46 @@ struct LayerItem
     // 固化（栅格化）或换用画笔类工具后清空，类型回到普通图层。
     std::vector<VectorShape> shapes;
 };
+
+// 剪贴蒙版的基底解析：沿 clipBase 链一路向下，返回最底那一层的下标。
+// 没有剪贴、链断开（基底已被删）或成环时返回 -1。
+// 合成、导出与界面标记共用这一份，免得三处各写一套"谁在剪贴谁"。
+inline int ResolveClipBase(const std::vector<LayerItem>& layers, int index)
+{
+    if (index < 0 || index >= static_cast<int>(layers.size()))
+    {
+        return -1;
+    }
+    uint32_t target = layers[static_cast<size_t>(index)].clipBase;
+    if (target == 0)
+    {
+        return -1;
+    }
+    int base = -1;
+    // 链长不会超过图层总数，走满就是成环，直接放弃。
+    for (size_t guard = 0; guard < layers.size(); ++guard)
+    {
+        int found = -1;
+        for (size_t pos = 0; pos < layers.size(); ++pos)
+        {
+            if (layers[pos].id == target)
+            {
+                found = static_cast<int>(pos);
+                break;
+            }
+        }
+        if (found < 0)
+        {
+            return -1;
+        }
+        base = found;
+        target = layers[static_cast<size_t>(found)].clipBase;
+        if (target == 0)
+        {
+            return base;
+        }
+    }
+    return -1;
+}
 
 } // namespace app

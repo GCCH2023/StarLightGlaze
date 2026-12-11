@@ -31,6 +31,7 @@ constexpr ui::WidgetId kLayerAdd = kLayerBase + 1;
 constexpr ui::WidgetId kLayerRemove = kLayerBase + 2;
 constexpr ui::WidgetId kLayerGroup = kLayerBase + 3;
 constexpr ui::WidgetId kLayerNewVector = kLayerBase + 4;
+constexpr ui::WidgetId kLayerClipMask = kLayerBase + 5;
 
 // 属性面板：滚动条、笔刷/图层/渐变分节与不透明度、径向渐变。
 constexpr ui::WidgetId kPropertiesBase = 420;
