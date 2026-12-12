@@ -88,7 +88,14 @@ WidgetId UiHost::HitTestAt(float x, float y) const
     {
         return kNoWidget;
     }
-    return m_root->HitTest(x, y, m_widgets.State());
+    const WidgetId hit = m_root->HitTest(x, y, m_widgets.State());
+    if (hit != kNoWidget)
+    {
+        return hit;
+    }
+    // 控件树都没认领时，画布作为最底层参与同一套命中；
+    // 面板、标签与浮层先于画布，天然形成"上层挡住下层"。
+    return CanvasContains(x, y) ? kCanvasWidget : kNoWidget;
 }
 
 void UiHost::SetHovered(WidgetId id)
@@ -142,10 +149,12 @@ bool UiHost::HandlePointerMove(const PointerInput& in)
     {
         return true;
     }
-    const WidgetId hover = HitTestAt(in.x, in.y);
+    const WidgetId hit = HitTestAt(in.x, in.y);
+    // 画布占位 id 不进入悬停状态：提示仍按"无控件"处理。
+    const WidgetId hover = hit == kCanvasWidget ? kNoWidget : hit;
     SetHovered(hover);
     // 落在画布视口且没有被任何控件认领时，事件归画布内容。
-    if (hover == kNoWidget && CanvasContains(in.x, in.y))
+    if (hit == kCanvasWidget)
     {
         m_canvas->OnPointerMove(in);
         if (m_callbacks.hovered)
@@ -181,7 +190,7 @@ bool UiHost::HandlePointerDown(const PointerInput& in)
     }
     const WidgetId hit = HitTestAt(in.x, in.y);
     // 画布视口里的空白区域先给画布内容，认领后才占用鼠标捕获。
-    if (hit == kNoWidget && CanvasContains(in.x, in.y))
+    if (hit == kCanvasWidget)
     {
         m_widgets.SetPressed(kNoWidget);
         m_widgets.SetFocused(kNoWidget);

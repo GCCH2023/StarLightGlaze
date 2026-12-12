@@ -4,6 +4,7 @@
 #include "ui/Widget.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -90,6 +91,8 @@ public:
     void OnPointerCancel() override;
     bool OnKey(const KeyInput& in) override;
     CursorKind CursorAt(float x, float y) const override;
+    // 浮层光标路由用：nullopt 表示坐标不在本右键菜单弹层内；命中则返回该处光标。
+    std::optional<CursorKind> PopupCursorAt(float x, float y) const;
     void Draw(const WidgetDrawContext& context) const override;
 
 private:

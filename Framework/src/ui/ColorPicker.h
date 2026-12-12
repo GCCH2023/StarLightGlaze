@@ -4,6 +4,8 @@
 #include "ui/Input.h"
 #include "ui/Widget.h"
 
+#include <optional>
+
 namespace gfx
 {
 class TextRenderer;
@@ -63,6 +65,8 @@ public:
     // ---- Widget 统一事件签名：无参版本是既有实现，这里只做转发。 ----
     void OnPointerUp(const PointerInput&) override { OnPointerUp(); }
     CursorKind CursorAt(float x, float y) const override;
+    // 浮层光标路由用：只在展开弹层内认领，未认领返回 nullopt。
+    std::optional<CursorKind> PopupCursorAt(float x, float y) const;
     void Draw(const WidgetDrawContext& context) const override;
     // 正在拖动某条色条。宿主用它判断这一串鼠标消息归不归弹层。
     bool IsDragging() const noexcept { return m_dragRegion != Region::None; }

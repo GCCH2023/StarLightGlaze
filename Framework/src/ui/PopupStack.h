@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -40,6 +41,8 @@ public:
         std::function<void()> cancelPointer;
         std::function<bool(float wheelDelta)> wheel;
         std::function<void()> pointerLeave;
+        // 光标与指针事件共用同一套浮层 z-order：返回 nullopt 表示本浮层不认领该坐标。
+        std::function<std::optional<CursorKind>(float x, float y)> cursorAt;
         std::function<void(const gfx::Rect& windowBounds)> relayout;
         std::function<void(const WidgetDrawContext&)> draw;
     };
@@ -67,6 +70,7 @@ public:
     bool PointerMove(const PointerInput& in);
     bool PointerUp(const PointerInput& in);
     bool Wheel(float wheelDelta);
+    std::optional<CursorKind> CursorAt(float x, float y) const;
     void PointerLeave();
     void CancelPointer();
     void Dismiss();

@@ -1483,6 +1483,35 @@ void Dialog::SetFieldValue(size_t index, std::wstring value)
     }
 }
 
+CursorKind Dialog::CursorAt(float x, float y) const
+{
+    if (!IsOpen())
+    {
+        return CursorKind::Arrow;
+    }
+    if (IsChoiceOpen())
+    {
+        return HitTestChoiceItem(x, y) >= 0 ? CursorKind::Hand : CursorKind::Arrow;
+    }
+    const int row = HitTestField(x, y);
+    if (row >= 0)
+    {
+        const DialogField& field = m_fields[static_cast<size_t>(row)];
+        gfx::Rect trailing{};
+        const bool onTrailing = FieldTrailingBounds(static_cast<size_t>(row), &trailing) &&
+                                trailing.Contains(x, y);
+        if (!onTrailing && field.edit != nullptr)
+        {
+            return CursorKind::IBeam;
+        }
+        if (onTrailing || field.IsChoice())
+        {
+            return CursorKind::Hand;
+        }
+    }
+    return HitTestButton(x, y) >= 0 ? CursorKind::Hand : CursorKind::Arrow;
+}
+
 int Dialog::HitTestButton(float x, float y) const
 {
     if (!IsOpen() || !m_bounds.Contains(x, y))

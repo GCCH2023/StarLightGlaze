@@ -31,59 +31,18 @@ ui::CursorKind Application::CursorAt(int x, int y) const
     {
         return ui::CursorKind::Eyedropper;
     }
-    if (m_appUi.keymap.IsOpen())
-    {
-        return m_appUi.keymap.IsOverFilter(static_cast<float>(x), static_cast<float>(y))
-                   ? ui::CursorKind::IBeam
-                   : ui::CursorKind::Arrow;
-    }
-    if (m_appUi.palette.IsOpen())
-    {
-        return m_appUi.palette.IsOverQuery(static_cast<float>(x), static_cast<float>(y))
-                   ? ui::CursorKind::IBeam
-                   : ui::CursorKind::Arrow;
-    }
-    if (m_appUi.colorPicker.IsOpen() &&
-        m_appUi.colorPicker.Bounds().Contains(static_cast<float>(x), static_cast<float>(y)))
-    {
-        return m_appUi.colorPicker.CursorAt(static_cast<float>(x), static_cast<float>(y));
-    }
-    if (m_appUi.dialog.IsOpen())
-    {
-        const float fx = static_cast<float>(x);
-        const float fy = static_cast<float>(y);
-        if (m_appUi.dialog.IsChoiceOpen())
-        {
-            return m_appUi.dialog.HitTestChoiceItem(fx, fy) >= 0 ? ui::CursorKind::Hand
-                                                          : ui::CursorKind::Arrow;
-        }
-        const int row = m_appUi.dialog.HitTestField(fx, fy);
-        if (row >= 0)
-        {
-            const ui::DialogField& field = m_appUi.dialog.Fields()[static_cast<size_t>(row)];
-            gfx::Rect trailing{};
-            const bool onTrailing = m_appUi.dialog.FieldTrailingBounds(static_cast<size_t>(row),
-                                                                  &trailing) &&
-                                    trailing.Contains(fx, fy);
-            if (!onTrailing && field.edit != nullptr)
-            {
-                return ui::CursorKind::IBeam;
-            }
-            if (onTrailing || field.IsChoice())
-            {
-                return ui::CursorKind::Hand;
-            }
-        }
-        return m_appUi.dialog.HitTestButton(fx, fy) >= 0 ? ui::CursorKind::Hand
-                                                   : ui::CursorKind::Arrow;
-    }
-    if (m_appUi.renameEdit.Contains(static_cast<float>(x), static_cast<float>(y)))
-    {
-        return ui::CursorKind::IBeam;
-    }
+    // 独占手势优先于浮层：拖动起点可能已经离开手势区域，仍由手势本身决定光标。
     if (m_panning || LayerListDragging() || m_appUi.layoutCtrl.DockDragging())
     {
         return ui::CursorKind::SizeAll;
+    }
+
+    // 浮层与指针事件共用 PopupStack 的逆序 z-order：只要菜单/对话框认领该坐标，
+    // 下层的分割条、控件树与画布都不再参与光标判定。
+    if (const auto overlayCursor =
+            m_appUi.popups.CursorAt(static_cast<float>(x), static_cast<float>(y)))
+    {
+        return *overlayCursor;
     }
 
     const ui::CursorKind splitterCursor =
@@ -93,12 +52,6 @@ ui::CursorKind Application::CursorAt(int x, int y) const
         return splitterCursor;
     }
 
-    const bool overMenu = m_appUi.menu.PointerOverEntry(static_cast<float>(x), static_cast<float>(y)) ||
-                          m_appUi.blendCombo.HoveredItem() >= 0;
-    if (overMenu)
-    {
-        return ui::CursorKind::Hand;
-    }
     for (const ui::AreaKey kind : kScrollAreas)
     {
         if (m_appUi.root == nullptr)
@@ -139,7 +92,10 @@ ui::CursorKind Application::CursorAt(int x, int y) const
     {
         return ui::CursorKind::Eyedropper;
     }
-    if (m_uiHost.HitTestAt(x, y) != ui::kNoWidget || NavigatorContains(x, y))
+    // 画布占位 id 不算"落在控件上"，否则画布上的工具光标会被误判成手型。
+    const ui::WidgetId hoverHit = m_uiHost.HitTestAt(x, y);
+    if ((hoverHit != ui::kNoWidget && hoverHit != ui::kCanvasWidget) ||
+        NavigatorContains(x, y))
     {
         return ui::CursorKind::Hand;
     }

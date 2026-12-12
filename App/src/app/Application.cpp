@@ -28,6 +28,7 @@
 #include <filesystem>
 #include <initializer_list>
 #include <iterator>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -342,6 +343,10 @@ void Application::ConfigurePopups()
         };
         entry.cancelPointer = [this]() { m_appUi.menu.ClearPress(); };
         entry.pointerLeave = [this]() { m_appUi.menu.PointerLeave(); };
+        entry.cursorAt = [this](float x, float y) -> std::optional<ui::CursorKind>
+        {
+            return m_appUi.menu.PopupCursorAt(x, y);
+        };
         entry.wheel = [this](float) { return m_appUi.menu.IsOpen(); };
         entry.relayout = [this](const gfx::Rect& bounds) { m_appUi.menu.Relayout(bounds); };
         entry.draw = [this](const ui::WidgetDrawContext& context)
@@ -382,6 +387,10 @@ void Application::ConfigurePopups()
         };
         entry.cancelPointer = [this]() { m_appUi.blendCombo.OnPointerCancel(); };
         entry.pointerLeave = [this]() { m_appUi.blendCombo.PointerLeave(); };
+        entry.cursorAt = [this](float x, float y) -> std::optional<ui::CursorKind>
+        {
+            return m_appUi.blendCombo.PopupCursorAt(x, y);
+        };
         entry.wheel = [this](float delta)
         {
             m_appUi.blendCombo.ScrollByItems(-static_cast<int>(delta) * 3);
@@ -437,6 +446,10 @@ void Application::ConfigurePopups()
             return true;
         };
         entry.cancelPointer = [this]() { m_appUi.renameEdit.OnPointerCancel(); };
+        entry.cursorAt = [this](float x, float y) -> std::optional<ui::CursorKind>
+        {
+            return m_appUi.renameEdit.PopupCursorAt(x, y);
+        };
         entry.wheel = [this](float)
         {
             CommitLayerRename();
@@ -469,6 +482,10 @@ void Application::ConfigurePopups()
         };
         entry.cancelPointer = [this]() { m_appUi.dialog.CancelPointer(); };
         entry.pointerLeave = [this]() { m_appUi.dialog.PointerLeave(); };
+        entry.cursorAt = [this](float x, float y) -> std::optional<ui::CursorKind>
+        {
+            return m_appUi.dialog.CursorAt(x, y);
+        };
         entry.wheel = [](float) { return true; };
         entry.relayout = [this](const gfx::Rect& bounds)
         {
@@ -545,6 +562,10 @@ void Application::ConfigurePopups()
             return true;
         };
         entry.cancelPointer = [this]() { CancelColorPickerPointer(); };
+        entry.cursorAt = [this](float x, float y) -> std::optional<ui::CursorKind>
+        {
+            return m_appUi.colorPicker.PopupCursorAt(x, y);
+        };
         entry.wheel = [](float) { return true; };
         entry.relayout = [this](const gfx::Rect& bounds) { RelayoutColorPicker(bounds); };
         entry.draw = [this](const ui::WidgetDrawContext& context)
@@ -574,6 +595,10 @@ void Application::ConfigurePopups()
         };
         entry.cancelPointer = [this]() { m_appUi.palette.OnPointerCancel(); };
         entry.pointerLeave = [this]() { m_appUi.palette.PointerLeave(); };
+        entry.cursorAt = [this](float x, float y) -> std::optional<ui::CursorKind>
+        {
+            return m_appUi.palette.PopupCursorAt(x, y);
+        };
         entry.wheel = [this](float delta)
         {
             m_appUi.palette.Scroll(static_cast<int>(delta));
@@ -623,6 +648,10 @@ void Application::ConfigurePopups()
         };
         entry.cancelPointer = [this]() { m_appUi.keymap.OnPointerCancel(); };
         entry.pointerLeave = [this]() { m_appUi.keymap.PointerLeave(); };
+        entry.cursorAt = [this](float x, float y) -> std::optional<ui::CursorKind>
+        {
+            return m_appUi.keymap.PopupCursorAt(x, y);
+        };
         entry.wheel = [this](float delta)
         {
             m_appUi.keymap.Scroll(static_cast<int>(delta));
@@ -670,6 +699,10 @@ void Application::ConfigurePopups()
             return true;
         };
         entry.cancelPointer = [this]() { m_appUi.contextMenu.Close(); };
+        entry.cursorAt = [this](float x, float y) -> std::optional<ui::CursorKind>
+        {
+            return m_appUi.contextMenu.PopupCursorAt(x, y);
+        };
         entry.wheel = [this](float)
         {
             m_appUi.contextMenu.Close();

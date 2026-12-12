@@ -287,6 +287,25 @@ void ComboBox::MoveHover(int direction)
     }
 }
 
+CursorKind ComboBox::CursorAt(float x, float y) const
+{
+    // 条目手型，背景箭头；是否落在弹层内由 PopupCursorAt 判断。
+    if (!m_open)
+    {
+        return CursorKind::Arrow;
+    }
+    return HitTestItem(x, y) >= 0 ? CursorKind::Hand : CursorKind::Arrow;
+}
+
+std::optional<CursorKind> ComboBox::PopupCursorAt(float x, float y) const
+{
+    if (!m_open || !m_popup.Bounds().Contains(x, y))
+    {
+        return std::nullopt;
+    }
+    return CursorAt(x, y);
+}
+
 void ComboBox::Draw(const WidgetDrawContext& context) const
 {
     Draw(context.renderer, context.text, context.theme);

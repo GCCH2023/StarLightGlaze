@@ -5,6 +5,7 @@
 #include "ui/Widget.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -60,6 +61,9 @@ public:
     void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme) const;
     // Widget 统一事件签名：绘制转发到上面的实现。
     void Draw(const WidgetDrawContext& context) const override;
+    CursorKind CursorAt(float x, float y) const override;
+    // 浮层光标路由用：只在展开弹层内认领，未认领返回 nullopt。
+    std::optional<CursorKind> PopupCursorAt(float x, float y) const;
 
     bool IsOpen() const noexcept { return m_open; }
     int HoveredItem() const noexcept { return m_hoveredItem; }

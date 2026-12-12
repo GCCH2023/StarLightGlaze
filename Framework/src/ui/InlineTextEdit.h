@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -46,6 +47,12 @@ public:
     bool IsActive() const noexcept { return m_active; }
     uint32_t TargetId() const noexcept { return m_targetId; }
     bool Contains(float x, float y) const noexcept;
+    // 浮层光标路由用：只在激活编辑区内认领，未命中返回 nullopt。
+    std::optional<CursorKind> PopupCursorAt(float x, float y) const noexcept
+    {
+        return IsActive() && Contains(x, y) ? std::optional<CursorKind>(CursorKind::IBeam)
+                                            : std::nullopt;
+    }
     gfx::Rect VisibleBounds() const noexcept;
     bool HasPointerCapture() const noexcept { return m_pointerCaptured; }
 
