@@ -430,6 +430,8 @@ private:
     // 属性面板的完整描述：当前工具的参数行、选中形状的属性、图层与文字/渐变选项。
     // 面板只认「分节 + 行」，所以换工具、加参数都只改这一处。
     ui::PropertyDocument BuildPropertyDocument() const;
+    // 属性面板行与分节标题的一次点击：面板报 id，动作在这里分派。
+    static void OnPropertiesPanelClick(void* context, ui::WidgetId id);
     // 把各面板需要的动态数据一次性推下去（颜色/属性/色块/工具/状态栏/图层能力）。
     // 面板一律只读自己收到的 model，不再把框架递来的 UiState 强转回宿主状态。
     void PushPanelModels();
@@ -441,6 +443,8 @@ private:
     void ToggleColorView(ui::WidgetId id);
     // 面板内的一次点击（视图开关、色板格子）：面板报 id，动作在这里分派。
     static void OnColorPanelClick(void* context, ui::WidgetId id);
+    // 色块面板的交换按钮点按。
+    static void OnColorChipClick(void* context, ui::WidgetId id);
     // ---- 历史面板 ----
     // 行按"最新在上"排列，行 id 带步序号，裁掉旧步后其余行仍指向同一步。
     std::vector<ui::ListRow> BuildHistoryRows() const;

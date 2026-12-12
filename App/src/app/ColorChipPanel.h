@@ -20,10 +20,19 @@ public:
     static constexpr ui::WidgetId kSwapSlot = 2;
     static constexpr ui::WidgetId kSlots = 3;
 
+    ColorChipPanel();
+
     // 段基址由宿主给。kNoWidget 表示尚未分配：此时既不登记命中也不响应交互，
     // 面板仍然会画出来——画的是颜色，不是控件。
     void SetIdBase(ui::WidgetId base) noexcept { m_idBase = base; }
     ui::WidgetId IdBase() const noexcept { return m_idBase; }
+
+    // 交换按钮的点按由点击控件认领，这里只把 id 转告宿主。
+    void SetClickCallback(ui::WidgetClick callback, void* context) noexcept
+    {
+        m_click = callback;
+        m_clickContext = context;
+    }
 
     // 两个色块的颜色由宿主每帧推送；面板只负责画，不回读宿主状态。
     // 前景压在背景上、背景只露右下角，这两个概念属于宿主，不属于面板。
@@ -40,6 +49,8 @@ public:
                            const ui::Theme& theme) const override;
     void BuildHits(const gfx::Rect& panel, float scale, const ui::Theme& theme,
                    std::vector<ui::PanelHit>& out) const override;
+    // 键盘激活：交换按钮自己回答是否属于自己。
+    bool Activate(ui::WidgetId id) override;
     void Draw(const ui::PanelPaint& paint) const override;
 
 private:
@@ -50,6 +61,10 @@ private:
     }
 
     ui::WidgetId m_idBase = ui::kNoWidget;
+    ui::WidgetClick m_click = nullptr;
+    void* m_clickContext = nullptr;
+    // 右上角的交换按钮：几何每次布局刷新，点击语义留在控件自己身上。
+    mutable ui::ClickWidget m_swapClick;
     gfx::Color m_primary{};
     gfx::Color m_secondary{};
 };

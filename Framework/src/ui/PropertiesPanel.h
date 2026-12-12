@@ -131,6 +131,12 @@ public:
     PropertyLayout MeasureRows(const gfx::Rect& panel, float scale, const Theme& theme) const;
     // 宿主接上滑杆回调；面板不解释 id 的含义，只按几何换算成 [0,1] 交出去。
     void SetSliderCallbacks(SliderCallbacks callbacks) noexcept { m_sliderCallbacks = callbacks; }
+    // 行与分节标题的点按：面板只报 id，点下去做什么由宿主决定。
+    void SetClickCallback(WidgetClick callback, void* context) noexcept
+    {
+        m_click = callback;
+        m_clickContext = context;
+    }
 
     PanelFrame Measure(const gfx::Rect& panel, float scale, const Theme& theme) const override;
     void BuildHits(const gfx::Rect& panel, float scale, const Theme& theme,
@@ -143,6 +149,8 @@ public:
     bool OnPointerMove(const PointerInput& in) override;
     void OnPointerUp(const PointerInput& in) override;
     void OnPointerCancel() override;
+    // 键盘激活：滑杆以外的行与分节标题自己回答是否属于自己。
+    bool Activate(WidgetId id) override;
     WidgetId DraggingSlider() const noexcept { return m_dragSlider; }
 
 private:
@@ -153,8 +161,13 @@ private:
     PropertyDocument m_document;
     // 指针会话：命中表与缩放在 BuildHits 时存一份，按下时直接比，不再量几何。
     mutable std::vector<PanelHit> m_sliderHits;
+    // 滑杆以外的命中项各自一个点击控件；m_clickIds 记住每个控件对应的 id。
+    mutable std::vector<ClickWidget> m_clickWidgets;
+    mutable std::vector<WidgetId> m_clickIds;
     mutable float m_scale = 1.0f;
     SliderCallbacks m_sliderCallbacks;
+    WidgetClick m_click = nullptr;
+    void* m_clickContext = nullptr;
     WidgetId m_dragSlider = kNoWidget;
     // 拖动起点算出的轨道矩形：整段拖动都按它换算，布局抖动不会改变手感。
     gfx::Rect m_dragTrack;

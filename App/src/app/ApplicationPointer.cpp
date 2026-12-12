@@ -796,11 +796,6 @@ bool Application::HandlePanelPrimaryClick(int x, int y, ui::WidgetId hit)
         Invalidate();
         return true;
     }
-    if (hit == app::widget::kCheckGrid)
-    {
-        ToggleGrid();
-        return true;
-    }
     ui::AreaKey scrollArea = area::kSidePanel;
     if (m_appUi.layoutCtrl.FindScrollPanel(hit, &scrollArea))
     {

@@ -48,6 +48,9 @@ public:
     // 标题栏按钮的点按：面板只报按钮 id，动作由宿主决定。
     void SetClickCallback(WidgetClick callback, void* context) noexcept;
 
+    // 键盘激活：标题栏按钮自己回答是否属于自己。
+    bool Activate(WidgetId id) override;
+
     // 行尾是否带眼睛/锁这类开关。历史行没有，图层行有。
     void SetRowActions(bool enabled) { m_list.SetRowActions(enabled); }
 

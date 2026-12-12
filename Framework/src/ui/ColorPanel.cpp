@@ -650,6 +650,13 @@ ColorPanel::ColorPanel()
             }
         });
     }
+    m_paletteAddCell.SetClick([this]()
+    {
+        if (m_click != nullptr && m_ids.paletteAdd != kNoWidget)
+        {
+            m_click(m_clickContext, m_ids.paletteAdd);
+        }
+    });
 }
 
 void ColorPanel::SetViews(const ColorViews& views) noexcept
@@ -740,7 +747,10 @@ void ColorPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme& the
     }
     if (!lay.paletteAdd.IsEmpty())
     {
-        out.push_back({ lay.paletteAdd, m_ids.paletteAdd });
+        // "加入当前色"那一格同样是点击：动作归宿主，面板只报 id。
+        m_paletteAddCell.SetId(m_ids.paletteAdd);
+        m_paletteAddCell.SetBounds(lay.paletteAdd);
+        out.push_back({ lay.paletteAdd, m_ids.paletteAdd, &m_paletteAddCell });
     }
 }
 
@@ -1058,6 +1068,29 @@ bool ColorPanel::ApplyBarAt(float x, float y)
     m_dragAlpha = alpha;
     m_edit(m_editContext, hsv.hue, hsv.saturation, hsv.value, alpha);
     return true;
+}
+
+bool ColorPanel::Activate(WidgetId id)
+{
+    for (ClickWidget& button : m_viewButtons)
+    {
+        if (button.Id() == id)
+        {
+            return button.Activate();
+        }
+    }
+    for (ClickWidget& cell : m_paletteCells)
+    {
+        if (cell.Id() == id)
+        {
+            return cell.Activate();
+        }
+    }
+    if (m_paletteAddCell.Id() == id)
+    {
+        return m_paletteAddCell.Activate();
+    }
+    return false;
 }
 
 bool ColorPanel::OnPointerDown(const PointerInput& in)

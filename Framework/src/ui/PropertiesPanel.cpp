@@ -184,7 +184,15 @@ void PropertiesPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme
                                 std::vector<PanelHit>& out) const
 {
     const PropertyLayout lay = MeasureRows(panel, scale, theme);
-    // 标题条：只有存在的分节才有，序号就是文档下标。
+    // 先按绘制顺序收一遍：分节标题条、行、并排的第二个开关。
+    struct Item
+    {
+        gfx::Rect bounds;
+        WidgetId id = kNoWidget;
+        bool slider = false;
+    };
+    std::vector<Item> items;
+    items.reserve(m_document.size() + lay.rows.size() * 2);
     for (size_t index = 0; index < m_document.size(); ++index)
     {
         const PropertySection& section = m_document[index];
@@ -192,42 +200,84 @@ void PropertiesPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme
         {
             continue;
         }
-        out.push_back({ lay.sections.HeaderBounds(static_cast<int>(index)), section.headerId });
+        items.push_back(
+            { lay.sections.HeaderBounds(static_cast<int>(index)), section.headerId, false });
     }
-    // 内容行：几何已经在测量阶段算好，这里只登记。
     for (const PropertyRowLayout& layout : lay.rows)
     {
         if (layout.id == kNoWidget || layout.bounds.IsEmpty())
         {
             continue;
         }
-        out.push_back({ layout.bounds, layout.id });
         const PropertyRow& row = m_document[layout.section].rows[layout.row];
+        items.push_back({ layout.bounds, layout.id, IsSliderRow(row.kind) });
         if (row.secondId != kNoWidget)
         {
             // 并排的第二个开关占右半行：几何公式与绘制阶段共用一份。
             const float middle = (layout.bounds.left + layout.bounds.right) * 0.5f;
             const float gap = 4.0f * scale;
-            out.push_back({ { middle + gap * 0.5f, layout.bounds.top, layout.bounds.right,
-                              layout.bounds.bottom },
-                            row.secondId });
+            items.push_back({ { middle + gap * 0.5f, layout.bounds.top, layout.bounds.right,
+                                layout.bounds.bottom },
+                              row.secondId, false });
         }
     }
-    // 指针会话复用这一份结果：只留滑杆行，按下时扫一遍就够，不必再量一次几何。
-    // 命中矩形是未滚动的绝对坐标，与 PointerInput 的内容坐标是同一套。
-    m_scale = scale;
-    m_sliderHits.clear();
-    for (const PanelHit& item : out)
+
+    // 滑杆以外的内容各自一个点击控件：按下归控件，抬手时只交出 id。
+    // 滑杆是拖动，仍留在面板的指针会话里。
+    size_t clicks = 0;
+    for (const Item& item : items)
     {
-        const auto slider = std::find_if(
-            lay.rows.begin(), lay.rows.end(), [&item](const PropertyRowLayout& row)
-            { return row.id == item.id && IsSliderRow(row.kind); });
-        if (slider != lay.rows.end())
+        if (!item.slider)
         {
-            m_sliderHits.push_back(item);
+            ++clicks;
         }
     }
+    m_clickWidgets.resize(clicks);
+    m_clickIds.resize(clicks);
+    for (size_t index = 0; index < clicks; ++index)
+    {
+        m_clickWidgets[index].SetClick([this, index]()
+        {
+            if (m_click != nullptr && index < m_clickIds.size())
+            {
+                m_click(m_clickContext, m_clickIds[index]);
+            }
+        });
+    }
+
+    out.clear();
+    m_sliderHits.clear();
+    size_t clickIndex = 0;
+    for (const Item& item : items)
+    {
+        if (item.slider)
+        {
+            // 命中矩形是未滚动的绝对坐标，与 PointerInput 的内容坐标是同一套。
+            out.push_back({ item.bounds, item.id });
+            m_sliderHits.push_back({ item.bounds, item.id });
+            continue;
+        }
+        ClickWidget& widget = m_clickWidgets[clickIndex];
+        m_clickIds[clickIndex] = item.id;
+        widget.SetId(item.id);
+        widget.SetBounds(item.bounds);
+        out.push_back({ item.bounds, item.id, &widget });
+        ++clickIndex;
+    }
+    m_scale = scale;
     // 滚动条不进命中表，由框架按 PanelFrame::track 单独认领。
+}
+
+bool PropertiesPanel::Activate(WidgetId id)
+{
+    for (size_t index = 0; index < m_clickWidgets.size() && index < m_clickIds.size(); ++index)
+    {
+        if (m_clickIds[index] == id)
+        {
+            return m_clickWidgets[index].Activate();
+        }
+    }
+    return false;
 }
 
 bool PropertiesPanel::OnPointerDown(const PointerInput& in)

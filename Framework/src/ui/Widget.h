@@ -85,6 +85,10 @@ public:
     virtual bool OnPointerMove(const PointerInput&) { return false; }
     virtual void OnPointerUp(const PointerInput&) {}
     virtual void OnPointerCancel() {}
+    // 键盘激活（Enter/空格）。指针点按归控件自己的 OnPointerUp，这里只回答
+    // "没有指针时这一下算什么"；默认什么都不做，由宿主的老分派继续处理。
+    virtual bool Activate() { return false; }
+
     virtual bool OnKey(const KeyInput&) { return false; }
     virtual bool OnChar(wchar_t) { return false; }
     // 指针落在控件上时该用哪种光标；默认回答"不关心"。
@@ -141,6 +145,17 @@ public:
     }
 
     void OnPointerCancel() override { m_armed = false; }
+
+    // 键盘上的"这一下"与抬手点击同一份逻辑：不可用或没接动作就当没点。
+    bool Activate() override
+    {
+        if (!Enabled() || m_click == nullptr)
+        {
+            return false;
+        }
+        m_click();
+        return true;
+    }
 
 private:
     Click m_click;

@@ -46,6 +46,18 @@ ChipLayout MeasureChips(const gfx::Rect& panel, float scale)
 
 } // namespace
 
+ColorChipPanel::ColorChipPanel()
+{
+    // 点击语义归控件：抬手时把"点了交换"转告宿主。
+    m_swapClick.SetClick([this]()
+    {
+        if (m_click != nullptr && IdAt(kSwapSlot) != ui::kNoWidget)
+        {
+            m_click(m_clickContext, IdAt(kSwapSlot));
+        }
+    });
+}
+
 ui::PanelFrame ColorChipPanel::Measure(const gfx::Rect& panel, float scale,
                                        const ui::Theme&) const
 {
@@ -65,7 +77,15 @@ void ColorChipPanel::BuildHits(const gfx::Rect& panel, float scale, const ui::Th
     // 先背景后前景：命中表倒序扫描，重叠带因此归前景。
     out.push_back({ chips.secondary, IdAt(kSecondarySlot) });
     out.push_back({ chips.primary, IdAt(kPrimarySlot) });
-    out.push_back({ chips.swap, IdAt(kSwapSlot) });
+    // 交换按钮只有点击：按下归控件，抬手时把 id 转告宿主。
+    m_swapClick.SetId(IdAt(kSwapSlot));
+    m_swapClick.SetBounds(chips.swap);
+    out.push_back({ chips.swap, IdAt(kSwapSlot), &m_swapClick });
+}
+
+bool ColorChipPanel::Activate(ui::WidgetId id)
+{
+    return m_swapClick.Id() == id && m_swapClick.Activate();
 }
 
 void ColorChipPanel::Draw(const ui::PanelPaint& paint) const

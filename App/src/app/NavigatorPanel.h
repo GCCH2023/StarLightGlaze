@@ -120,6 +120,11 @@ public:
     ui::WidgetId HitContent(float x, float y, const ui::UiState& state,
                             const ui::PanelFrame& frame,
                             const std::vector<ui::PanelHit>& hits) const override;
+    // 键盘激活：浮出按钮自己回答是否属于自己。
+    bool Activate(ui::WidgetId id) override
+    {
+        return m_floatButton.Id() == id && m_floatButton.Activate();
+    }
 
 private:
     // 标题栏双击折叠；三连击不算第二次双击。

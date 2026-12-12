@@ -51,6 +51,18 @@ void ListPanel::SetClickCallback(WidgetClick callback, void* context) noexcept
     m_clickContext = context;
 }
 
+bool ListPanel::Activate(WidgetId id)
+{
+    for (ClickWidget& button : m_buttonHits)
+    {
+        if (button.Id() == id)
+        {
+            return button.Activate();
+        }
+    }
+    return false;
+}
+
 void ListPanel::SetRows(std::vector<ListRow> rows)
 {
     m_list.SetRows(std::move(rows));

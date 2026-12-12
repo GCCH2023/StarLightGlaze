@@ -66,6 +66,8 @@ public:
                            const ui::Theme& theme) const override;
     void BuildHits(const gfx::Rect& panel, float scale, const ui::Theme& theme,
                    std::vector<ui::PanelHit>& out) const override;
+    // 键盘激活：取消按钮自己回答是否属于自己。
+    bool Activate(ui::WidgetId id) override { return m_cancel.Id() == id && m_cancel.Activate(); }
     ui::WidgetId HitContent(float x, float y, const ui::UiState& state,
                             const ui::PanelFrame& frame,
                             const std::vector<ui::PanelHit>& hits) const override;

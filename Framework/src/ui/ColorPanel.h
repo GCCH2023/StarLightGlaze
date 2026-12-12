@@ -189,6 +189,8 @@ public:
     void Draw(const PanelPaint& paint) const override;
     WidgetId HitContent(float x, float y, const UiState& state, const PanelFrame& frame,
                         const std::vector<PanelHit>& hits) const override;
+    // 键盘激活：视图开关、色板格子与"加入当前色"都只回答 id 是否属于自己。
+    bool Activate(WidgetId id) override;
 
     // 指针是否落在色轮的饱和度/明度方框上（会考虑滚动偏移）。
     // 宿主用它在悬停时切换成取色光标，与"这里点下去就是取色"的语义对齐。
@@ -255,6 +257,8 @@ private:
     // 视图开关与色板格子的点击控件：几何每次布局刷新，点击语义留在控件自己身上。
     mutable std::array<ClickWidget, kColorViewCount> m_viewButtons;
     mutable std::array<ClickWidget, kPaletteCapacity> m_paletteCells;
+    // 末尾"加入当前色"那一格单独一个控件：它是动作，不是格子。
+    mutable ClickWidget m_paletteAddCell;
 };
 
 } // namespace ui

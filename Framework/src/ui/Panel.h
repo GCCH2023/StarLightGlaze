@@ -129,6 +129,14 @@ public:
     // 捕获被系统抢走或布局重排时调用：丢掉进行中的交互，不提交任何结果。
     virtual void OnPointerCancel() override {}
 
+    // 面板内容的键盘激活（Enter/空格）。指针点按由命中到的控件自己处理，
+    // 这条只回答"没有指针时这一下算什么"：面板认出这是自己的控件就转给它。
+    virtual bool Activate(WidgetId id)
+    {
+        (void)id;
+        return false;
+    }
+
     // 内容区命中（屏幕坐标）。默认先认领滚动条轨道，再按命中项加滚动偏移查找。
     virtual WidgetId HitContent(float x, float y, const UiState& state, const PanelFrame& frame,
                                 const std::vector<PanelHit>& hits) const;
