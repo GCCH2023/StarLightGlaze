@@ -204,16 +204,6 @@ bool Application::HandlePointerMove(const ui::PointerInput& in)
         return true;
     }
 
-    if (m_appUi.documentTabs.OnPointerMove(in))
-    {
-        const ui::WidgetId hover =
-            m_appUi.documentTabs.HitTest(in.x, in.y, *m_uiHost.Widgets().State());
-        m_cursorInCanvas = false;
-        m_uiHost.SetHovered(hover);
-        UpdateTooltip(hover);
-        return true;
-    }
-
     if (m_appUi.layoutCtrl.SplitterSession().OnPointerMove(in))
     {
         m_cursorInCanvas = false;
@@ -299,12 +289,6 @@ bool Application::HandleLeftButtonDown(const ui::PointerInput& in)
     {
         return true;
     }
-    if (m_appUi.documentTabs.OnPointerDown(in))
-    {
-        m_uiHost.Widgets().SetPressed(ui::kNoWidget);
-        m_uiHost.Widgets().SetFocused(hit);
-        return true;
-    }
     if (HandlePanelPrimaryClick(x, y, hit))
     {
         return true;
@@ -366,12 +350,6 @@ bool Application::HandleLeftButtonUp(const ui::PointerInput& in)
     }
     if (m_appUi.popups.PointerUp(in))
     {
-        return true;
-    }
-
-    if (m_appUi.documentTabs.IsPressed())
-    {
-        m_appUi.documentTabs.OnPointerUp(in);
         return true;
     }
 
@@ -741,7 +719,6 @@ void Application::HandlePointerCaptureChanged()
     m_appUi.layoutCtrl.EndAllPanelScrollDrags();
     // 捕获被抢走时当前拖拽一并作废，不提交任何载荷。
     EndDragSession(true);
-    m_appUi.documentTabs.OnPointerCancel();
     m_appUi.popups.CancelPointer();
     EndTextSelection(false);
     if (wasActive)

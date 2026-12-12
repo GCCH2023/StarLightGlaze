@@ -108,6 +108,8 @@ public:
 
     // ---- 指针通用分派 ----
     // 应用先认领；未认领时由框架维护悬停、按压、焦点与激活。
+    // 命中项在控件注册表里登记过控件本体时，按下直接交给该控件，
+    // 之后的移动、抬起与取消都只投给它：控件自己管自己的手势。
     bool HandlePointerMove(const PointerInput& in);
     bool HandlePointerLeave();
     bool HandlePointerDown(const PointerInput& in);
@@ -157,6 +159,8 @@ private:
     CanvasContent* m_canvas = nullptr;
     AreaKey m_canvasArea = kNoAreaKey;
     bool m_canvasPressed = false;
+    // 认领这次按下的控件：按下到抬起期间的移动与抬起都只投给它。
+    Widget* m_pointerOwner = nullptr;
 
     gfx::D3DContext m_d3d;
     gfx::UiRenderer m_ui;

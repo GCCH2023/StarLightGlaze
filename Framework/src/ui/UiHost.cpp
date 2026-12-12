@@ -150,6 +150,11 @@ bool UiHost::HandlePointerMove(const PointerInput& in)
         return true;
     }
     const WidgetId hit = HitTestAt(in.x, in.y);
+    // 认领了这次按下的控件独占移动：光标离开命中区也继续收到，直到抬起。
+    if (m_pointerOwner != nullptr)
+    {
+        m_pointerOwner->OnPointerMove(in);
+    }
     // 画布占位 id 不进入悬停状态：提示仍按"无控件"处理。
     const WidgetId hover = hit == kCanvasWidget ? kNoWidget : hit;
     SetHovered(hover);
@@ -189,6 +194,20 @@ bool UiHost::HandlePointerDown(const PointerInput& in)
         return false;
     }
     const WidgetId hit = HitTestAt(in.x, in.y);
+    // 命中项登记了控件本体时，按下直接交给控件：按压状态、拖动会话与抬起动作
+    // 都归它自己，框架不再折算成"按下与抬起在同一 id 上"的通用激活。
+    if (Widget* owner = m_widgets.FindWidget(hit); owner != nullptr && owner->OnPointerDown(in))
+    {
+        m_pointerOwner = owner;
+        m_widgets.SetPressed(kNoWidget);
+        m_widgets.SetFocused(hit);
+        if (m_callbacks.capture)
+        {
+            m_callbacks.capture(true);
+        }
+        RequestFrame();
+        return true;
+    }
     // 画布视口里的空白区域先给画布内容，认领后才占用鼠标捕获。
     if (hit == kCanvasWidget)
     {
@@ -223,6 +242,20 @@ bool UiHost::HandlePointerUp(const PointerInput& in)
     if (in.button != PointerButton::Left)
     {
         return false;
+    }
+    // 认领了按下的控件自己收尾：激活与否由它按自己的按压状态判定。
+    if (m_pointerOwner != nullptr)
+    {
+        Widget* owner = m_pointerOwner;
+        m_pointerOwner = nullptr;
+        m_widgets.SetPressed(kNoWidget);
+        if (m_callbacks.capture)
+        {
+            m_callbacks.capture(false);
+        }
+        owner->OnPointerUp(in);
+        RequestFrame();
+        return true;
     }
     // 按下落在画布上：抬起也回到画布，不参与控件激活判定。
     if (m_canvasPressed)
@@ -356,6 +389,19 @@ CursorKind UiHost::CursorAt(int clientX, int clientY) const
 
 void UiHost::OnPointerCancel()
 {
+    // 认领按下的控件先作废自己的手势，再交给应用与画布收尾。
+    if (m_pointerOwner != nullptr)
+    {
+        Widget* owner = m_pointerOwner;
+        m_pointerOwner = nullptr;
+        m_widgets.SetPressed(kNoWidget);
+        if (m_callbacks.capture)
+        {
+            m_callbacks.capture(false);
+        }
+        owner->OnPointerCancel();
+        RequestFrame();
+    }
     if (m_canvasPressed)
     {
         m_canvasPressed = false;
@@ -376,6 +422,15 @@ void UiHost::OnPointerCancel()
 
 void UiHost::OnCaptureLost()
 {
+    // 捕获被系统收走：认领按下的控件作废自己的手势，下次按下从干净状态开始。
+    if (m_pointerOwner != nullptr)
+    {
+        Widget* owner = m_pointerOwner;
+        m_pointerOwner = nullptr;
+        m_widgets.SetPressed(kNoWidget);
+        owner->OnPointerCancel();
+        RequestFrame();
+    }
     if (m_app != nullptr)
     {
         m_app->OnCaptureLost();
