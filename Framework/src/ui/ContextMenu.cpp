@@ -644,6 +644,21 @@ CursorKind ContextMenu::CursorAt(float x, float y) const
                : CursorKind::Arrow;
 }
 
+std::optional<CursorKind> ContextMenu::PopupCursorAt(float x, float y) const
+{
+    if (!m_popup.IsOpen())
+    {
+        return std::nullopt;
+    }
+    const bool inPopup = m_popup.Bounds().Contains(x, y);
+    const bool inSubmenu = m_submenu.IsOpen() && m_submenu.Bounds().Contains(x, y);
+    if (!inPopup && !inSubmenu)
+    {
+        return std::nullopt;
+    }
+    return CursorAt(x, y);
+}
+
 void ContextMenu::Draw(const WidgetDrawContext& context) const
 {
     Draw(context.renderer, context.text, context.theme);

@@ -827,7 +827,23 @@ bool MenuBar::OnKey(const KeyInput& in)
 
 CursorKind MenuBar::CursorAt(float x, float y) const
 {
+    // 只在弹层几何内由 PopupCursorAt 调用：条目上手型，背景/分隔符保持箭头。
     return PointerOverEntry(x, y) ? CursorKind::Hand : CursorKind::Arrow;
+}
+
+std::optional<CursorKind> MenuBar::PopupCursorAt(float x, float y) const
+{
+    if (!m_popup.IsOpen())
+    {
+        return std::nullopt;
+    }
+    const bool inPopup = m_popup.Bounds().Contains(x, y);
+    const bool inSubmenu = m_submenu.IsOpen() && m_submenu.Bounds().Contains(x, y);
+    if (!inPopup && !inSubmenu)
+    {
+        return std::nullopt;
+    }
+    return CursorAt(x, y);
 }
 
 void MenuBar::Draw(const WidgetDrawContext& context) const

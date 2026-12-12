@@ -199,6 +199,29 @@ bool PopupStack::Wheel(float wheelDelta)
     return false;
 }
 
+std::optional<CursorKind> PopupStack::CursorAt(float x, float y) const
+{
+    for (auto it = m_entries.rbegin(); it != m_entries.rend(); ++it)
+    {
+        const Entry& entry = *it;
+        if (!IsOpen(entry))
+        {
+            continue;
+        }
+        std::optional<CursorKind> cursor;
+        if (entry.cursorAt)
+        {
+            cursor = entry.cursorAt(x, y);
+        }
+        if (cursor.has_value() || entry.modal)
+        {
+            // 模态浮层即使没有自己的光标规则，也要挡住下层。
+            return cursor.value_or(CursorKind::Arrow);
+        }
+    }
+    return std::nullopt;
+}
+
 void PopupStack::PointerLeave()
 {
     for (Entry& entry : m_entries)

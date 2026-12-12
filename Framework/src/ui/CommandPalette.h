@@ -5,6 +5,7 @@
 #include "ui/Widget.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -69,6 +70,13 @@ public:
     const TextField* QueryField() const noexcept { return &m_query; }
     const gfx::Rect& QueryBounds() const noexcept { return m_queryBounds; }
     bool IsOverQuery(float x, float y) const noexcept;
+    // 浮层光标路由用：查询框内 IBeam，其余区域交给模态规则挡住下层。
+    std::optional<CursorKind> PopupCursorAt(float x, float y) const noexcept
+    {
+        return IsOpen() && IsOverQuery(x, y)
+                   ? std::optional<CursorKind>(CursorKind::IBeam)
+                   : std::nullopt;
+    }
 
     bool IsInputActive() const noexcept override { return m_open; }
     TextField* InputField() noexcept override { return &m_query; }

@@ -485,6 +485,15 @@ CursorKind ColorPicker::CursorAt(float x, float y) const
     }
 }
 
+std::optional<CursorKind> ColorPicker::PopupCursorAt(float x, float y) const
+{
+    if (!m_open || !m_bounds.Contains(x, y))
+    {
+        return std::nullopt;
+    }
+    return CursorAt(x, y);
+}
+
 void ColorPicker::Draw(const WidgetDrawContext& context) const
 {
     Draw(context.renderer, context.text, context.theme);

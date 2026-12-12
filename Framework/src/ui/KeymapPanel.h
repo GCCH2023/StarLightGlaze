@@ -8,6 +8,7 @@
 #include "ui/Widget.h"
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -63,6 +64,13 @@ public:
     void SetViewport(int clientWidth, int clientHeight, float scale);
     void SetCaretVisible(bool visible) noexcept { m_caretVisible = visible; }
     bool IsOverFilter(float x, float y) const { return HitFilter(x, y); }
+    // 浮层光标路由用：过滤框内 IBeam，其余区域交给模态规则挡住下层。
+    std::optional<CursorKind> PopupCursorAt(float x, float y) const
+    {
+        return IsOpen() && IsOverFilter(x, y)
+                   ? std::optional<CursorKind>(CursorKind::IBeam)
+                   : std::nullopt;
+    }
 
     bool OnPointerDown(const PointerInput& in) override;
     bool OnPointerMove(const PointerInput& in) override;

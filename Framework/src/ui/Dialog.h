@@ -118,6 +118,7 @@ public:
 
     void SetCaretVisible(bool visible) noexcept { m_caretVisible = visible; }
     void Draw(const WidgetDrawContext& context) const override;
+    CursorKind CursorAt(float x, float y) const override;
 
     bool OnPointerDown(const PointerInput& in) override;
     bool OnPointerMove(const PointerInput& in) override;
