@@ -92,7 +92,10 @@ ui::CursorKind Application::CursorAt(int x, int y) const
     {
         return ui::CursorKind::Eyedropper;
     }
-    if (m_uiHost.HitTestAt(x, y) != ui::kNoWidget || NavigatorContains(x, y))
+    // 画布占位 id 不算"落在控件上"，否则画布上的工具光标会被误判成手型。
+    const ui::WidgetId hoverHit = m_uiHost.HitTestAt(x, y);
+    if ((hoverHit != ui::kNoWidget && hoverHit != ui::kCanvasWidget) ||
+        NavigatorContains(x, y))
     {
         return ui::CursorKind::Hand;
     }
