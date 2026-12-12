@@ -100,6 +100,39 @@ void PressableWidget::OnPointerCancel()
     }
 }
 
+bool ClickWidget::OnPointerDown(const PointerInput& in)
+{
+    if (!Enabled())
+    {
+        return false;
+    }
+    m_downX = in.x;
+    m_downY = in.y;
+    m_armed = true;
+    return true;
+}
+
+void ClickWidget::OnPointerUp(const PointerInput& in)
+{
+    if (!m_armed)
+    {
+        return;
+    }
+    m_armed = false;
+    // 抬手点几乎没动才算点击：拖出去松手与过去"激活判定"一样不触发。
+    constexpr float kSlop = 2.0f;
+    if (m_click != nullptr && std::abs(in.x - m_downX) <= kSlop &&
+        std::abs(in.y - m_downY) <= kSlop)
+    {
+        m_click();
+    }
+}
+
+void ClickWidget::OnPointerCancel()
+{
+    m_armed = false;
+}
+
 namespace
 {
 
@@ -629,6 +662,27 @@ ColorPanel::ColorPanel()
             [this](float x, float y) { ApplyBarAt(x, y); },
             [this]() { m_barDrag = -1; });
     }
+    // 视图开关与色板格子只有点击：各自把 id 转告宿主，动作由宿主决定。
+    for (size_t index = 0; index < m_viewButtons.size(); ++index)
+    {
+        m_viewButtons[index].SetClick([this, index]()
+        {
+            if (m_click != nullptr)
+            {
+                m_click(m_clickContext, IdAt(kViewWheelSlot + static_cast<WidgetId>(index)));
+            }
+        });
+    }
+    for (size_t index = 0; index < m_paletteCells.size(); ++index)
+    {
+        m_paletteCells[index].SetClick([this, index]()
+        {
+            if (m_click != nullptr)
+            {
+                m_click(m_clickContext, PaletteAt(index));
+            }
+        });
+    }
 }
 
 void ColorPanel::SetViews(const ColorViews& views) noexcept
@@ -648,6 +702,12 @@ void ColorPanel::SetEditCallback(ColorEdit callback, void* context) noexcept
     m_editContext = context;
 }
 
+void ColorPanel::SetClickCallback(Click callback, void* context) noexcept
+{
+    m_click = callback;
+    m_clickContext = context;
+}
+
 PanelFrame ColorPanel::Measure(const gfx::Rect& panel, float scale,
                                    const Theme& theme) const
 {
@@ -662,9 +722,15 @@ void ColorPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme& the
     // 布局在这里重算一次并缓存：命中要用环内缘半径，而 HitContent 拿不到 scale。
     m_layout = lay;
 
-    out.push_back({ lay.viewButtons[0], IdAt(kViewWheelSlot) });
-    out.push_back({ lay.viewButtons[1], IdAt(kViewHsvSlot) });
-    out.push_back({ lay.viewButtons[2], IdAt(kViewPaletteSlot) });
+    for (size_t index = 0; index < lay.viewButtons.size(); ++index)
+    {
+        // 开关是固定项：按标题栏的绝对坐标登记，不随视图滚动；
+        // 点击语义由控件自己收尾，面板只负责把 id 转告宿主。
+        ClickWidget& button = m_viewButtons[index];
+        button.SetId(IdAt(kViewWheelSlot + static_cast<WidgetId>(index)));
+        button.SetBounds(lay.viewButtons[index]);
+        out.push_back({ lay.viewButtons[index], button.Id(), &button });
+    }
 
     // 色轮先登记外环，再登记方框：命中表倒序扫描，方框因此优先认领自己的区域。
     if (!lay.wheelRect.IsEmpty())
@@ -699,8 +765,11 @@ void ColorPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme& the
     }
     for (size_t index = 0; index < lay.paletteCells.size(); ++index)
     {
-        out.push_back({ lay.paletteCells[index],
-                        PaletteAt(index) });
+        // 格子只有点击：按下时由控件认领，抬手时转告宿主选了哪一格。
+        ClickWidget& cell = m_paletteCells[index];
+        cell.SetId(PaletteAt(index));
+        cell.SetBounds(lay.paletteCells[index]);
+        out.push_back({ lay.paletteCells[index], cell.Id(), &cell });
     }
     if (!lay.paletteAdd.IsEmpty())
     {

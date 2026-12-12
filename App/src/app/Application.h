@@ -437,6 +437,8 @@ private:
     ui::ColorViews CurrentColorViews() const;
     // 视图开关：只切换视图是否存在，不改颜色本身。
     void ToggleColorView(ui::WidgetId id);
+    // 面板内的一次点击（视图开关、色板格子）：面板报 id，动作在这里分派。
+    static void OnColorPanelClick(void* context, ui::WidgetId id);
     // ---- 历史面板 ----
     // 行按"最新在上"排列，行 id 带步序号，裁掉旧步后其余行仍指向同一步。
     std::vector<ui::ListRow> BuildHistoryRows() const;

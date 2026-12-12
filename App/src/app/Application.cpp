@@ -185,6 +185,8 @@ Application::Application()
     // 颜色面板要三段 id：自己那段、色板格子那段、“加入当前色”那一格。
     m_appUi.colorPanel->SetIds({ app::widget::kColorPanelBase, app::widget::kPaletteBase,
                            app::widget::kPaletteAdd });
+    // 视图开关与色板格子只报"点了哪一个"，动作仍是下面这些老逻辑。
+    m_appUi.colorPanel->SetClickCallback(&Application::OnColorPanelClick, this);
     m_appUi.navigatorPanel->SetIdBase(app::widget::kNavigatorBase);
     m_appUi.layersPanel->SetIdBase(app::widget::kLayerBase);
     m_appUi.historyPanel->SetIdBase(app::widget::kHistoryBase);
@@ -1441,12 +1443,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
         }
         return;
     }
-    else if (id == app::widget::kColorViewWheel || id == app::widget::kColorViewHsv ||
-             id == app::widget::kColorViewPalette)
-    {
-        ToggleColorView(id);
-        return;
-    }
     else if (id == app::widget::kColorSwatch || id == app::widget::kColorSecondary)
     {
         const bool secondary = id == app::widget::kColorSecondary;
@@ -1460,12 +1456,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
             m_appUi.colorPickAnchor = id;
             OpenColorPicker();
         }
-        return;
-    }
-    else if (id >= app::widget::kPaletteBase &&
-             id < app::widget::kPaletteBase + static_cast<ui::WidgetId>(ui::kPaletteCapacity))
-    {
-        ApplyPaletteColor(static_cast<int>(id - app::widget::kPaletteBase));
         return;
     }
     Invalidate();
@@ -1660,6 +1650,22 @@ ui::ColorViews Application::CurrentColorViews() const
 {
     return { m_state.colorViewWheel, m_state.colorViewHsv, m_state.colorViewPalette,
              static_cast<int>(m_state.swatches.size()) };
+}
+
+void Application::OnColorPanelClick(void* context, ui::WidgetId id)
+{
+    auto* self = static_cast<Application*>(context);
+    if (id == app::widget::kColorViewWheel || id == app::widget::kColorViewHsv ||
+        id == app::widget::kColorViewPalette)
+    {
+        self->ToggleColorView(id);
+        return;
+    }
+    if (id >= app::widget::kPaletteBase &&
+        id < app::widget::kPaletteBase + static_cast<ui::WidgetId>(ui::kPaletteCapacity))
+    {
+        self->ApplyPaletteColor(static_cast<int>(id - app::widget::kPaletteBase));
+    }
 }
 
 void Application::ToggleColorView(ui::WidgetId id)

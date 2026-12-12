@@ -15,6 +15,8 @@ namespace ui
 
 // 颜色面板的滑轨数量：色相、饱和度、明度、不透明度。
 inline constexpr int kColorBarCount = 4;
+// 三个视图开关：色轮、滑轨、色板。
+inline constexpr int kColorViewCount = 3;
 
 // 面板里有哪些视图。三个开关是并列的布尔量，参数一多就容易把顺序写错，
 // 所以打包成一个结构体按名字赋值。
@@ -92,13 +94,34 @@ public:
     ColorBarHit() = default;
 };
 
+// 一次点击：视图开关与色板格子只有"点一下"，没有拖动语义。
+// 按下即认领并记下位置，抬手时若指针几乎没动才算点击——与框架过去
+// "按下与抬起落在同一处才激活"的判定一致，拖出去松手不触发。
+class ClickWidget final : public Widget
+{
+public:
+    using Click = std::function<void()>;
+
+    void SetClick(Click click) { m_click = std::move(click); }
+
+    bool OnPointerDown(const PointerInput& in) override;
+    void OnPointerUp(const PointerInput& in) override;
+    void OnPointerCancel() override;
+
+private:
+    Click m_click;
+    float m_downX = 0.0f;
+    float m_downY = 0.0f;
+    bool m_armed = false;
+};
+
 // 颜色面板的几何：视图开关固定在标题栏，中间的视图区可滚动。
 // 视图区各行的坐标是未滚动的绝对坐标，绘制与命中时再减去滚动偏移。
 struct ColorPanelLayout
 {
     gfx::Rect header;
     // 视图开关（固定）：排在标题栏右侧，每个按钮控制一个视图是否出现。
-    std::array<gfx::Rect, 3> viewButtons{};
+    std::array<gfx::Rect, kColorViewCount> viewButtons{};
     // 可滚动视图区与滚动条轨道；为空表示面板过矮，不绘制也不命中内容。
     gfx::Rect viewport;
     gfx::Rect track;
@@ -166,6 +189,10 @@ public:
     using ColorEdit = void (*)(void* context, float hue, float saturation, float value,
                                float alpha);
 
+    // 面板内的点击：视图开关与色板格子共用一条出口，面板只转告是哪一个，
+    // 点下去该做什么由宿主决定。
+    using Click = void (*)(void* context, WidgetId id);
+
     ColorPanel();
 
     // 段基址与色板 id 由宿主给。未分配（kNoWidget）时照画，但一律不登记命中。
@@ -175,6 +202,7 @@ public:
     void SetViews(const ColorViews& views) noexcept;
     void SetModel(const ColorPanelModel& model) noexcept;
     void SetEditCallback(ColorEdit callback, void* context) noexcept;
+    void SetClickCallback(Click callback, void* context) noexcept;
 
     PanelFrame Measure(const gfx::Rect& panel, float scale, const Theme& theme) const override;
     void BuildHits(const gfx::Rect& panel, float scale, const Theme& theme,
@@ -227,6 +255,8 @@ private:
     ColorPanelModel m_model;
     ColorEdit m_edit = nullptr;
     void* m_editContext = nullptr;
+    Click m_click = nullptr;
+    void* m_clickContext = nullptr;
     WheelPart m_wheelDrag = WheelPart::None;
     // 正在拖的滑轨下标；与色轮互斥，两者不会同时为活动状态。
     int m_barDrag = -1;
@@ -243,6 +273,9 @@ private:
     mutable CircleHitWidget m_wheelSquare;
     // 四条滑轨同理：整行命中，拖动会话留在各自的控件上。
     mutable std::array<ColorBarHit, kColorBarCount> m_bars;
+    // 视图开关与色板格子的点击控件：几何每次布局刷新，点击语义留在控件自己身上。
+    mutable std::array<ClickWidget, kColorViewCount> m_viewButtons;
+    mutable std::array<ClickWidget, kPaletteCapacity> m_paletteCells;
 };
 
 } // namespace ui

@@ -714,11 +714,24 @@ Widget* Area::HitWidget(float x, float y, const UiState& state) const
         }
         return nullptr;
     }
-    // 面板叶子的命中项登记在未滚动坐标里，查询时补上滚动偏移。
-    const float offset = m_panel != nullptr ? m_panel->ScrollOffset(state) : 0.0f;
+    // 面板叶子：先由面板按自己的命中规则（固定标题栏、滚动偏移、形状）定出 id，
+    // 再取该命中项登记的控件；没有控件认领时返回空，由面板自己兜底收下这次按下。
+    // 判定只写一份，命中 id 与指针去向因此不会各说各话。
+    if (m_panel != nullptr)
+    {
+        const WidgetId hit = m_panel->HitContent(x, y, state, m_frame, m_hitItems);
+        for (const PanelHit& item : m_hitItems)
+        {
+            if (item.id == hit && item.widget != nullptr)
+            {
+                return item.widget;
+            }
+        }
+        return nullptr;
+    }
     for (auto item = m_hitItems.rbegin(); item != m_hitItems.rend(); ++item)
     {
-        if (item->widget != nullptr && HitTestItem(*item, x, y + offset, state))
+        if (item->widget != nullptr && HitTestItem(*item, x, y, state))
         {
             return item->widget;
         }
