@@ -120,7 +120,8 @@ public:
     void SetSplittersEnabled(bool enabled) noexcept { m_splittersEnabled = enabled; }
 
     // 返回该坐标命中的控件；落在空白区域时返回 kNoWidget。
-    // 面板叶子的内容命中由 PanelWidget 负责，滚动偏移也在那里叠加。
+    // 面板叶子的内容命中由 PanelWidget 负责，滚动偏移也在那里叠加；
+    // 命中形状不在这里判断：登记了控件本体的命中项由控件自己回答（默认矩形）。
     WidgetId HitTest(float x, float y, const UiState& state) const;
     void CollectWidgets(std::vector<WidgetId>& out) const;
     // 按身份查找第一个匹配的区域（分割节点也可以带身份，例如侧栏容器）。

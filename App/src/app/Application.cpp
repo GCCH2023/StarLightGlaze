@@ -55,11 +55,11 @@ Application::Application()
         [this](float x, float y, const ui::UiState& state) -> ui::WidgetId
         {
             // 行内重命名与文档标签页盖在根控件树之上，命中顺序与过去一致。
-            if (m_appUi.renameEdit.HitTest(x, y, state) != ui::kNoWidget)
+            if (m_appUi.renameEdit.HitTest(x, y, state))
             {
                 return app::widget::kInlineRename;
             }
-            return m_appUi.documentTabs.HitTest(x, y, state);
+            return m_appUi.documentTabs.HitAt(x, y);
         },
     });
     // 布局宿主只改模型；几何重建、工作区落盘与业务副作用由这里接。

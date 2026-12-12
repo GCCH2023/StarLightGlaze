@@ -76,7 +76,7 @@ public:
     bool CommitComposition(std::wstring_view text) override;
     void ClearComposition() override;
 
-    WidgetId HitTest(float x, float y, const UiState&) const noexcept override;
+    bool HitTest(float x, float y, const UiState&) const noexcept override;
     bool OnPointerDown(const PointerInput& in) override;
     bool OnPointerMove(const PointerInput& in) override;
     void OnPointerUp(const PointerInput&) override;

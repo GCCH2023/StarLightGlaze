@@ -29,7 +29,21 @@ struct PanelHit
 {
     gfx::Rect bounds;
     WidgetId id = kNoWidget;
+    // 需要非矩形命中（圆形色块、旋钮等）时填控件本体：命中交给控件自己判断，
+    // 坐标与 bounds 同一空间；为空则按 bounds 矩形命中。
+    const Widget* widget = nullptr;
 };
+
+// 命中项的判定：登记了控件就由控件自己回答形状，否则退回矩形。
+inline bool HitTestItem(const PanelHit& item, float x, float y, const UiState& state)
+{
+    if (item.id == kNoWidget)
+    {
+        return false;
+    }
+    return item.widget != nullptr ? item.widget->HitTest(x, y, state)
+                                  : item.bounds.Contains(x, y);
+}
 
 // 面板分帧：内容自己决定标题栏、内容区与滚动条占哪块地方。
 struct PanelFrame

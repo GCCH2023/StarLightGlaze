@@ -659,7 +659,7 @@ WidgetId Area::HitTest(float x, float y, const UiState& state) const
         }
         for (auto item = m_hitItems.rbegin(); item != m_hitItems.rend(); ++item)
         {
-            if (item->bounds.Contains(x, y))
+            if (HitTestItem(*item, x, y, state))
             {
                 return item->id;
             }
@@ -680,7 +680,7 @@ WidgetId Area::HitTest(float x, float y, const UiState& state) const
 
     for (auto item = m_hitItems.rbegin(); item != m_hitItems.rend(); ++item)
     {
-        if (item->bounds.Contains(x, y))
+        if (HitTestItem(*item, x, y, state))
         {
             return item->id;
         }

@@ -32,7 +32,7 @@ WidgetId PanelWidget::HitContent(float x, float y, const UiState& state, const P
     const float offset = ScrollOffset(state);
     for (auto item = hits.rbegin(); item != hits.rend(); ++item)
     {
-        if (item->id != kNoWidget && item->bounds.Contains(x, y + offset))
+        if (HitTestItem(*item, x, y + offset, state))
         {
             return item->id;
         }

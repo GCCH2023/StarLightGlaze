@@ -70,9 +70,12 @@ public:
     bool Enabled() const noexcept { return m_enabled; }
     void SetEnabled(bool enabled) noexcept { m_enabled = enabled; }
 
-    virtual WidgetId HitTest(float x, float y, const UiState&) const noexcept
+    // 命中测试：点与自身 bounds 同一坐标系，滚动与视图变换由调用方先算掉。
+    // 默认矩形；圆形、胶囊、旋钮等由控件自己覆盖，命中形状因此跟着控件走，
+    // 不必在命中表里枚举形状类型。
+    virtual bool HitTest(float x, float y, const UiState&) const noexcept
     {
-        return m_enabled && m_bounds.Contains(x, y) ? m_id : kNoWidget;
+        return m_enabled && m_bounds.Contains(x, y);
     }
 
     virtual bool OnPointerDown(const PointerInput&) { return false; }

@@ -40,7 +40,9 @@ public:
     gfx::Rect TabBounds(int index) const { return m_tabs.TabBounds(index); }
     gfx::Rect CloseBounds(int index) const { return m_tabs.CloseBounds(index); }
 
-    WidgetId HitTest(float x, float y, const UiState&) const noexcept override;
+    // 命中返回具体的标签/关闭按钮 id；落在标签条的空白处返回 kNoWidget。
+    // 命中形状就是标签条矩形（沿用 Widget 的默认矩形命中），这里只回答"是哪一个"。
+    WidgetId HitAt(float x, float y) const noexcept;
     bool OnPointerDown(const PointerInput& in) override;
     bool OnPointerMove(const PointerInput& in) override;
     void OnPointerUp(const PointerInput& in) override;
@@ -48,7 +50,6 @@ public:
     void Draw(const WidgetDrawContext& context) const override;
 
 private:
-    WidgetId HitAt(float x, float y) const noexcept;
     void CancelPress();
     void Invalidate() const;
 

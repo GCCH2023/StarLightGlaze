@@ -171,9 +171,9 @@ void InlineTextEdit::ClearComposition()
     m_field.ClearComposition();
 }
 
-WidgetId InlineTextEdit::HitTest(float x, float y, const UiState&) const noexcept
+bool InlineTextEdit::HitTest(float x, float y, const UiState&) const noexcept
 {
-    return Enabled() && Contains(x, y) ? m_id : kNoWidget;
+    return Enabled() && Contains(x, y);
 }
 
 float InlineTextEdit::LocalCaretX(float x) const noexcept

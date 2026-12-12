@@ -223,16 +223,6 @@ Button& Button::SetEnabled(bool enabled) noexcept
     return *this;
 }
 
-bool Button::HitTest(float x, float y) const noexcept
-{
-    return m_enabled && m_bounds.Contains(x, y);
-}
-
-WidgetId Button::HitTest(float x, float y, const UiState&) const noexcept
-{
-    return HitTest(x, y) ? m_id : kNoWidget;
-}
-
 bool Button::HandlesKey(unsigned key) const noexcept
 {
     return m_enabled && IsControlActivationKey(key);
@@ -370,16 +360,6 @@ CheckBox& CheckBox::SetEnabled(bool enabled) noexcept
     return *this;
 }
 
-bool CheckBox::HitTest(float x, float y) const noexcept
-{
-    return m_enabled && m_bounds.Contains(x, y);
-}
-
-WidgetId CheckBox::HitTest(float x, float y, const UiState&) const noexcept
-{
-    return HitTest(x, y) ? m_id : kNoWidget;
-}
-
 bool CheckBox::HandlesKey(unsigned key) const noexcept
 {
     return m_enabled && IsControlActivationKey(key);
@@ -425,16 +405,6 @@ Slider& Slider::SetEnabled(bool enabled) noexcept
 {
     Widget::SetEnabled(enabled);
     return *this;
-}
-
-bool Slider::HitTest(float x, float y) const noexcept
-{
-    return m_enabled && m_bounds.Contains(x, y);
-}
-
-WidgetId Slider::HitTest(float x, float y, const UiState&) const noexcept
-{
-    return HitTest(x, y) ? m_id : kNoWidget;
 }
 
 bool Slider::HandlesKey(unsigned key) const noexcept
