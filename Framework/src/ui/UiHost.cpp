@@ -2,6 +2,7 @@
 
 #include "ui/Area.h"
 #include "ui/CanvasContent.h"
+#include "ui/PopupStack.h"
 #include "ui/Theme.h"
 
 namespace ui
@@ -144,17 +145,28 @@ void UiHost::DrawCanvas()
 
 bool UiHost::HandlePointerMove(const PointerInput& in)
 {
-    // 应用先认领：画布工具、面板内容、弹层等都有比"控件悬停"更高的优先级。
+    // 滚轮与指针移动共用一条消息通道，但它不是"谁按下谁独占"的手势：
+    // 滚动仍由应用按面板与浮层各自的规则消费。
+    if (in.wheelDelta != 0.0f)
+    {
+        return m_app != nullptr && m_app->OnPointerMove(in);
+    }
+    // 层序与按下一致：浮层、认领过按下的控件先接，应用再接剩下的。
+    if (m_popups != nullptr && m_popups->PointerOwner() != nullptr)
+    {
+        m_popups->PointerMove(in);
+        return true;
+    }
+    if (m_pointerOwner != nullptr)
+    {
+        // 认领了这次按下的控件独占移动：光标离开命中区也继续收到，直到抬起。
+        m_pointerOwner->OnPointerMove(in);
+    }
     if (m_app != nullptr && m_app->OnPointerMove(in))
     {
         return true;
     }
     const WidgetId hit = HitTestAt(in.x, in.y);
-    // 认领了这次按下的控件独占移动：光标离开命中区也继续收到，直到抬起。
-    if (m_pointerOwner != nullptr)
-    {
-        m_pointerOwner->OnPointerMove(in);
-    }
     // 画布占位 id 不进入悬停状态：提示仍按"无控件"处理。
     const WidgetId hover = hit == kCanvasWidget ? kNoWidget : hit;
     SetHovered(hover);
@@ -185,29 +197,42 @@ bool UiHost::HandlePointerLeave()
 
 bool UiHost::HandlePointerDown(const PointerInput& in)
 {
+    if (in.button != PointerButton::Left)
+    {
+        // 右键与中键的语义（菜单、取色、平移）仍由应用解释。
+        return m_app != nullptr && m_app->OnPointerDown(in);
+    }
+    // 层序：浮层 → 注册控件 → 应用语义 → 通用控件状态 → 画布。
+    // 浮层在最上面，开着的菜单、对话框、取色器先接这一下。
+    if (m_popups != nullptr && m_popups->PointerDown(in))
+    {
+        return true;
+    }
+    // 浮层开着却没认领这一下（多点关闭浮层的路径）时，命中的控件不越过它。
+    if (m_popups == nullptr || !m_popups->HasOpen())
+    {
+        const WidgetId hit = HitTestAt(in.x, in.y);
+        // 命中项登记了控件本体时，按下直接交给控件：按压状态、拖动会话与抬起动作
+        // 都归它自己，框架不再折算成"按下与抬起在同一 id 上"的通用激活。
+        if (Widget* owner = m_widgets.FindWidget(hit); owner != nullptr && owner->OnPointerDown(in))
+        {
+            m_pointerOwner = owner;
+            m_widgets.SetPressed(kNoWidget);
+            m_widgets.SetFocused(hit);
+            if (m_callbacks.capture)
+            {
+                m_callbacks.capture(true);
+            }
+            RequestFrame();
+            return true;
+        }
+    }
+    // 应用语义：工具、面板拖动、文字会话、图层拖动等仍在应用里判定。
     if (m_app != nullptr && m_app->OnPointerDown(in))
     {
         return true;
     }
-    if (in.button != PointerButton::Left)
-    {
-        return false;
-    }
     const WidgetId hit = HitTestAt(in.x, in.y);
-    // 命中项登记了控件本体时，按下直接交给控件：按压状态、拖动会话与抬起动作
-    // 都归它自己，框架不再折算成"按下与抬起在同一 id 上"的通用激活。
-    if (Widget* owner = m_widgets.FindWidget(hit); owner != nullptr && owner->OnPointerDown(in))
-    {
-        m_pointerOwner = owner;
-        m_widgets.SetPressed(kNoWidget);
-        m_widgets.SetFocused(hit);
-        if (m_callbacks.capture)
-        {
-            m_callbacks.capture(true);
-        }
-        RequestFrame();
-        return true;
-    }
     // 画布视口里的空白区域先给画布内容，认领后才占用鼠标捕获。
     if (hit == kCanvasWidget)
     {
@@ -235,13 +260,15 @@ bool UiHost::HandlePointerDown(const PointerInput& in)
 
 bool UiHost::HandlePointerUp(const PointerInput& in)
 {
-    if (m_app != nullptr && m_app->OnPointerUp(in))
-    {
-        return true;
-    }
     if (in.button != PointerButton::Left)
     {
-        return false;
+        return m_app != nullptr && m_app->OnPointerUp(in);
+    }
+    // 认领过按下的浮层先收尾，与移动的层序保持一致。
+    if (m_popups != nullptr && m_popups->PointerOwner() != nullptr)
+    {
+        m_popups->PointerUp(in);
+        return true;
     }
     // 认领了按下的控件自己收尾：激活与否由它按自己的按压状态判定。
     if (m_pointerOwner != nullptr)
@@ -255,6 +282,11 @@ bool UiHost::HandlePointerUp(const PointerInput& in)
         }
         owner->OnPointerUp(in);
         RequestFrame();
+        return true;
+    }
+    // 画布视口或通用控件：先让应用结算自己的会话，再由框架折算激活。
+    if (m_app != nullptr && m_app->OnPointerUp(in))
+    {
         return true;
     }
     // 按下落在画布上：抬起也回到画布，不参与控件激活判定。

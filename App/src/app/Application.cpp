@@ -39,6 +39,8 @@ Application::Application()
 {
     // 框架成为窗口委托：系统事件先进 UiHost，业务处理与生命周期再转回来。
     m_uiHost.SetApp(*this);
+    // 浮层栈交给框架：指针按"浮层 → 命中控件 → 应用"的层序分发。
+    m_uiHost.SetPopupStack(&m_appUi.popups);
     m_uiHost.SetCallbacks({
         [this](ui::WidgetId id) { ActivateWidget(id); },
         [this](ui::WidgetId id) { UpdateTooltip(id); },
