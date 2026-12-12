@@ -667,9 +667,11 @@ WidgetId Area::HitTest(float x, float y, const UiState& state) const
         return kNoWidget;
     }
 
-    for (const std::unique_ptr<Area>& child : m_children)
+    // 子节点按绘制顺序存放，后绘制者在上层；命中必须反向遍历，
+    // 否则重叠区域会先落到被遮住的下层区域上。
+    for (auto child = m_children.rbegin(); child != m_children.rend(); ++child)
     {
-        const WidgetId hit = child->HitTest(x, y, state);
+        const WidgetId hit = (*child)->HitTest(x, y, state);
         if (hit != kNoWidget)
         {
             return hit;
