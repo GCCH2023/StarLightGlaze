@@ -100,39 +100,6 @@ void PressableWidget::OnPointerCancel()
     }
 }
 
-bool ClickWidget::OnPointerDown(const PointerInput& in)
-{
-    if (!Enabled())
-    {
-        return false;
-    }
-    m_downX = in.x;
-    m_downY = in.y;
-    m_armed = true;
-    return true;
-}
-
-void ClickWidget::OnPointerUp(const PointerInput& in)
-{
-    if (!m_armed)
-    {
-        return;
-    }
-    m_armed = false;
-    // 抬手点几乎没动才算点击：拖出去松手与过去"激活判定"一样不触发。
-    constexpr float kSlop = 2.0f;
-    if (m_click != nullptr && std::abs(in.x - m_downX) <= kSlop &&
-        std::abs(in.y - m_downY) <= kSlop)
-    {
-        m_click();
-    }
-}
-
-void ClickWidget::OnPointerCancel()
-{
-    m_armed = false;
-}
-
 namespace
 {
 

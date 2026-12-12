@@ -4,7 +4,10 @@
 #include "ui/Input.h"
 #include "ui/Widgets.h"
 
+#include <cmath>
+#include <functional>
 #include <string_view>
+#include <utility>
 
 namespace gfx
 {
@@ -95,6 +98,55 @@ protected:
     WidgetId m_id = kNoWidget;
     gfx::Rect m_bounds;
     bool m_enabled = true;
+};
+
+// 面板内容的一次点击：面板只报"点了哪一个"，动作由宿主决定。
+using WidgetClick = void (*)(void* context, WidgetId id);
+
+// 只有"点一下"语义的控件骨架：面板按钮、视图开关、色板格子都用它。
+// 按下即认领并记下位置，抬手时指针几乎没动才回调——与框架过去
+// "按下与抬起落在同一处才激活"的判定一致，拖出去松手不触发。
+class ClickWidget final : public Widget
+{
+public:
+    using Click = std::function<void()>;
+
+    void SetClick(Click click) { m_click = std::move(click); }
+
+    bool OnPointerDown(const PointerInput& in) override
+    {
+        if (!Enabled())
+        {
+            return false;
+        }
+        m_downX = in.x;
+        m_downY = in.y;
+        m_armed = true;
+        return true;
+    }
+
+    void OnPointerUp(const PointerInput& in) override
+    {
+        if (!m_armed)
+        {
+            return;
+        }
+        m_armed = false;
+        constexpr float kSlop = 2.0f;
+        if (m_click != nullptr && std::abs(in.x - m_downX) <= kSlop &&
+            std::abs(in.y - m_downY) <= kSlop)
+        {
+            m_click();
+        }
+    }
+
+    void OnPointerCancel() override { m_armed = false; }
+
+private:
+    Click m_click;
+    float m_downX = 0.0f;
+    float m_downY = 0.0f;
+    bool m_armed = false;
 };
 
 } // namespace ui

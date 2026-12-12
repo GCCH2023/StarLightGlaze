@@ -94,27 +94,6 @@ public:
     ColorBarHit() = default;
 };
 
-// 一次点击：视图开关与色板格子只有"点一下"，没有拖动语义。
-// 按下即认领并记下位置，抬手时若指针几乎没动才算点击——与框架过去
-// "按下与抬起落在同一处才激活"的判定一致，拖出去松手不触发。
-class ClickWidget final : public Widget
-{
-public:
-    using Click = std::function<void()>;
-
-    void SetClick(Click click) { m_click = std::move(click); }
-
-    bool OnPointerDown(const PointerInput& in) override;
-    void OnPointerUp(const PointerInput& in) override;
-    void OnPointerCancel() override;
-
-private:
-    Click m_click;
-    float m_downX = 0.0f;
-    float m_downY = 0.0f;
-    bool m_armed = false;
-};
-
 // 颜色面板的几何：视图开关固定在标题栏，中间的视图区可滚动。
 // 视图区各行的坐标是未滚动的绝对坐标，绘制与命中时再减去滚动偏移。
 struct ColorPanelLayout
@@ -191,7 +170,7 @@ public:
 
     // 面板内的点击：视图开关与色板格子共用一条出口，面板只转告是哪一个，
     // 点下去该做什么由宿主决定。
-    using Click = void (*)(void* context, WidgetId id);
+    using Click = WidgetClick;
 
     ColorPanel();
 
