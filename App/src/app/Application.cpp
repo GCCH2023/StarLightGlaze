@@ -297,6 +297,7 @@ Application::Application()
         [this]() { Invalidate(); },
     });
     m_appUi.statusBarPanel->SetIdBase(app::widget::kStatusBase);
+    m_appUi.statusBarPanel->SetClickCallback(&Application::OnStatusBarClick, this);
     m_appUi.toolPanel->SetIdBase(app::widget::kToolBase);
     // 属性面板只认行描述里的 id；它自己独占的只有滚动条那一个槽位。
     static_assert(app::widget::kPropertiesScroll ==
@@ -1204,7 +1205,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
             ApplyShapeColor,
             SwapColors,
             AddPaletteColor,
-            CancelProcessing,
         };
         struct Entry
         {
@@ -1224,8 +1224,8 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
             { app::widget::kShapeColorRow, Action::ApplyShapeColor },
             { app::widget::kColorSwap, Action::SwapColors },
             { app::widget::kPaletteAdd, Action::AddPaletteColor },
-            { app::widget::kProcessingCancel, Action::CancelProcessing },
         };
+        // 状态栏的取消按钮由自己的点击控件认领，不再进这张表。
         for (const Entry& entry : kEntries)
         {
             if (entry.id != widgetId)
@@ -1269,9 +1269,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
                 break;
             case Action::AddPaletteColor:
                 AddPaletteColor();
-                break;
-            case Action::CancelProcessing:
-                CancelProcessingTask();
                 break;
             }
             return true;

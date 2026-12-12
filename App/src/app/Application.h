@@ -886,6 +886,8 @@ private:
     void BeginProcessingTask(std::wstring label, core::TaskHandle handle);
     bool FinishProcessingTask(const core::TaskHandle& handle);
     void CancelProcessingTask();
+    // 状态栏取消按钮的点按：控件只报 id，动作仍是这里。
+    static void OnStatusBarClick(void* context, ui::WidgetId id);
     void DetachProcessingTask();
     void CompleteLayerFilterTask(const DocumentTaskStamp& stamp, LayerFilterResult result,
                                  const core::TaskCompletion& completion);

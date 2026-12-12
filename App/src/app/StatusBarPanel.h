@@ -35,9 +35,18 @@ public:
     static constexpr ui::WidgetId kCancelSlot = 0;
     static constexpr ui::WidgetId kSlots = 1;
 
+    StatusBarPanel();
+
     // 段基址由宿主给。kNoWidget 表示尚未分配：取消按钮照画，但点不到。
     void SetIdBase(ui::WidgetId base) noexcept { m_idBase = base; }
     ui::WidgetId IdBase() const noexcept { return m_idBase; }
+
+    // 取消按钮的点按由控件自己认领，这里只把 id 转告宿主。
+    void SetClickCallback(ui::WidgetClick callback, void* context) noexcept
+    {
+        m_click = callback;
+        m_clickContext = context;
+    }
 
     // 宿主每帧推一次；面板不回读宿主状态。
     void SetText(StatusBarText text) { m_text = std::move(text); }
@@ -76,6 +85,10 @@ private:
     gfx::Rect CancelBounds(const gfx::Rect& panel, float scale, float padding) const;
 
     ui::WidgetId m_idBase = ui::kNoWidget;
+    ui::WidgetClick m_click = nullptr;
+    void* m_clickContext = nullptr;
+    // 取消按钮的点击控件：几何随处理状态变化，在 BuildHits 里刷新。
+    mutable ui::ClickWidget m_cancel;
     StatusBarText m_text;
     StatusBarProgress m_progress;
     std::wstring m_cancelIdle = L"取消";
