@@ -22,9 +22,9 @@ CircleHitWidget& CircleHitWidget::SetRadii(float outer, float inner) noexcept
     return *this;
 }
 
-bool CircleHitWidget::HitTest(float x, float y, const UiState&) const noexcept
+bool CircleHitWidget::Contains(float x, float y) const noexcept
 {
-    if (!Enabled() || m_outer <= 0.0f)
+    if (m_outer <= 0.0f)
     {
         return false;
     }
@@ -34,6 +34,70 @@ bool CircleHitWidget::HitTest(float x, float y, const UiState&) const noexcept
     const float dy = y - centerY;
     const float distance = std::sqrt(dx * dx + dy * dy);
     return distance <= m_outer && distance > m_inner;
+}
+
+void ColorWheelHit::SetCallbacks(Press press, Drag drag, Release release)
+{
+    m_press = std::move(press);
+    m_drag = std::move(drag);
+    m_release = std::move(release);
+}
+
+bool ColorWheelHit::OnPointerDown(const PointerInput& in)
+{
+    if (!Enabled())
+    {
+        return false;
+    }
+    // 按下即独占：之后这一块只认自己的移动与抬起，另一块收不到。
+    m_dragging = true;
+    if (m_press != nullptr && m_press(in.x, in.y))
+    {
+        return true;
+    }
+    m_dragging = false;
+    return false;
+}
+
+bool ColorWheelHit::OnPointerMove(const PointerInput& in)
+{
+    if (!m_dragging)
+    {
+        return false;
+    }
+    if (m_drag != nullptr)
+    {
+        m_drag(in.x, in.y);
+    }
+    // 独占期间一律返回 true：中途划出这一块也继续由它收尾。
+    return true;
+}
+
+void ColorWheelHit::OnPointerUp(const PointerInput& in)
+{
+    if (!m_dragging)
+    {
+        return;
+    }
+    // 松手位置同样结算一次，与拖动中的语义保持一致。
+    if (m_drag != nullptr)
+    {
+        m_drag(in.x, in.y);
+    }
+    m_dragging = false;
+    if (m_release != nullptr)
+    {
+        m_release();
+    }
+}
+
+void ColorWheelHit::OnPointerCancel()
+{
+    m_dragging = false;
+    if (m_release != nullptr)
+    {
+        m_release();
+    }
 }
 
 namespace
@@ -545,6 +609,20 @@ bool ColorPanel::IsFixedItem(WidgetId id) const noexcept
            id == IdAt(kViewPaletteSlot);
 }
 
+ColorPanel::ColorPanel()
+{
+    // 两块色轮控件共用一个写法：按下开始拖、移动交给宿主换算、抬手收尾。
+    // 环改色相、方框改饱和度与明度，区别只在 BeginWheelDrag 的分区参数上。
+    m_wheelRing.SetCallbacks(
+        [this](float x, float y) { return BeginWheelDrag(WheelPart::Ring, x, y); },
+        [this](float x, float y) { ApplyWheelAt(x, y); },
+        [this]() { m_wheelDrag = WheelPart::None; });
+    m_wheelSquare.SetCallbacks(
+        [this](float x, float y) { return BeginWheelDrag(WheelPart::Square, x, y); },
+        [this](float x, float y) { ApplyWheelAt(x, y); },
+        [this]() { m_wheelDrag = WheelPart::None; });
+}
+
 void ColorPanel::SetViews(const ColorViews& views) noexcept
 {
     m_views = views;
@@ -830,7 +908,22 @@ ColorPanel::WheelPart ColorPanel::HitWheelPart(float x, float y) const
     return WheelPart::None;
 }
 
-bool ColorPanel::ApplyWheelPoint(const PointerInput& in)
+bool ColorPanel::BeginWheelDrag(WheelPart part, float x, float y)
+{
+    if (part == WheelPart::None || m_edit == nullptr)
+    {
+        return false;
+    }
+    // 按下的那一下就要生效：与拖动中的语义完全一致。
+    m_wheelDrag = part;
+    m_barDrag = -1;
+    m_dragHsv = m_model.hsv;
+    m_dragAlpha = m_model.color.a;
+    ApplyWheelAt(x, y);
+    return true;
+}
+
+bool ColorPanel::ApplyWheelAt(float x, float y)
 {
     if (m_wheelDrag == WheelPart::None || m_edit == nullptr)
     {
@@ -841,7 +934,7 @@ bool ColorPanel::ApplyWheelPoint(const PointerInput& in)
     float value = m_dragHsv.value;
     if (m_wheelDrag == WheelPart::Ring)
     {
-        hue = ColorWheelHue(m_layout, in.x, in.y);
+        hue = ColorWheelHue(m_layout, x, y);
     }
     else
     {
@@ -851,9 +944,9 @@ bool ColorPanel::ApplyWheelPoint(const PointerInput& in)
             return false;
         }
         saturation =
-            std::clamp((in.x - square.left) / std::max(square.Width(), 1.0f), 0.0f, 1.0f);
+            std::clamp((x - square.left) / std::max(square.Width(), 1.0f), 0.0f, 1.0f);
         value =
-            std::clamp((square.bottom - in.y) / std::max(square.Height(), 1.0f), 0.0f, 1.0f);
+            std::clamp((square.bottom - y) / std::max(square.Height(), 1.0f), 0.0f, 1.0f);
     }
     if (hue == m_dragHsv.hue && saturation == m_dragHsv.saturation &&
         value == m_dragHsv.value)
@@ -933,15 +1026,14 @@ bool ColorPanel::OnPointerDown(const PointerInput& in)
     {
         return false;
     }
-    // 先问色轮：它的方框盖在环孔里，环带又压在方框外的空白上。
-    if (const WheelPart part = HitWheelPart(in.x, in.y); part != WheelPart::None)
+    // 先问色轮控件：它们自己判断形状，也自己判断这次按下归不归自己。
+    // 方框盖在环孔里，所以要排在环前面问。
+    if (m_wheelSquare.Contains(in.x, in.y) && m_wheelSquare.OnPointerDown(in))
     {
-        // 按下的那一下就要生效：与拖动中的语义完全一致。
-        m_wheelDrag = part;
-        m_barDrag = -1;
-        m_dragHsv = m_model.hsv;
-        m_dragAlpha = m_model.color.a;
-        ApplyWheelPoint(in);
+        return true;
+    }
+    if (m_wheelRing.Contains(in.x, in.y) && m_wheelRing.OnPointerDown(in))
+    {
         return true;
     }
     if (const int bar = HitBarPart(in.x, in.y); bar >= 0)
@@ -964,7 +1056,11 @@ bool ColorPanel::OnPointerMove(const PointerInput& in)
     {
         return ApplyBarPoint(in);
     }
-    return ApplyWheelPoint(in);
+    if (m_wheelRing.Dragging())
+    {
+        return m_wheelRing.OnPointerMove(in);
+    }
+    return m_wheelSquare.Dragging() && m_wheelSquare.OnPointerMove(in);
 }
 
 void ColorPanel::OnPointerUp(const PointerInput& in)
@@ -975,16 +1071,23 @@ void ColorPanel::OnPointerUp(const PointerInput& in)
         m_barDrag = -1;
         return;
     }
-    if (m_wheelDrag == WheelPart::None)
+    if (m_wheelRing.Dragging())
     {
+        m_wheelRing.OnPointerUp(in);
         return;
     }
-    ApplyWheelPoint(in);
-    m_wheelDrag = WheelPart::None;
+    if (m_wheelSquare.Dragging())
+    {
+        m_wheelSquare.OnPointerUp(in);
+        return;
+    }
 }
 
 void ColorPanel::OnPointerCancel()
 {
+    // 色轮控件自己作废拖动会话，面板只收尾滑轨。
+    m_wheelRing.OnPointerCancel();
+    m_wheelSquare.OnPointerCancel();
     m_wheelDrag = WheelPart::None;
     m_barDrag = -1;
 }
