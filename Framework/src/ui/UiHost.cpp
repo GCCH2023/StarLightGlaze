@@ -89,14 +89,9 @@ WidgetId UiHost::HitTestAt(float x, float y) const
     {
         return kNoWidget;
     }
-    const WidgetId hit = m_root->HitTest(x, y, m_widgets.State());
-    if (hit != kNoWidget)
-    {
-        return hit;
-    }
-    // 控件树都没认领时，画布作为最底层参与同一套命中；
-    // 面板、标签与浮层先于画布，天然形成"上层挡住下层"。
-    return CanvasContains(x, y) ? kCanvasWidget : kNoWidget;
+    // 只回答"命中了哪个控件"：画布不是控件，落在视口里但没命中控件时返回 kNoWidget，
+    // 由 CanvasContains 单独判定，画布因此始终是最底下的一层。
+    return m_root->HitTest(x, y, m_widgets.State());
 }
 
 void UiHost::SetHovered(WidgetId id)
@@ -167,11 +162,9 @@ bool UiHost::HandlePointerMove(const PointerInput& in)
         return true;
     }
     const WidgetId hit = HitTestAt(in.x, in.y);
-    // 画布占位 id 不进入悬停状态：提示仍按"无控件"处理。
-    const WidgetId hover = hit == kCanvasWidget ? kNoWidget : hit;
-    SetHovered(hover);
-    // 落在画布视口且没有被任何控件认领时，事件归画布内容。
-    if (hit == kCanvasWidget)
+    SetHovered(hit);
+    // 画布内容是最底层：没有控件认领、又落在视口里时，事件归画布。
+    if (hit == kNoWidget && CanvasContains(in.x, in.y))
     {
         m_canvas->OnPointerMove(in);
         if (m_callbacks.hovered)
@@ -182,7 +175,7 @@ bool UiHost::HandlePointerMove(const PointerInput& in)
     }
     if (m_callbacks.hovered)
     {
-        m_callbacks.hovered(hover);
+        m_callbacks.hovered(hit);
     }
     return true;
 }
@@ -234,7 +227,7 @@ bool UiHost::HandlePointerDown(const PointerInput& in)
     }
     const WidgetId hit = HitTestAt(in.x, in.y);
     // 画布视口里的空白区域先给画布内容，认领后才占用鼠标捕获。
-    if (hit == kCanvasWidget)
+    if (hit == kNoWidget && CanvasContains(in.x, in.y))
     {
         m_widgets.SetPressed(kNoWidget);
         m_widgets.SetFocused(kNoWidget);
