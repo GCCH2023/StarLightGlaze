@@ -18,6 +18,18 @@ namespace
 constexpr float kDragThreshold = 4.0f;
 }
 
+NavigatorPanel::NavigatorPanel()
+{
+    // 点击语义归控件：这里只在抬手时把"点了浮出"转告宿主。
+    m_floatButton.SetClick([this]()
+    {
+        if (m_click != nullptr && IdAt(kFloatSlot) != ui::kNoWidget)
+        {
+            m_click(m_clickContext, IdAt(kFloatSlot));
+        }
+    });
+}
+
 gfx::Rect NavigatorPanel::FloatBounds(const gfx::Rect& canvas, float scale) const
 {
     const float margin = kMargin * scale;
@@ -319,7 +331,10 @@ void NavigatorPanel::BuildHits(const gfx::Rect& panel, float scale, const ui::Th
     {
         return;
     }
-    out.push_back({ FloatButton(panel, scale), IdAt(kFloatSlot) });
+    const gfx::Rect button = FloatButton(panel, scale);
+    m_floatButton.SetId(IdAt(kFloatSlot));
+    m_floatButton.SetBounds(button);
+    out.push_back({ button, IdAt(kFloatSlot), &m_floatButton });
     out.push_back({ ContentRect(panel, scale), IdAt(kContentSlot) });
 }
 

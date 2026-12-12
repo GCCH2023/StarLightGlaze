@@ -30,9 +30,18 @@ public:
     static constexpr ui::WidgetId kFloatSlot = 1;
     static constexpr ui::WidgetId kSlots = 2;
 
+    NavigatorPanel();
+
     // 段基址由宿主给。kNoWidget 表示尚未分配：缩略图照画，但点不到。
     void SetIdBase(ui::WidgetId base) noexcept { m_idBase = base; }
     ui::WidgetId IdBase() const noexcept { return m_idBase; }
+
+    // 停靠形态的"浮出"按钮由点击控件认领，这里只把 id 转告宿主。
+    void SetClickCallback(ui::WidgetClick callback, void* context) noexcept
+    {
+        m_click = callback;
+        m_clickContext = context;
+    }
 
     // 判定双击的时间窗；平台默认值由宿主给（Win32 下是 GetDoubleClickTime）。
     void SetDoubleClickMs(std::chrono::milliseconds window) noexcept
@@ -125,6 +134,10 @@ private:
     void StoreAnchor(float left, float top, const gfx::Rect& canvas);
 
     ui::WidgetId m_idBase = ui::kNoWidget;
+    ui::WidgetClick m_click = nullptr;
+    void* m_clickContext = nullptr;
+    // 停靠形态标题栏上的"浮出"按钮：几何在 BuildHits 里刷新，点击归控件自己。
+    mutable ui::ClickWidget m_floatButton;
     Painter m_painter;
     bool m_collapsed = false;
     int m_corner = 1;

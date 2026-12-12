@@ -910,6 +910,14 @@ void Application::FloatNavigator()
     SLG_LOG_INFO("navigator floating");
 }
 
+void Application::OnNavigatorClick(void* context, ui::WidgetId id)
+{
+    if (id == app::widget::kNavigatorFloat)
+    {
+        static_cast<Application*>(context)->FloatNavigator();
+    }
+}
+
 void Application::DrawCanvasView()
 {
     if (m_canvasBounds.IsEmpty() || !m_uiHost.D3D().IsReady())

@@ -188,6 +188,7 @@ Application::Application()
     // 视图开关与色板格子只报"点了哪一个"，动作仍是下面这些老逻辑。
     m_appUi.colorPanel->SetClickCallback(&Application::OnColorPanelClick, this);
     m_appUi.navigatorPanel->SetIdBase(app::widget::kNavigatorBase);
+    m_appUi.navigatorPanel->SetClickCallback(&Application::OnNavigatorClick, this);
     m_appUi.layersPanel->SetIdBase(app::widget::kLayerBase);
     m_appUi.historyPanel->SetIdBase(app::widget::kHistoryBase);
     m_appUi.layersPanel->List().ConfigureInteraction({
@@ -1200,7 +1201,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
             NewVectorLayer,
             DeleteLayer,
             ToggleClipMask,
-            FloatNavigator,
             ToggleGrid,
             ApplyShapeColor,
             SwapColors,
@@ -1219,7 +1219,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
             { app::widget::kLayerNewVector, Action::NewVectorLayer },
             { app::widget::kLayerRemove, Action::DeleteLayer },
             { app::widget::kLayerClipMask, Action::ToggleClipMask },
-            { app::widget::kNavigatorFloat, Action::FloatNavigator },
             { app::widget::kCheckGrid, Action::ToggleGrid },
             { app::widget::kShapeColorRow, Action::ApplyShapeColor },
             { app::widget::kColorSwap, Action::SwapColors },
@@ -1254,9 +1253,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
                 break;
             case Action::ToggleClipMask:
                 ToggleClipMask();
-                break;
-            case Action::FloatNavigator:
-                FloatNavigator();
                 break;
             case Action::ToggleGrid:
                 ToggleGrid();
