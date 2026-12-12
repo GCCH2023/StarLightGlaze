@@ -45,6 +45,9 @@ public:
     // 按控件 id 查可用性；查不到返回 false（点不到比误点安全）。
     bool TitleButtonEnabled(WidgetId id) const;
 
+    // 标题栏按钮的点按：面板只报按钮 id，动作由宿主决定。
+    void SetClickCallback(WidgetClick callback, void* context) noexcept;
+
     // 行尾是否带眼睛/锁这类开关。历史行没有，图层行有。
     void SetRowActions(bool enabled) { m_list.SetRowActions(enabled); }
 
@@ -82,6 +85,10 @@ private:
 
     WidgetId m_idBase = kNoWidget;
     std::vector<ListTitleButton> m_buttons;
+    // 标题栏按钮的点击控件，与 m_buttons 对齐：按下归控件，产物只有 id。
+    mutable std::vector<ClickWidget> m_buttonHits;
+    WidgetClick m_click = nullptr;
+    void* m_clickContext = nullptr;
     ListView m_list;
     mutable ListMetrics m_metrics;
     float m_titlePadding = 0.0f;

@@ -45,6 +45,12 @@ bool ListPanel::TitleButtonEnabled(WidgetId id) const
     return false;
 }
 
+void ListPanel::SetClickCallback(WidgetClick callback, void* context) noexcept
+{
+    m_click = callback;
+    m_clickContext = context;
+}
+
 void ListPanel::SetRows(std::vector<ListRow> rows)
 {
     m_list.SetRows(std::move(rows));
@@ -96,9 +102,27 @@ void ListPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme&,
         return;
     }
     const std::vector<gfx::Rect> boxes = PlanTitleButtons(panel, scale);
+    // 按钮控件与按钮一对一；宿主加减按钮时补建，已建好的沿用原槽位。
+    const size_t before = m_buttonHits.size();
+    m_buttonHits.resize(m_buttons.size());
+    for (size_t index = before; index < m_buttonHits.size(); ++index)
+    {
+        m_buttonHits[index].SetClick([this, index]()
+        {
+            if (m_click != nullptr && index < m_buttons.size())
+            {
+                m_click(m_clickContext, IdAt(m_buttons[index].slot));
+            }
+        });
+    }
     for (size_t index = 0; index < boxes.size() && index < m_buttons.size(); ++index)
     {
-        out.push_back({ boxes[index], IdAt(m_buttons[index].slot) });
+        // 不可用的按钮保持禁用：命中与按下都不认领，点下去什么也不发生。
+        ClickWidget& button = m_buttonHits[index];
+        button.SetId(IdAt(m_buttons[index].slot));
+        button.SetBounds(boxes[index]);
+        button.SetEnabled(m_buttons[index].enabled);
+        out.push_back({ boxes[index], button.Id(), &button });
     }
 }
 

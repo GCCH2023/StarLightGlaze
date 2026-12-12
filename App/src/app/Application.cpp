@@ -190,7 +190,9 @@ Application::Application()
     m_appUi.navigatorPanel->SetIdBase(app::widget::kNavigatorBase);
     m_appUi.navigatorPanel->SetClickCallback(&Application::OnNavigatorClick, this);
     m_appUi.layersPanel->SetIdBase(app::widget::kLayerBase);
+    m_appUi.layersPanel->SetClickCallback(&Application::OnLayerPanelClick, this);
     m_appUi.historyPanel->SetIdBase(app::widget::kHistoryBase);
+    m_appUi.historyPanel->SetClickCallback(&Application::OnHistoryPanelClick, this);
     m_appUi.layersPanel->List().ConfigureInteraction({
         [this](uint32_t rowId)
         {
@@ -1077,6 +1079,19 @@ bool Application::Redo()
     return m_historyCtrl.Redo();
 }
 
+void Application::OnHistoryPanelClick(void* context, ui::WidgetId id)
+{
+    auto* self = static_cast<Application*>(context);
+    if (id == app::widget::kHistoryUndo)
+    {
+        self->Undo();
+    }
+    else if (id == app::widget::kHistoryRedo)
+    {
+        self->Redo();
+    }
+}
+
 ui::AreaKey Application::ResolveActionArea(ui::AreaKey context) const
 {
     if (context != area::kRoot)
@@ -1194,13 +1209,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
     {
         enum class Action
         {
-            Undo,
-            Redo,
-            NewLayerGroup,
-            NewLayer,
-            NewVectorLayer,
-            DeleteLayer,
-            ToggleClipMask,
             ToggleGrid,
             ApplyShapeColor,
             SwapColors,
@@ -1212,19 +1220,12 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
             Action action;
         };
         static constexpr Entry kEntries[] = {
-            { app::widget::kHistoryUndo, Action::Undo },
-            { app::widget::kHistoryRedo, Action::Redo },
-            { app::widget::kLayerGroup, Action::NewLayerGroup },
-            { app::widget::kLayerAdd, Action::NewLayer },
-            { app::widget::kLayerNewVector, Action::NewVectorLayer },
-            { app::widget::kLayerRemove, Action::DeleteLayer },
-            { app::widget::kLayerClipMask, Action::ToggleClipMask },
             { app::widget::kCheckGrid, Action::ToggleGrid },
             { app::widget::kShapeColorRow, Action::ApplyShapeColor },
             { app::widget::kColorSwap, Action::SwapColors },
             { app::widget::kPaletteAdd, Action::AddPaletteColor },
         };
-        // 状态栏的取消按钮由自己的点击控件认领，不再进这张表。
+        // 状态栏、图层与历史的按钮都改由各自的点击控件认领，不再进这张表。
         for (const Entry& entry : kEntries)
         {
             if (entry.id != widgetId)
@@ -1233,27 +1234,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
             }
             switch (entry.action)
             {
-            case Action::Undo:
-                Undo();
-                break;
-            case Action::Redo:
-                Redo();
-                break;
-            case Action::NewLayerGroup:
-                CreateLayerGroup();
-                break;
-            case Action::NewLayer:
-                AddLayer();
-                break;
-            case Action::NewVectorLayer:
-                AddVectorLayer();
-                break;
-            case Action::DeleteLayer:
-                RemoveActiveLayer();
-                break;
-            case Action::ToggleClipMask:
-                ToggleClipMask();
-                break;
             case Action::ToggleGrid:
                 ToggleGrid();
                 break;

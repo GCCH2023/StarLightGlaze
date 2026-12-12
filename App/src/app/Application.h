@@ -444,6 +444,8 @@ private:
     // ---- 历史面板 ----
     // 行按"最新在上"排列，行 id 带步序号，裁掉旧步后其余行仍指向同一步。
     std::vector<ui::ListRow> BuildHistoryRows() const;
+    // 历史面板标题栏按钮（撤销/重做）的点按。
+    static void OnHistoryPanelClick(void* context, ui::WidgetId id);
     int HistoryStepFromWidget(ui::WidgetId id) const;
     ui::WidgetId HistoryWidget(int step) const;
     // 跳到某一步：连续撤销/重做，不改动历史栈本身。
@@ -563,6 +565,8 @@ private:
 
     // 图层列表的行模型：id 取图层自身 id，重排后行控件仍然指向同一图层。
     std::vector<ui::ListRow> BuildLayerRows() const;
+    // 图层面板标题栏按钮（分组、新建、矢量层、删除、剪贴）的点按。
+    static void OnLayerPanelClick(void* context, ui::WidgetId id);
     // 行控件 id ↔ 图层下标；不是图层行时返回 -1。
     int LayerIndexFromWidget(ui::WidgetId id) const;
     // 行内开关（可见性/锁）对应的图层下标；不是开关控件时返回 -1。
