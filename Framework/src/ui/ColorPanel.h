@@ -34,6 +34,24 @@ struct ColorPanelModel
     std::span<const gfx::Color> swatches;
 };
 
+// 圆形命中：只在半径以内算命中，内半径以内留给更上层的控件。
+// 色轮用它表达两种形状：外环（内半径以外的一条环带）与环孔（内半径为 0 的圆盘）。
+// 形状跟着控件走，命中表里只存指针，不必再为每种形状加一个分支。
+class CircleHitWidget final : public Widget
+{
+public:
+    CircleHitWidget() = default;
+
+    // outer 为外半径，inner 为挖空的内半径（含边界不算命中）。
+    CircleHitWidget& SetRadii(float outer, float inner = 0.0f) noexcept;
+
+    bool HitTest(float x, float y, const UiState& state) const noexcept override;
+
+private:
+    float m_outer = 0.0f;
+    float m_inner = 0.0f;
+};
+
 // 颜色面板的几何：视图开关固定在标题栏，中间的视图区可滚动。
 // 视图区各行的坐标是未滚动的绝对坐标，绘制与命中时再减去滚动偏移。
 struct ColorPanelLayout
@@ -177,6 +195,10 @@ private:
     // 最近一次量出来的布局。命中判定要知道环内缘半径，但 HitContent 拿不到
     // scale；BuildHits / Measure 每次布局都会刷新它，命中与拖动紧随其后。
     mutable ColorPanelLayout m_layout;
+    // 色轮的两块常驻命中控件：外环是环带，环孔整块归方框。
+    // 布局时只更新几何与半径，命中形状由控件自己回答。
+    mutable CircleHitWidget m_wheelRing;
+    mutable CircleHitWidget m_wheelSquare;
 };
 
 } // namespace ui

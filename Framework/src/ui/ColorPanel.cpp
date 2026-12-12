@@ -14,6 +14,28 @@
 
 namespace ui
 {
+
+CircleHitWidget& CircleHitWidget::SetRadii(float outer, float inner) noexcept
+{
+    m_outer = outer;
+    m_inner = inner;
+    return *this;
+}
+
+bool CircleHitWidget::HitTest(float x, float y, const UiState&) const noexcept
+{
+    if (!Enabled() || m_outer <= 0.0f)
+    {
+        return false;
+    }
+    const float centerX = (m_bounds.left + m_bounds.right) * 0.5f;
+    const float centerY = (m_bounds.top + m_bounds.bottom) * 0.5f;
+    const float dx = x - centerX;
+    const float dy = y - centerY;
+    const float distance = std::sqrt(dx * dx + dy * dy);
+    return distance <= m_outer && distance > m_inner;
+}
+
 namespace
 {
 
@@ -561,11 +583,20 @@ void ColorPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme& the
     // 色轮先登记外环，再登记方框：命中表倒序扫描，方框因此优先认领自己的区域。
     if (!lay.wheelRect.IsEmpty())
     {
-        out.push_back({ lay.wheelRect, IdAt(kWheelRingSlot) });
+        // 外环的命中是环带：包围盒四角与环孔都不算，形状由控件自己判断。
+        m_wheelRing.SetId(IdAt(kWheelRingSlot));
+        m_wheelRing.SetBounds(lay.wheelRect);
+        m_wheelRing.SetRadii(lay.wheelRect.Width() * 0.5f + 2.0f, lay.wheelInner);
+        out.push_back({ lay.wheelRect, IdAt(kWheelRingSlot), &m_wheelRing });
     }
-    if (!lay.wheelSquare.IsEmpty())
+    if (!lay.wheelSquare.IsEmpty() && lay.wheelInner > 0.0f)
     {
-        out.push_back({ lay.wheelSquare, IdAt(kWheelSquareSlot) });
+        // 环孔整块归方框：命中形状是内圆盘，方框之外那一圈空白也归它，
+        // 与拖动逻辑"孔内不留死区"保持一致。
+        m_wheelSquare.SetId(IdAt(kWheelSquareSlot));
+        m_wheelSquare.SetBounds(lay.wheelSquare);
+        m_wheelSquare.SetRadii(lay.wheelInner);
+        out.push_back({ lay.wheelSquare, IdAt(kWheelSquareSlot), &m_wheelSquare });
     }
 
     for (int index = 0; index < kColorBarCount; ++index)
@@ -596,8 +627,7 @@ WidgetId ColorPanel::HitContent(float x, float y, const UiState& state,
     // 固定项按绝对坐标认领：它们不随视图滚动，套上偏移会既点不到也画不准。
     for (auto item = hits.rbegin(); item != hits.rend(); ++item)
     {
-        if (item->id != kNoWidget && IsFixedItem(item->id) &&
-            item->bounds.Contains(x, y))
+        if (IsFixedItem(item->id) && HitTestItem(*item, x, y, state))
         {
             return item->id;
         }
@@ -608,28 +638,16 @@ WidgetId ColorPanel::HitContent(float x, float y, const UiState& state,
         return kNoWidget;
     }
     const float offset = ScrollOffset(state);
-    const float contentY = y + offset;
 
-    // 色轮按环带精确判定：环的包围盒四角、以及环孔里方框之外那一圈都是空的，
-    // 点在空处不该抢走点击——否则贴着方框按下去就开始转色相，指示点会顺着
-    // 环乱飞，看着像是"点在方框里却拖了圆环"。
-    switch (HitWheelPart(x, contentY))
-    {
-    case WheelPart::Ring:
-        return IdAt(kWheelRingSlot);
-    case WheelPart::Square:
-        return IdAt(kWheelSquareSlot);
-    default:
-        break;
-    }
-
+    // 色轮的两块登记了控件本体：环带与环孔的边界由控件自己判断，
+    // 这里不再重复写"包围盒四角不算、孔内归方框"的几何分支。
     for (auto item = hits.rbegin(); item != hits.rend(); ++item)
     {
-        if (item->id == kNoWidget || IsFixedItem(item->id))
+        if (IsFixedItem(item->id))
         {
             continue;
         }
-        if (item->bounds.Contains(x, y + offset))
+        if (HitTestItem(*item, x, y + offset, state))
         {
             return item->id;
         }
