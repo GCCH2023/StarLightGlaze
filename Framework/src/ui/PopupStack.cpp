@@ -139,6 +139,29 @@ bool PopupStack::PointerDown(const PointerInput& in)
 
 bool PopupStack::PointerMove(const PointerInput& in)
 {
+    // 按下时登记的 owner 独占后续移动：拖动期间即使有子菜单或新浮层压在上面，
+    // 指针消息也必须回到最初按下者，不能被别的浮层截走。
+    if (m_pointerOwner != nullptr)
+    {
+        for (Entry& entry : m_entries)
+        {
+            if (entry.owner != m_pointerOwner)
+            {
+                continue;
+            }
+            if (IsOpen(entry))
+            {
+                if (entry.pointerMove)
+                {
+                    entry.pointerMove(in);
+                }
+                return true;
+            }
+            // owner 已关闭：清掉标记，回退到按层序分发。
+            m_pointerOwner = nullptr;
+            break;
+        }
+    }
     for (auto it = m_entries.rbegin(); it != m_entries.rend(); ++it)
     {
         const Entry& entry = *it;
