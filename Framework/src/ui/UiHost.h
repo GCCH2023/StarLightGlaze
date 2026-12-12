@@ -21,6 +21,7 @@ namespace ui
 
 class Area;
 class CanvasContent;
+class PopupStack;
 
 // 一帧的内容绘制：设备与交换链的起止由 UiHost 负责，
 // 场景、面板与浮层的顺序由宿主给的回调决定。
@@ -93,6 +94,11 @@ public:
     void SetHovered(WidgetId id);
     bool CycleFocus(int direction);
 
+    // ---- 浮层 ----
+    // 浮层是框架最上面的一层：指针先交给它，未认领才轮到命中控件、应用与画布。
+    // 栈本身由应用持有，框架只借用它的层序与路由。
+    void SetPopupStack(PopupStack* popups) noexcept { m_popups = popups; }
+
     // ---- 画布内容 ----
     // 定义界面之后由应用接线：哪个叶子是主视图区、内容是谁。
     // 框架只把视口内的指针与键盘事件送到 CanvasContent，不解释其含义。
@@ -107,7 +113,8 @@ public:
     void DrawCanvas();
 
     // ---- 指针通用分派 ----
-    // 应用先认领；未认领时由框架维护悬停、按压、焦点与激活。
+    // 按下、移动、抬起按同一套层序走：浮层 → 命中控件 → 应用 → 通用控件状态 → 画布。
+    // 认领了这次按下的浮层或控件独占后续移动与抬起，下层收不到。
     bool HandlePointerMove(const PointerInput& in);
     bool HandlePointerLeave();
     bool HandlePointerDown(const PointerInput& in);
@@ -157,6 +164,10 @@ private:
     CanvasContent* m_canvas = nullptr;
     AreaKey m_canvasArea = kNoAreaKey;
     bool m_canvasPressed = false;
+    // 认领这次按下的控件：按下到抬起期间的移动与抬起都只投给它。
+    Widget* m_pointerOwner = nullptr;
+    // 浮层层序与路由由应用持有的栈负责，框架只借用。
+    PopupStack* m_popups = nullptr;
 
     gfx::D3DContext m_d3d;
     gfx::UiRenderer m_ui;
