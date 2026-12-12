@@ -123,6 +123,9 @@ public:
     // 面板叶子的内容命中由 PanelWidget 负责，滚动偏移也在那里叠加；
     // 命中形状不在这里判断：登记了控件本体的命中项由控件自己回答（默认矩形）。
     WidgetId HitTest(float x, float y, const UiState& state) const;
+    // 与 HitTest 同一套顺序，但返回命中项的控件本体；命中项没登记控件时返回 nullptr。
+    // 框架用它把指针直接投给控件，面板不必再按 id 二次分发。
+    Widget* HitWidget(float x, float y, const UiState& state) const;
     void CollectWidgets(std::vector<WidgetId>& out) const;
     // 按身份查找第一个匹配的区域（分割节点也可以带身份，例如侧栏容器）。
     const Area* FindKey(AreaKey key) const;

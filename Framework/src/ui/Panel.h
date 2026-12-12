@@ -29,9 +29,10 @@ struct PanelHit
 {
     gfx::Rect bounds;
     WidgetId id = kNoWidget;
-    // 需要非矩形命中（圆形色块、旋钮等）时填控件本体：命中交给控件自己判断，
-    // 坐标与 bounds 同一空间；为空则按 bounds 矩形命中。
-    const Widget* widget = nullptr;
+    // 需要非矩形命中（圆形色块、旋钮等）或自己接指针时填控件本体：
+    // 命中交给控件自己判断，指针也直接投给它，坐标与 bounds 同一空间；
+    // 为空则按 bounds 矩形命中，会话仍由面板处理。
+    Widget* widget = nullptr;
 };
 
 // 命中项的判定：登记了控件就由控件自己回答形状，否则退回矩形。
@@ -161,6 +162,8 @@ private:
 
     Area* m_area = nullptr;
     PanelWidget* m_panel = nullptr;
+    // 认领这次按下的内容控件：用它期间面板不再收到指针。
+    Widget* m_widget = nullptr;
 };
 
 // 可滚动面板的公共骨架：滚动状态、滚动条 id、分帧、命中与绘制都住在这里。

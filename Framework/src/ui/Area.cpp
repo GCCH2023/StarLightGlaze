@@ -688,6 +688,44 @@ WidgetId Area::HitTest(float x, float y, const UiState& state) const
     return kNoWidget;
 }
 
+Widget* Area::HitWidget(float x, float y, const UiState& state) const
+{
+    if (m_bounds.IsEmpty() || !m_bounds.Contains(x, y))
+    {
+        return nullptr;
+    }
+    if (!m_children.empty())
+    {
+        // 与 HitTest 同一套层序：后绘制的子节点在上层，先问它们。
+        for (auto child = m_children.rbegin(); child != m_children.rend(); ++child)
+        {
+            if (Widget* hit = (*child)->HitWidget(x, y, state))
+            {
+                return hit;
+            }
+        }
+        // 容器自己的命中项排在子节点之后，与 HitTest 的顺序一致。
+        for (auto item = m_hitItems.rbegin(); item != m_hitItems.rend(); ++item)
+        {
+            if (item->widget != nullptr && HitTestItem(*item, x, y, state))
+            {
+                return item->widget;
+            }
+        }
+        return nullptr;
+    }
+    // 面板叶子的命中项登记在未滚动坐标里，查询时补上滚动偏移。
+    const float offset = m_panel != nullptr ? m_panel->ScrollOffset(state) : 0.0f;
+    for (auto item = m_hitItems.rbegin(); item != m_hitItems.rend(); ++item)
+    {
+        if (item->widget != nullptr && HitTestItem(*item, x, y + offset, state))
+        {
+            return item->widget;
+        }
+    }
+    return nullptr;
+}
+
 void Area::CollectWidgets(std::vector<WidgetId>& out) const
 {
     for (const std::unique_ptr<Area>& child : m_children)

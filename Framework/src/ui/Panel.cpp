@@ -105,6 +105,18 @@ bool PanelInputSession::Begin(const std::vector<Area*>& areas, const UiState& st
         }
         in.action = PointerAction::Down;
         in.button = PointerButton::Left;
+        // 命中项登记了控件本体时，按下直接投给控件：谁命中谁处理。
+        // 面板只在没有控件认领时兜底（纯几何的静态命中项走这条路）。
+        if (Widget* widget = area->HitWidget(x, y, state))
+        {
+            if (widget->OnPointerDown(in))
+            {
+                m_area = area;
+                m_panel = panel;
+                m_widget = widget;
+                return true;
+            }
+        }
         if (!panel->OnPointerDown(in))
         {
             return false;
@@ -130,6 +142,12 @@ bool PanelInputSession::Move(const UiState& state, bool shift, float x, float y)
     }
     in.action = PointerAction::Move;
     in.button = PointerButton::Left;
+    if (m_widget != nullptr)
+    {
+        // 认领了按下的控件独占移动，面板收不到。
+        m_widget->OnPointerMove(in);
+        return true;
+    }
     return m_panel->OnPointerMove(in);
 }
 
@@ -137,8 +155,10 @@ void PanelInputSession::End(const UiState& state, bool shift, float x, float y)
 {
     Area* area = m_area;
     PanelWidget* panel = m_panel;
+    Widget* widget = m_widget;
     m_area = nullptr;
     m_panel = nullptr;
+    m_widget = nullptr;
     if (panel == nullptr || area == nullptr)
     {
         return;
@@ -146,19 +166,38 @@ void PanelInputSession::End(const UiState& state, bool shift, float x, float y)
     PointerInput in;
     if (!MakeInput(*area, state, shift, x, y, in))
     {
-        panel->OnPointerCancel();
+        if (widget != nullptr)
+        {
+            widget->OnPointerCancel();
+        }
+        else
+        {
+            panel->OnPointerCancel();
+        }
         return;
     }
     in.action = PointerAction::Up;
     in.button = PointerButton::Left;
+    if (widget != nullptr)
+    {
+        widget->OnPointerUp(in);
+        return;
+    }
     panel->OnPointerUp(in);
 }
 
 void PanelInputSession::Cancel() noexcept
 {
     PanelWidget* panel = m_panel;
+    Widget* widget = m_widget;
     m_area = nullptr;
     m_panel = nullptr;
+    m_widget = nullptr;
+    if (widget != nullptr)
+    {
+        widget->OnPointerCancel();
+        return;
+    }
     if (panel != nullptr)
     {
         panel->OnPointerCancel();
