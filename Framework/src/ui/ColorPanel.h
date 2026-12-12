@@ -36,32 +36,10 @@ struct ColorPanelModel
 };
 
 // 圆形命中：只在半径以内算命中，内半径以内留给更上层的控件。
-// 色轮用它表达两种形状：外环（内半径以外的一条环带）与环孔（内半径为 0 的圆盘）。
-// 形状跟着控件走，命中表里只存指针，不必再为每种形状加一个分支。
-class CircleHitWidget : public Widget
-{
-public:
-    CircleHitWidget() = default;
-
-    // outer 为外半径，inner 为挖空的内半径（含边界不算命中）。
-    CircleHitWidget& SetRadii(float outer, float inner = 0.0f) noexcept;
-
-    // 纯几何判定：几何之外不看别的状态，命中协议与"这里有没有东西"共用一份。
-    bool Contains(float x, float y) const noexcept;
-    bool HitTest(float x, float y, const UiState& state) const noexcept override
-    {
-        return Enabled() && Contains(x, y);
-    }
-
-private:
-    float m_outer = 0.0f;
-    float m_inner = 0.0f;
-};
-
-// 色轮的两块命中控件：形状自己判断，指针也自己接。
-// "改哪个分量"仍由宿主回答——控件负责"按下即独占"，移动与抬起只投给按下的那一块，
-// 中途划过另一块也不会改到别的分量。
-class ColorWheelHit final : public CircleHitWidget
+// 自己接指针的控件骨架：按下即独占，移动与抬起只投给按下的那一个。
+// "改什么"仍由宿主回答，控件负责"这一下归谁"，因此滑轨、色轮这类
+// 会拖动的控件共用同一套手势，只在命中形状上不同。
+class PressableWidget : public Widget
 {
 public:
     // 以下回调收到的都是面板内容坐标（滚动偏移已由框架补上）。
@@ -83,6 +61,35 @@ private:
     Drag m_drag;
     Release m_release;
     bool m_dragging = false;
+};
+
+// 色轮用它表达两种形状：外环（内半径以外的一条环带）与环孔（内半径为 0 的圆盘）。
+// 形状跟着控件走，命中表里只存指针，不必再为每种形状加一个分支。
+class CircleHitWidget : public PressableWidget
+{
+public:
+    CircleHitWidget() = default;
+
+    // outer 为外半径，inner 为挖空的内半径（含边界不算命中）。
+    CircleHitWidget& SetRadii(float outer, float inner = 0.0f) noexcept;
+
+    // 纯几何判定：几何之外不看别的状态，命中协议与"这里有没有东西"共用一份。
+    bool Contains(float x, float y) const noexcept;
+    bool HitTest(float x, float y, const UiState& state) const noexcept override
+    {
+        return Enabled() && Contains(x, y);
+    }
+
+private:
+    float m_outer = 0.0f;
+    float m_inner = 0.0f;
+};
+
+// 一条颜色滑轨：整行都算命中，矩形走默认实现，形状上不需要再写东西。
+class ColorBarHit final : public PressableWidget
+{
+public:
+    ColorBarHit() = default;
 };
 
 // 颜色面板的几何：视图开关固定在标题栏，中间的视图区可滚动。
@@ -210,10 +217,10 @@ private:
     bool BeginWheelDrag(WheelPart part, float x, float y);
     // 按内容坐标改值并转告宿主；返回画面是否需要重绘。
     bool ApplyWheelAt(float x, float y);
-    // 命中的滑轨下标（0 色相 / 1 饱和度 / 2 明度 / 3 不透明度）；不在滑轨上返回 -1。
-    int HitBarPart(float x, float y) const;
-    // 按内容坐标改被拖的那一条，其余分量保持按下瞬间的值。
-    bool ApplyBarPoint(const PointerInput& in);
+    // 按下由滑轨控件接手：记下是哪一条，其余分量保持按下瞬间的值。
+    bool BeginBarDrag(int index, float x, float y);
+    // 按内容坐标改被拖的那一条。
+    bool ApplyBarAt(float x, float y);
 
     ColorPanelIds m_ids;
     ColorViews m_views;
@@ -232,8 +239,10 @@ private:
     mutable ColorPanelLayout m_layout;
     // 色轮的两块常驻命中控件：外环是环带，环孔整块归方框。
     // 布局时只更新几何与半径；命中形状与按下后的拖动会话都归它们自己。
-    mutable ColorWheelHit m_wheelRing;
-    mutable ColorWheelHit m_wheelSquare;
+    mutable CircleHitWidget m_wheelRing;
+    mutable CircleHitWidget m_wheelSquare;
+    // 四条滑轨同理：整行命中，拖动会话留在各自的控件上。
+    mutable std::array<ColorBarHit, kColorBarCount> m_bars;
 };
 
 } // namespace ui

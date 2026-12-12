@@ -36,14 +36,14 @@ bool CircleHitWidget::Contains(float x, float y) const noexcept
     return distance <= m_outer && distance > m_inner;
 }
 
-void ColorWheelHit::SetCallbacks(Press press, Drag drag, Release release)
+void PressableWidget::SetCallbacks(Press press, Drag drag, Release release)
 {
     m_press = std::move(press);
     m_drag = std::move(drag);
     m_release = std::move(release);
 }
 
-bool ColorWheelHit::OnPointerDown(const PointerInput& in)
+bool PressableWidget::OnPointerDown(const PointerInput& in)
 {
     if (!Enabled())
     {
@@ -59,7 +59,7 @@ bool ColorWheelHit::OnPointerDown(const PointerInput& in)
     return false;
 }
 
-bool ColorWheelHit::OnPointerMove(const PointerInput& in)
+bool PressableWidget::OnPointerMove(const PointerInput& in)
 {
     if (!m_dragging)
     {
@@ -73,7 +73,7 @@ bool ColorWheelHit::OnPointerMove(const PointerInput& in)
     return true;
 }
 
-void ColorWheelHit::OnPointerUp(const PointerInput& in)
+void PressableWidget::OnPointerUp(const PointerInput& in)
 {
     if (!m_dragging)
     {
@@ -91,7 +91,7 @@ void ColorWheelHit::OnPointerUp(const PointerInput& in)
     }
 }
 
-void ColorWheelHit::OnPointerCancel()
+void PressableWidget::OnPointerCancel()
 {
     m_dragging = false;
     if (m_release != nullptr)
@@ -621,6 +621,14 @@ ColorPanel::ColorPanel()
         [this](float x, float y) { return BeginWheelDrag(WheelPart::Square, x, y); },
         [this](float x, float y) { ApplyWheelAt(x, y); },
         [this]() { m_wheelDrag = WheelPart::None; });
+    // 四条滑轨同一套手势，区别只在"改哪个分量"，由下标回答。
+    for (int index = 0; index < kColorBarCount; ++index)
+    {
+        m_bars[static_cast<size_t>(index)].SetCallbacks(
+            [this, index](float x, float y) { return BeginBarDrag(index, x, y); },
+            [this](float x, float y) { ApplyBarAt(x, y); },
+            [this]() { m_barDrag = -1; });
+    }
 }
 
 void ColorPanel::SetViews(const ColorViews& views) noexcept
@@ -682,8 +690,11 @@ void ColorPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme& the
         const gfx::Rect& row = lay.barRows[static_cast<size_t>(index)];
         if (!row.IsEmpty())
         {
-            out.push_back({ row,
-                            IdAt(kBarSlot + static_cast<WidgetId>(index)) });
+            // 整行命中，形状用默认矩形；拖动会话留在这一条的控件上。
+            ColorBarHit& bar = m_bars[static_cast<size_t>(index)];
+            bar.SetId(IdAt(kBarSlot + static_cast<WidgetId>(index)));
+            bar.SetBounds(row);
+            out.push_back({ row, bar.Id(), &bar });
         }
     }
     for (size_t index = 0; index < lay.paletteCells.size(); ++index)
@@ -958,21 +969,21 @@ bool ColorPanel::ApplyWheelAt(float x, float y)
     return true;
 }
 
-int ColorPanel::HitBarPart(float x, float y) const
+bool ColorPanel::BeginBarDrag(int index, float x, float y)
 {
-    // 整行都算：轨道两侧的留白按夹取后的端点处理，与拖到轨道外的手感一致。
-    for (int index = 0; index < kColorBarCount; ++index)
+    if (index < 0 || index >= kColorBarCount || m_edit == nullptr)
     {
-        const gfx::Rect& row = m_layout.barRows[static_cast<size_t>(index)];
-        if (!row.IsEmpty() && row.Contains(x, y))
-        {
-            return index;
-        }
+        return false;
     }
-    return -1;
+    m_barDrag = index;
+    m_wheelDrag = WheelPart::None;
+    m_dragHsv = m_model.hsv;
+    m_dragAlpha = m_model.color.a;
+    ApplyBarAt(x, y);
+    return true;
 }
 
-bool ColorPanel::ApplyBarPoint(const PointerInput& in)
+bool ColorPanel::ApplyBarAt(float x, float y)
 {
     if (m_barDrag < 0 || m_barDrag >= kColorBarCount || m_edit == nullptr)
     {
@@ -984,7 +995,7 @@ bool ColorPanel::ApplyBarPoint(const PointerInput& in)
         return false;
     }
     const float t =
-        std::clamp((in.x - track.left) / std::max(track.Width(), 1.0f), 0.0f, 1.0f);
+        std::clamp((x - track.left) / std::max(track.Width(), 1.0f), 0.0f, 1.0f);
     ColorHsvState hsv = m_dragHsv;
     float alpha = m_dragAlpha;
     switch (m_barDrag)
@@ -1036,14 +1047,14 @@ bool ColorPanel::OnPointerDown(const PointerInput& in)
     {
         return true;
     }
-    if (const int bar = HitBarPart(in.x, in.y); bar >= 0)
+    // 滑轨同理：谁能命中谁自己接，按下的那一条独占这次拖动。
+    for (int index = 0; index < kColorBarCount; ++index)
     {
-        m_barDrag = bar;
-        m_wheelDrag = WheelPart::None;
-        m_dragHsv = m_model.hsv;
-        m_dragAlpha = m_model.color.a;
-        ApplyBarPoint(in);
-        return true;
+        ColorBarHit& bar = m_bars[static_cast<size_t>(index)];
+        if (bar.Bounds().Contains(in.x, in.y) && bar.OnPointerDown(in))
+        {
+            return true;
+        }
     }
     return false;
 }
@@ -1052,9 +1063,9 @@ bool ColorPanel::OnPointerMove(const PointerInput& in)
 {
     // 按拖拽起点决定改哪一组：从环上按下去就一直调色相，中途划过方框也不切换，
     // 否则拖过圆心时颜色会突然跳到方框的饱和度上。滑轨同理。
-    if (m_barDrag >= 0)
+    if (m_barDrag >= 0 && m_barDrag < kColorBarCount)
     {
-        return ApplyBarPoint(in);
+        return m_bars[static_cast<size_t>(m_barDrag)].OnPointerMove(in);
     }
     if (m_wheelRing.Dragging())
     {
@@ -1065,10 +1076,9 @@ bool ColorPanel::OnPointerMove(const PointerInput& in)
 
 void ColorPanel::OnPointerUp(const PointerInput& in)
 {
-    if (m_barDrag >= 0)
+    if (m_barDrag >= 0 && m_barDrag < kColorBarCount)
     {
-        ApplyBarPoint(in);
-        m_barDrag = -1;
+        m_bars[static_cast<size_t>(m_barDrag)].OnPointerUp(in);
         return;
     }
     if (m_wheelRing.Dragging())
@@ -1085,9 +1095,13 @@ void ColorPanel::OnPointerUp(const PointerInput& in)
 
 void ColorPanel::OnPointerCancel()
 {
-    // 色轮控件自己作废拖动会话，面板只收尾滑轨。
+    // 各控件自己作废拖动会话，面板只把语义标记清掉。
     m_wheelRing.OnPointerCancel();
     m_wheelSquare.OnPointerCancel();
+    for (ColorBarHit& bar : m_bars)
+    {
+        bar.OnPointerCancel();
+    }
     m_wheelDrag = WheelPart::None;
     m_barDrag = -1;
 }
