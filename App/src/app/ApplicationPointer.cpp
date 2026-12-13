@@ -810,20 +810,10 @@ bool Application::HandlePanelPrimaryClick(int x, int y, ui::WidgetId hit)
     return false;
 }
 
-// 导航器：停靠形态按下即拖视角，浮出形态的命中与拖动都交给面板结算。
+// 导航器：浮出形态的命中与拖动交给面板结算；停靠形态的缩略图由面板里的拖动控件认领。
 bool Application::HandleNavigatorPrimaryClick(int x, int y, ui::WidgetId hit)
 {
-    // 导航器：浮动卡片与停靠面板都盖在画布/面板之上，先于落笔处理。
-    if (hit == app::widget::kNavigatorView)
-    {
-        // 停靠形态：按下内容区即开始拖动视角，抬起由导航器分支收尾。
-        m_uiHost.Widgets().SetPressed(ui::kNoWidget);
-        m_uiHost.Widgets().SetFocused(ui::kNoWidget);
-        m_appUi.navigatorPanel->BeginContentDrag();
-        CenterViewOnNavigator(x, y);
-        m_windowHost->Capture(true);
-        return true;
-    }
+    (void)hit;
     {
         // 浮出形态：命中、折叠与拖动都由面板结算，这里只执行它要求的事。
         const NavigatorPanel::Step step = m_appUi.navigatorPanel->PointerDown(

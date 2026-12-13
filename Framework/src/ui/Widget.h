@@ -164,4 +164,88 @@ private:
     bool m_armed = false;
 };
 
+// 自己接指针的控件骨架：按下即独占，移动与抬起只投给按下的那一个。
+// "改什么"仍由宿主回答，控件负责"这一下归谁"，滑轨、色轮、缩略图拖动
+// 共用同一套手势，只在命中形状与回调上不同。
+class PressableWidget : public Widget
+{
+public:
+    // 以下回调收到的都是面板内容坐标（滚动偏移已由框架补上）。
+    using Press = std::function<bool(float x, float y)>;
+    using Drag = std::function<void(float x, float y)>;
+    using Release = std::function<void()>;
+
+    void SetCallbacks(Press press, Drag drag, Release release)
+    {
+        m_press = std::move(press);
+        m_drag = std::move(drag);
+        m_release = std::move(release);
+    }
+
+    bool Dragging() const noexcept { return m_dragging; }
+
+    bool OnPointerDown(const PointerInput& in) override
+    {
+        if (!Enabled())
+        {
+            return false;
+        }
+        // 按下即独占：之后这一块只认自己的移动与抬起，别的控件收不到。
+        m_dragging = true;
+        if (m_press != nullptr && m_press(in.x, in.y))
+        {
+            return true;
+        }
+        m_dragging = false;
+        return false;
+    }
+
+    bool OnPointerMove(const PointerInput& in) override
+    {
+        if (!m_dragging)
+        {
+            return false;
+        }
+        if (m_drag != nullptr)
+        {
+            m_drag(in.x, in.y);
+        }
+        // 独占期间一律返回 true：中途划出这一块也继续由它收尾。
+        return true;
+    }
+
+    void OnPointerUp(const PointerInput& in) override
+    {
+        if (!m_dragging)
+        {
+            return;
+        }
+        // 松手位置同样结算一次，与拖动中的语义保持一致。
+        if (m_drag != nullptr)
+        {
+            m_drag(in.x, in.y);
+        }
+        m_dragging = false;
+        if (m_release != nullptr)
+        {
+            m_release();
+        }
+    }
+
+    void OnPointerCancel() override
+    {
+        m_dragging = false;
+        if (m_release != nullptr)
+        {
+            m_release();
+        }
+    }
+
+private:
+    Press m_press;
+    Drag m_drag;
+    Release m_release;
+    bool m_dragging = false;
+};
+
 } // namespace ui

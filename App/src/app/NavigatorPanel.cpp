@@ -28,6 +28,20 @@ NavigatorPanel::NavigatorPanel()
             m_click(m_clickContext, IdAt(kFloatSlot));
         }
     });
+    // 缩略图是拖动：按下与移动都把内容坐标交给宿主去移动视图。
+    m_content.SetCallbacks(
+        [this](float x, float y) { return CenterViewAt(x, y); },
+        [this](float x, float y) { CenterViewAt(x, y); }, nullptr);
+}
+
+bool NavigatorPanel::CenterViewAt(float x, float y)
+{
+    if (m_center == nullptr)
+    {
+        return false;
+    }
+    m_center(m_centerContext, x, y);
+    return true;
 }
 
 gfx::Rect NavigatorPanel::FloatBounds(const gfx::Rect& canvas, float scale) const
@@ -335,7 +349,11 @@ void NavigatorPanel::BuildHits(const gfx::Rect& panel, float scale, const ui::Th
     m_floatButton.SetId(IdAt(kFloatSlot));
     m_floatButton.SetBounds(button);
     out.push_back({ button, IdAt(kFloatSlot), &m_floatButton });
-    out.push_back({ ContentRect(panel, scale), IdAt(kContentSlot) });
+    // 缩略图内容：按下即独占，拖动期间只改视角。
+    const gfx::Rect content = ContentRect(panel, scale);
+    m_content.SetId(IdAt(kContentSlot));
+    m_content.SetBounds(content);
+    out.push_back({ content, IdAt(kContentSlot), &m_content });
 }
 
 ui::WidgetId NavigatorPanel::HitContent(float x, float y, const ui::UiState&,

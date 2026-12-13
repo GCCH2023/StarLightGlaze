@@ -190,6 +190,7 @@ Application::Application()
     m_appUi.colorPanel->SetClickCallback(&Application::OnColorPanelClick, this);
     m_appUi.navigatorPanel->SetIdBase(app::widget::kNavigatorBase);
     m_appUi.navigatorPanel->SetClickCallback(&Application::OnNavigatorClick, this);
+    m_appUi.navigatorPanel->SetViewCallback(&Application::OnNavigatorCenter, this);
     m_appUi.layersPanel->SetIdBase(app::widget::kLayerBase);
     m_appUi.layersPanel->SetClickCallback(&Application::OnLayerPanelClick, this);
     m_appUi.historyPanel->SetIdBase(app::widget::kHistoryBase);

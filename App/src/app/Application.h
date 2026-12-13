@@ -400,6 +400,8 @@ private:
     void FloatNavigator();
     // 停靠形态"浮出"按钮的点按：控件只报 id，动作仍是这里。
     static void OnNavigatorClick(void* context, ui::WidgetId id);
+    // 缩略图上按下/拖动：内容坐标转成视野中心。
+    static void OnNavigatorCenter(void* context, float x, float y);
 
     void ApplyBrushSettings();
     // 半径是唯一事实来源：滑杆、键盘步进与 Ctrl+Alt 拖动都经这一处夹紧并反算滑杆位置。

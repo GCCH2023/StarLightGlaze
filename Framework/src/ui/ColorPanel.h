@@ -37,34 +37,6 @@ struct ColorPanelModel
     std::span<const gfx::Color> swatches;
 };
 
-// 圆形命中：只在半径以内算命中，内半径以内留给更上层的控件。
-// 自己接指针的控件骨架：按下即独占，移动与抬起只投给按下的那一个。
-// "改什么"仍由宿主回答，控件负责"这一下归谁"，因此滑轨、色轮这类
-// 会拖动的控件共用同一套手势，只在命中形状上不同。
-class PressableWidget : public Widget
-{
-public:
-    // 以下回调收到的都是面板内容坐标（滚动偏移已由框架补上）。
-    using Press = std::function<bool(float x, float y)>;
-    using Drag = std::function<void(float x, float y)>;
-    using Release = std::function<void()>;
-
-    void SetCallbacks(Press press, Drag drag, Release release);
-
-    bool Dragging() const noexcept { return m_dragging; }
-
-    bool OnPointerDown(const PointerInput& in) override;
-    bool OnPointerMove(const PointerInput& in) override;
-    void OnPointerUp(const PointerInput& in) override;
-    void OnPointerCancel() override;
-
-private:
-    Press m_press;
-    Drag m_drag;
-    Release m_release;
-    bool m_dragging = false;
-};
-
 // 色轮用它表达两种形状：外环（内半径以外的一条环带）与环孔（内半径为 0 的圆盘）。
 // 形状跟着控件走，命中表里只存指针，不必再为每种形状加一个分支。
 class CircleHitWidget : public PressableWidget
