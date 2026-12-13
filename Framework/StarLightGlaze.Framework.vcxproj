@@ -90,6 +90,8 @@
     <ClCompile Include="src\core\TaskSystem.cpp" />
     <ClCompile Include="src\core\Text.cpp" />
     <ClCompile Include="src\gfx\Device.cpp" />
+    <ClCompile Include="src\gfx\FontRasterizer.cpp" />
+    <ClCompile Include="src\gfx\GlyphAtlas.cpp" />
     <ClCompile Include="src\gfx\SwapChain.cpp" />
     <ClCompile Include="src\gfx\TextRenderer.cpp" />
     <ClCompile Include="src\gfx\Texture2D.cpp" />
@@ -153,6 +155,8 @@
     <ClInclude Include="src\core\TaskSystem.h" />
     <ClInclude Include="src\core\Text.h" />
     <ClInclude Include="src\gfx\Device.h" />
+    <ClInclude Include="src\gfx\FontRasterizer.h" />
+    <ClInclude Include="src\gfx\GlyphAtlas.h" />
     <ClInclude Include="src\gfx\IRenderer.h" />
     <ClInclude Include="src\gfx\ITextRenderer.h" />
     <ClInclude Include="src\gfx\SwapChain.h" />
