@@ -10,15 +10,19 @@ namespace ui
 
 bool UiHost::Initialize(gfx::NativeWindow window, uint32_t width, uint32_t height, float dpiScale)
 {
-    if (!m_d3d.Initialize(window, width, height))
+    if (!m_device.Initialize())
     {
         return false;
     }
-    if (!m_ui.Initialize(m_d3d.Device()))
+    if (!m_swapChain.Initialize(m_device, window, width, height))
     {
         return false;
     }
-    if (!m_text.Initialize(m_d3d.Device(), dpiScale))
+    if (!m_ui.Initialize(m_device.Handle()))
+    {
+        return false;
+    }
+    if (!m_text.Initialize(m_device.Handle(), dpiScale))
     {
         return false;
     }
@@ -30,7 +34,8 @@ void UiHost::Shutdown() noexcept
 {
     m_ui.Shutdown();
     m_text.Shutdown();
-    m_d3d.Shutdown();
+    m_swapChain.Shutdown();
+    m_device.Shutdown();
 }
 
 void UiHost::SetDpiScale(float scale)
@@ -42,7 +47,7 @@ void UiHost::SetDpiScale(float scale)
 bool UiHost::RenderFrame(const gfx::Rect& clientBounds, const gfx::Color& clearColor,
                          const FrameDraw& draw)
 {
-    if (!m_d3d.IsReady() || clientBounds.IsEmpty())
+    if (!m_swapChain.IsReady() || clientBounds.IsEmpty())
     {
         return false;
     }
@@ -50,15 +55,15 @@ bool UiHost::RenderFrame(const gfx::Rect& clientBounds, const gfx::Color& clearC
     const uint32_t width = static_cast<uint32_t>(clientBounds.Width());
     const uint32_t height = static_cast<uint32_t>(clientBounds.Height());
 
-    if (width != m_d3d.Width() || height != m_d3d.Height())
+    if (width != m_swapChain.Width() || height != m_swapChain.Height())
     {
-        if (!m_d3d.Resize(width, height))
+        if (!m_swapChain.Resize(width, height))
         {
             return false;
         }
     }
 
-    if (!m_d3d.BeginFrame(clearColor))
+    if (!m_swapChain.BeginFrame(clearColor))
     {
         return false;
     }
@@ -69,7 +74,7 @@ bool UiHost::RenderFrame(const gfx::Rect& clientBounds, const gfx::Color& clearC
         draw();
     }
     m_ui.EndFrame();
-    m_d3d.Present();
+    m_swapChain.Present();
     return true;
 }
 

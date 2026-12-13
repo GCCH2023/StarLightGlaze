@@ -926,7 +926,7 @@ void Application::OnNavigatorCenter(void* context, float x, float y)
 
 void Application::DrawCanvasView()
 {
-    if (m_canvasBounds.IsEmpty() || !m_uiHost.D3D().IsReady())
+    if (m_canvasBounds.IsEmpty() || !m_uiHost.Gpu().IsReady())
     {
         return;
     }

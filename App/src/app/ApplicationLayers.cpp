@@ -1027,7 +1027,7 @@ void Application::DiscardLayerTextures()
 void Application::ReloadLayerTiles(const app::LayerItem& layer)
 {
     m_layerTiles.erase(layer.id);
-    if (layer.group || layer.pixels == nullptr || !m_uiHost.D3D().IsReady())
+    if (layer.group || layer.pixels == nullptr || !m_uiHost.Gpu().IsReady())
     {
         return;
     }
@@ -1051,7 +1051,7 @@ void Application::ReloadLayerTiles(const app::LayerItem& layer)
                 continue;
             }
             auto texture = std::make_unique<gfx::Texture2D>();
-            if (!texture->Initialize(m_uiHost.D3D().Device(), static_cast<uint32_t>(right - left),
+            if (!texture->Initialize(m_uiHost.Gpu().Handle(), static_cast<uint32_t>(right - left),
                                      static_cast<uint32_t>(bottom - top)))
             {
                 SLG_LOG_ERROR("layer {} tile init failed: [{},{}]-[{},{}]", layer.id, left, top,
@@ -1059,7 +1059,7 @@ void Application::ReloadLayerTiles(const app::LayerItem& layer)
                 continue;
             }
             texture->UpdateOffsetPremultiplied(
-                m_uiHost.D3D().Context(), pixels.Pixels(), pixels.RowPitch(),
+                m_uiHost.Gpu().Context(), pixels.Pixels(), pixels.RowPitch(),
                 { 0.0f, 0.0f, static_cast<float>(right - left),
                   static_cast<float>(bottom - top) },
                 left, top);
@@ -1081,7 +1081,7 @@ void Application::RebuildLayerTiles()
     {
         return;
     }
-    if (!m_uiHost.D3D().IsReady())
+    if (!m_uiHost.Gpu().IsReady())
     {
         // 设备还没就绪时保留标记，等第一次真正绘制再重建。
         return;
@@ -1117,7 +1117,7 @@ void Application::RebuildLayerTiles()
 
 void Application::UpdateLayerTiles(const app::LayerItem& layer)
 {
-    if (layer.group || layer.pixels == nullptr || !m_uiHost.D3D().IsReady())
+    if (layer.group || layer.pixels == nullptr || !m_uiHost.Gpu().IsReady())
     {
         return;
     }
@@ -1165,7 +1165,7 @@ void Application::UpdateLayerTiles(const app::LayerItem& layer)
                 const int regionRight = std::min(right, tileRight);
                 const int regionBottom = std::min(bottom, tileBottom);
                 known->second->UpdateOffsetPremultiplied(
-                    m_uiHost.D3D().Context(), pixels.Pixels(), pixels.RowPitch(),
+                    m_uiHost.Gpu().Context(), pixels.Pixels(), pixels.RowPitch(),
                     { static_cast<float>(regionLeft - tileLeft),
                       static_cast<float>(regionTop - tileTop),
                       static_cast<float>(regionRight - tileLeft),
@@ -1181,7 +1181,7 @@ void Application::UpdateLayerTiles(const app::LayerItem& layer)
                 continue;
             }
             auto texture = std::make_unique<gfx::Texture2D>();
-            if (!texture->Initialize(m_uiHost.D3D().Device(), static_cast<uint32_t>(tileRight - tileLeft),
+            if (!texture->Initialize(m_uiHost.Gpu().Handle(), static_cast<uint32_t>(tileRight - tileLeft),
                                      static_cast<uint32_t>(tileBottom - tileTop)))
             {
                 SLG_LOG_ERROR("layer {} tile init failed: [{},{}]-[{},{}]", layer.id, tileLeft,
@@ -1189,7 +1189,7 @@ void Application::UpdateLayerTiles(const app::LayerItem& layer)
                 continue;
             }
             texture->UpdateOffsetPremultiplied(
-                m_uiHost.D3D().Context(), pixels.Pixels(), pixels.RowPitch(),
+                m_uiHost.Gpu().Context(), pixels.Pixels(), pixels.RowPitch(),
                 { 0.0f, 0.0f, static_cast<float>(tileRight - tileLeft),
                   static_cast<float>(tileBottom - tileTop) },
                 tileLeft, tileTop);
@@ -1438,7 +1438,7 @@ void Application::InvalidateComposite()
 
 gfx::Texture2D* Application::CompositeTexture()
 {
-    if (!m_uiHost.D3D().IsReady() || m_document.Width() <= 0 || m_document.Height() <= 0)
+    if (!m_uiHost.Gpu().IsReady() || m_document.Width() <= 0 || m_document.Height() <= 0)
     {
         return nullptr;
     }
@@ -1580,7 +1580,7 @@ gfx::Texture2D* Application::CompositeTexture()
     if (!m_compositeTexture->IsReady() || m_compositeTexture->Width() != width ||
         m_compositeTexture->Height() != height)
     {
-        if (!m_compositeTexture->Initialize(m_uiHost.D3D().Device(), width, height))
+        if (!m_compositeTexture->Initialize(m_uiHost.Gpu().Handle(), width, height))
         {
             SLG_LOG_ERROR("composite texture initialization failed: {}x{}", width, height);
             return nullptr;
@@ -1590,7 +1590,7 @@ gfx::Texture2D* Application::CompositeTexture()
     }
     if (!upload.IsEmpty() && !m_compositeImage.pixels.empty())
     {
-        m_compositeTexture->UpdatePremultiplied(m_uiHost.D3D().Context(),
+        m_compositeTexture->UpdatePremultiplied(m_uiHost.Gpu().Context(),
                                                 m_compositeImage.pixels.data(), width * 4,
                                                 upload);
     }
@@ -1599,7 +1599,7 @@ gfx::Texture2D* Application::CompositeTexture()
 
 bool Application::RefreshLayerThumbnails()
 {
-    if (!m_uiHost.D3D().IsReady())
+    if (!m_uiHost.Gpu().IsReady())
     {
         return false;
     }
@@ -1672,7 +1672,7 @@ bool Application::RefreshLayerThumbnails()
 
 bool Application::UpdateLayerThumbnail(const app::LayerItem& layer, const gfx::Rect& dirty)
 {
-    if (layer.pixels == nullptr || !m_uiHost.D3D().IsReady())
+    if (layer.pixels == nullptr || !m_uiHost.Gpu().IsReady())
     {
         return false;
     }
@@ -1685,7 +1685,7 @@ bool Application::UpdateLayerThumbnail(const app::LayerItem& layer, const gfx::R
     const uint32_t extent = static_cast<uint32_t>(kThumbnailExtent);
     if (!slot->IsReady() || slot->Width() != extent || slot->Height() != extent)
     {
-        if (!slot->Initialize(m_uiHost.D3D().Device(), extent, extent))
+        if (!slot->Initialize(m_uiHost.Gpu().Handle(), extent, extent))
         {
             SLG_LOG_ERROR("layer {} thumbnail texture failed", layer.id);
             return false;
@@ -1710,7 +1710,7 @@ bool Application::UpdateLayerThumbnail(const app::LayerItem& layer, const gfx::R
         cache.sourceWidth = layer.pixels->Width();
         cache.sourceHeight = layer.pixels->Height();
         m_lastThumbnailCellCount = kThumbnailExtent * kThumbnailExtent;
-        slot->Update(m_uiHost.D3D().Context(), cache.pixels.data(), extent * 4,
+        slot->Update(m_uiHost.Gpu().Context(), cache.pixels.data(), extent * 4,
                      { 0.0f, 0.0f, static_cast<float>(extent),
                        static_cast<float>(extent) });
         return true;
@@ -1725,7 +1725,7 @@ bool Application::UpdateLayerThumbnail(const app::LayerItem& layer, const gfx::R
     // dirty 只落在缩略图的留边上时没有格子需要重算，版本号照记，省掉一次全量上传。
     if (!updated.IsEmpty())
     {
-        slot->Update(m_uiHost.D3D().Context(), cache.pixels.data(), extent * 4, updated);
+        slot->Update(m_uiHost.Gpu().Context(), cache.pixels.data(), extent * 4, updated);
     }
     return true;
 }

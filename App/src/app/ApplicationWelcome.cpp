@@ -141,7 +141,7 @@ int Application::WelcomeHoverAt(int x, int y) const
 
 void Application::DrawWelcomeScreen()
 {
-    if (!m_uiHost.D3D().IsReady())
+    if (!m_uiHost.Gpu().IsReady())
     {
         return;
     }

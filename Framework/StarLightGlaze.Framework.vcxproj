@@ -89,7 +89,8 @@
     <ClCompile Include="src\core\platform\win32\Process.cpp" />
     <ClCompile Include="src\core\TaskSystem.cpp" />
     <ClCompile Include="src\core\Text.cpp" />
-    <ClCompile Include="src\gfx\D3DContext.cpp" />
+    <ClCompile Include="src\gfx\Device.cpp" />
+    <ClCompile Include="src\gfx\SwapChain.cpp" />
     <ClCompile Include="src\gfx\TextRenderer.cpp" />
     <ClCompile Include="src\gfx\Texture2D.cpp" />
     <ClCompile Include="src\gfx\UiRenderer.cpp" />
@@ -151,7 +152,8 @@
     <ClInclude Include="src\core\Process.h" />
     <ClInclude Include="src\core\TaskSystem.h" />
     <ClInclude Include="src\core\Text.h" />
-    <ClInclude Include="src\gfx\D3DContext.h" />
+    <ClInclude Include="src\gfx\Device.h" />
+    <ClInclude Include="src\gfx\SwapChain.h" />
     <ClInclude Include="src\gfx\TextRenderer.h" />
     <ClInclude Include="src\gfx\Texture2D.h" />
     <ClInclude Include="src\gfx\Types.h" />
