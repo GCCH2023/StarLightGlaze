@@ -18,6 +18,32 @@ namespace
 constexpr float kDragThreshold = 4.0f;
 }
 
+NavigatorPanel::NavigatorPanel()
+{
+    // 点击语义归控件：这里只在抬手时把"点了浮出"转告宿主。
+    m_floatButton.SetClick([this]()
+    {
+        if (m_click != nullptr && IdAt(kFloatSlot) != ui::kNoWidget)
+        {
+            m_click(m_clickContext, IdAt(kFloatSlot));
+        }
+    });
+    // 缩略图是拖动：按下与移动都把内容坐标交给宿主去移动视图。
+    m_content.SetCallbacks(
+        [this](float x, float y) { return CenterViewAt(x, y); },
+        [this](float x, float y) { CenterViewAt(x, y); }, nullptr);
+}
+
+bool NavigatorPanel::CenterViewAt(float x, float y)
+{
+    if (m_center == nullptr)
+    {
+        return false;
+    }
+    m_center(m_centerContext, x, y);
+    return true;
+}
+
 gfx::Rect NavigatorPanel::FloatBounds(const gfx::Rect& canvas, float scale) const
 {
     const float margin = kMargin * scale;
@@ -319,8 +345,15 @@ void NavigatorPanel::BuildHits(const gfx::Rect& panel, float scale, const ui::Th
     {
         return;
     }
-    out.push_back({ FloatButton(panel, scale), IdAt(kFloatSlot) });
-    out.push_back({ ContentRect(panel, scale), IdAt(kContentSlot) });
+    const gfx::Rect button = FloatButton(panel, scale);
+    m_floatButton.SetId(IdAt(kFloatSlot));
+    m_floatButton.SetBounds(button);
+    out.push_back({ button, IdAt(kFloatSlot), &m_floatButton });
+    // 缩略图内容：按下即独占，拖动期间只改视角。
+    const gfx::Rect content = ContentRect(panel, scale);
+    m_content.SetId(IdAt(kContentSlot));
+    m_content.SetBounds(content);
+    out.push_back({ content, IdAt(kContentSlot), &m_content });
 }
 
 ui::WidgetId NavigatorPanel::HitContent(float x, float y, const ui::UiState&,

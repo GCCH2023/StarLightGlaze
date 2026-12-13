@@ -6,6 +6,7 @@
 #include "ui/Widgets.h"
 
 #include <array>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -14,6 +15,8 @@ namespace ui
 
 // 颜色面板的滑轨数量：色相、饱和度、明度、不透明度。
 inline constexpr int kColorBarCount = 4;
+// 三个视图开关：色轮、滑轨、色板。
+inline constexpr int kColorViewCount = 3;
 
 // 面板里有哪些视图。三个开关是并列的布尔量，参数一多就容易把顺序写错，
 // 所以打包成一个结构体按名字赋值。
@@ -34,13 +37,42 @@ struct ColorPanelModel
     std::span<const gfx::Color> swatches;
 };
 
+// 色轮用它表达两种形状：外环（内半径以外的一条环带）与环孔（内半径为 0 的圆盘）。
+// 形状跟着控件走，命中表里只存指针，不必再为每种形状加一个分支。
+class CircleHitWidget : public PressableWidget
+{
+public:
+    CircleHitWidget() = default;
+
+    // outer 为外半径，inner 为挖空的内半径（含边界不算命中）。
+    CircleHitWidget& SetRadii(float outer, float inner = 0.0f) noexcept;
+
+    // 纯几何判定：几何之外不看别的状态，命中协议与"这里有没有东西"共用一份。
+    bool Contains(float x, float y) const noexcept;
+    bool HitTest(float x, float y, const UiState& state) const noexcept override
+    {
+        return Enabled() && Contains(x, y);
+    }
+
+private:
+    float m_outer = 0.0f;
+    float m_inner = 0.0f;
+};
+
+// 一条颜色滑轨：整行都算命中，矩形走默认实现，形状上不需要再写东西。
+class ColorBarHit final : public PressableWidget
+{
+public:
+    ColorBarHit() = default;
+};
+
 // 颜色面板的几何：视图开关固定在标题栏，中间的视图区可滚动。
 // 视图区各行的坐标是未滚动的绝对坐标，绘制与命中时再减去滚动偏移。
 struct ColorPanelLayout
 {
     gfx::Rect header;
     // 视图开关（固定）：排在标题栏右侧，每个按钮控制一个视图是否出现。
-    std::array<gfx::Rect, 3> viewButtons{};
+    std::array<gfx::Rect, kColorViewCount> viewButtons{};
     // 可滚动视图区与滚动条轨道；为空表示面板过矮，不绘制也不命中内容。
     gfx::Rect viewport;
     gfx::Rect track;
@@ -108,7 +140,11 @@ public:
     using ColorEdit = void (*)(void* context, float hue, float saturation, float value,
                                float alpha);
 
-    ColorPanel() = default;
+    // 面板内的点击：视图开关与色板格子共用一条出口，面板只转告是哪一个，
+    // 点下去该做什么由宿主决定。
+    using Click = WidgetClick;
+
+    ColorPanel();
 
     // 段基址与色板 id 由宿主给。未分配（kNoWidget）时照画，但一律不登记命中。
     void SetIds(const ColorPanelIds& ids) noexcept;
@@ -117,6 +153,7 @@ public:
     void SetViews(const ColorViews& views) noexcept;
     void SetModel(const ColorPanelModel& model) noexcept;
     void SetEditCallback(ColorEdit callback, void* context) noexcept;
+    void SetClickCallback(Click callback, void* context) noexcept;
 
     PanelFrame Measure(const gfx::Rect& panel, float scale, const Theme& theme) const override;
     void BuildHits(const gfx::Rect& panel, float scale, const Theme& theme,
@@ -124,16 +161,12 @@ public:
     void Draw(const PanelPaint& paint) const override;
     WidgetId HitContent(float x, float y, const UiState& state, const PanelFrame& frame,
                         const std::vector<PanelHit>& hits) const override;
+    // 键盘激活：视图开关、色板格子与"加入当前色"都只回答 id 是否属于自己。
+    bool Activate(WidgetId id) override;
 
     // 指针是否落在色轮的饱和度/明度方框上（会考虑滚动偏移）。
     // 宿主用它在悬停时切换成取色光标，与"这里点下去就是取色"的语义对齐。
     bool IsOverWheelSquare(float x, float y) const;
-
-    // 色轮拖动：按下按分区认领，之后只改自己负责的那一组分量。
-    bool OnPointerDown(const PointerInput& in) override;
-    bool OnPointerMove(const PointerInput& in) override;
-    void OnPointerUp(const PointerInput& in) override;
-    void OnPointerCancel() override;
 
 private:
     // 色轮块内的分区：环带改色相，环孔（含方框外那一圈）改饱和度与明度。
@@ -154,19 +187,22 @@ private:
     // 标题栏上的三个视图按钮不随内容滚动：命中判定要与滚动内容分开处理。
     bool IsFixedItem(WidgetId id) const noexcept;
 
-    WheelPart HitWheelPart(float x, float y) const;
+    // 按下由色轮控件接手：记录起点快照并立即生效一次。
+    bool BeginWheelDrag(WheelPart part, float x, float y);
     // 按内容坐标改值并转告宿主；返回画面是否需要重绘。
-    bool ApplyWheelPoint(const PointerInput& in);
-    // 命中的滑轨下标（0 色相 / 1 饱和度 / 2 明度 / 3 不透明度）；不在滑轨上返回 -1。
-    int HitBarPart(float x, float y) const;
-    // 按内容坐标改被拖的那一条，其余分量保持按下瞬间的值。
-    bool ApplyBarPoint(const PointerInput& in);
+    bool ApplyWheelAt(float x, float y);
+    // 按下由滑轨控件接手：记下是哪一条，其余分量保持按下瞬间的值。
+    bool BeginBarDrag(int index, float x, float y);
+    // 按内容坐标改被拖的那一条。
+    bool ApplyBarAt(float x, float y);
 
     ColorPanelIds m_ids;
     ColorViews m_views;
     ColorPanelModel m_model;
     ColorEdit m_edit = nullptr;
     void* m_editContext = nullptr;
+    Click m_click = nullptr;
+    void* m_clickContext = nullptr;
     WheelPart m_wheelDrag = WheelPart::None;
     // 正在拖的滑轨下标；与色轮互斥，两者不会同时为活动状态。
     int m_barDrag = -1;
@@ -177,6 +213,17 @@ private:
     // 最近一次量出来的布局。命中判定要知道环内缘半径，但 HitContent 拿不到
     // scale；BuildHits / Measure 每次布局都会刷新它，命中与拖动紧随其后。
     mutable ColorPanelLayout m_layout;
+    // 色轮的两块常驻命中控件：外环是环带，环孔整块归方框。
+    // 布局时只更新几何与半径；命中形状与按下后的拖动会话都归它们自己。
+    mutable CircleHitWidget m_wheelRing;
+    mutable CircleHitWidget m_wheelSquare;
+    // 四条滑轨同理：整行命中，拖动会话留在各自的控件上。
+    mutable std::array<ColorBarHit, kColorBarCount> m_bars;
+    // 视图开关与色板格子的点击控件：几何每次布局刷新，点击语义留在控件自己身上。
+    mutable std::array<ClickWidget, kColorViewCount> m_viewButtons;
+    mutable std::array<ClickWidget, kPaletteCapacity> m_paletteCells;
+    // 末尾"加入当前色"那一格单独一个控件：它是动作，不是格子。
+    mutable ClickWidget m_paletteAddCell;
 };
 
 } // namespace ui

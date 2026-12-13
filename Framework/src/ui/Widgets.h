@@ -7,9 +7,6 @@ namespace ui
 
 using WidgetId = uint32_t;
 constexpr WidgetId kNoWidget = 0;
-// 画布内容不是控件，但要在同一套命中流程里占据"最底层"的槽位；
-// 取值远离应用控件 id，避免与常规控件混淆。
-constexpr WidgetId kCanvasWidget = 0xFFFFFFFEu;
 
 // 指针悬停时的系统光标形态。与窗口平台解耦，控件只回答"这里该是什么光标"。
 enum class CursorKind

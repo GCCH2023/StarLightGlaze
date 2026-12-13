@@ -39,6 +39,8 @@ Application::Application()
 {
     // 框架成为窗口委托：系统事件先进 UiHost，业务处理与生命周期再转回来。
     m_uiHost.SetApp(*this);
+    // 浮层栈交给框架：指针按"浮层 → 命中控件 → 应用"的层序分发。
+    m_uiHost.SetPopupStack(&m_appUi.popups);
     m_uiHost.SetCallbacks({
         [this](ui::WidgetId id) { ActivateWidget(id); },
         [this](ui::WidgetId id) { UpdateTooltip(id); },
@@ -53,11 +55,11 @@ Application::Application()
         [this](float x, float y, const ui::UiState& state) -> ui::WidgetId
         {
             // 行内重命名与文档标签页盖在根控件树之上，命中顺序与过去一致。
-            if (m_appUi.renameEdit.HitTest(x, y, state) != ui::kNoWidget)
+            if (m_appUi.renameEdit.HitTest(x, y, state))
             {
                 return app::widget::kInlineRename;
             }
-            return m_appUi.documentTabs.HitTest(x, y, state);
+            return m_appUi.documentTabs.HitAt(x, y);
         },
     });
     // 布局宿主只改模型；几何重建、工作区落盘与业务副作用由这里接。
@@ -180,12 +182,19 @@ Application::Application()
                       app::widget::kNavigatorBase + NavigatorPanel::kFloatSlot,
                   "导航器的浮出槽位与 id 表不一致");
     m_appUi.colorChipPanel->SetIdBase(app::widget::kColorBase);
+    m_appUi.colorChipPanel->SetClickCallback(&Application::OnColorChipClick, this);
     // 颜色面板要三段 id：自己那段、色板格子那段、“加入当前色”那一格。
     m_appUi.colorPanel->SetIds({ app::widget::kColorPanelBase, app::widget::kPaletteBase,
                            app::widget::kPaletteAdd });
+    // 视图开关与色板格子只报"点了哪一个"，动作仍是下面这些老逻辑。
+    m_appUi.colorPanel->SetClickCallback(&Application::OnColorPanelClick, this);
     m_appUi.navigatorPanel->SetIdBase(app::widget::kNavigatorBase);
+    m_appUi.navigatorPanel->SetClickCallback(&Application::OnNavigatorClick, this);
+    m_appUi.navigatorPanel->SetViewCallback(&Application::OnNavigatorCenter, this);
     m_appUi.layersPanel->SetIdBase(app::widget::kLayerBase);
+    m_appUi.layersPanel->SetClickCallback(&Application::OnLayerPanelClick, this);
     m_appUi.historyPanel->SetIdBase(app::widget::kHistoryBase);
+    m_appUi.historyPanel->SetClickCallback(&Application::OnHistoryPanelClick, this);
     m_appUi.layersPanel->List().ConfigureInteraction({
         [this](uint32_t rowId)
         {
@@ -293,12 +302,15 @@ Application::Application()
         [this]() { Invalidate(); },
     });
     m_appUi.statusBarPanel->SetIdBase(app::widget::kStatusBase);
+    m_appUi.statusBarPanel->SetClickCallback(&Application::OnStatusBarClick, this);
     m_appUi.toolPanel->SetIdBase(app::widget::kToolBase);
+    m_appUi.toolPanel->SetClickCallback(&Application::OnToolPanelClick, this);
     // 属性面板只认行描述里的 id；它自己独占的只有滚动条那一个槽位。
     static_assert(app::widget::kPropertiesScroll ==
                       app::widget::kPropertiesBase + ui::PropertiesPanel::kScrollSlot,
                   "属性面板的滚动条槽位与 id 表不一致");
     m_appUi.propertiesPanel->SetIdBase(app::widget::kPropertiesBase);
+    m_appUi.propertiesPanel->SetClickCallback(&Application::OnPropertiesPanelClick, this);
     // 启动为空白工作区：不预建文档会话，首个文档在新建/打开时才加入标签栏。
     // 仍保留一份无标签的暂存 Document，保证空状态下各编辑路径有合法对象可引用。
     m_document.SetName(app::kUntitledDocumentName);
@@ -1071,6 +1083,19 @@ bool Application::Redo()
     return m_historyCtrl.Redo();
 }
 
+void Application::OnHistoryPanelClick(void* context, ui::WidgetId id)
+{
+    auto* self = static_cast<Application*>(context);
+    if (id == app::widget::kHistoryUndo)
+    {
+        self->Undo();
+    }
+    else if (id == app::widget::kHistoryRedo)
+    {
+        self->Redo();
+    }
+}
+
 ui::AreaKey Application::ResolveActionArea(ui::AreaKey context) const
 {
     if (context != area::kRoot)
@@ -1176,6 +1201,117 @@ void Application::ResetLayout()
     SLG_LOG_INFO("layout reset to defaults");
 }
 
+void Application::OnPropertiesPanelClick(void* context, ui::WidgetId id)
+{
+    auto* self = static_cast<Application*>(context);
+    // 分节标题：只切换折叠状态，不改任何参数。
+    if (id == app::widget::kSectionBrush || id == app::widget::kSectionLayer ||
+        id == app::widget::kSectionText || id == app::widget::kSectionGradient ||
+        id == app::widget::kSectionShape)
+    {
+        bool* expanded = &self->m_state.brushSectionExpanded;
+        const char* section = "brush";
+        switch (id)
+        {
+        case app::widget::kSectionLayer:
+            expanded = &self->m_state.layerSectionExpanded;
+            section = "layer";
+            break;
+        case app::widget::kSectionText:
+            expanded = &self->m_state.textSectionExpanded;
+            section = "text";
+            break;
+        case app::widget::kSectionGradient:
+            expanded = &self->m_state.gradientSectionExpanded;
+            section = "gradient";
+            break;
+        case app::widget::kSectionShape:
+            expanded = &self->m_state.shapeSectionExpanded;
+            section = "shape";
+            break;
+        default:
+            break;
+        }
+        *expanded = !*expanded;
+        SLG_LOG_INFO("section {} {}", section, *expanded ? "expanded" : "collapsed");
+        self->BuildLayout();
+        self->Invalidate();
+        return;
+    }
+    if (id == app::widget::kCheckGrid)
+    {
+        self->ToggleGrid();
+        return;
+    }
+    if (id == app::widget::kShapeColorRow)
+    {
+        self->ApplyShapeColor();
+        return;
+    }
+    // 文字分节的三行：字体循环、对齐循环、粗斜体开关。
+    if (id == app::widget::kTextFontRow || id == app::widget::kTextAlignRow ||
+        id == app::widget::kCheckTextBold || id == app::widget::kCheckTextItalic)
+    {
+        if (id == app::widget::kTextFontRow)
+        {
+            const int count = static_cast<int>(std::size(app::kTextFonts));
+            int index = 0;
+            for (int i = 0; i < count; ++i)
+            {
+                if (self->m_state.textFamily == app::kTextFonts[i])
+                {
+                    index = i;
+                    break;
+                }
+            }
+            self->m_state.textFamily = app::kTextFonts[(index + 1) % count];
+            SLG_LOG_INFO("text font: {}", core::ToUtf8(self->m_state.textFamily));
+        }
+        else if (id == app::widget::kTextAlignRow)
+        {
+            self->m_state.textAlign = (std::clamp(self->m_state.textAlign, 0, 2) + 1) % 3;
+        }
+        else if (id == app::widget::kCheckTextBold)
+        {
+            self->m_state.textBold = !self->m_state.textBold;
+        }
+        else
+        {
+            self->m_state.textItalic = !self->m_state.textItalic;
+        }
+        self->ApplyTextToolSettingsToEdit();
+        self->Invalidate();
+        return;
+    }
+    if (id == app::widget::kCheckGradientRadial)
+    {
+        self->m_state.gradientRadial = !self->m_state.gradientRadial;
+        SLG_LOG_INFO("gradient radial: {}", self->m_state.gradientRadial);
+        self->Invalidate();
+        return;
+    }
+    if (id == app::widget::kComboBlend)
+    {
+        if (self->m_appUi.blendCombo.IsOpen())
+        {
+            self->CloseCombo();
+        }
+        else
+        {
+            self->OpenCombo();
+        }
+    }
+}
+
+void Application::OnToolPanelClick(void* context, ui::WidgetId id)
+{
+    auto* self = static_cast<Application*>(context);
+    if (id >= app::widget::kToolBase && id < app::widget::kToolBase + app::kToolCount)
+    {
+        self->SelectTool(static_cast<int>(id - app::widget::kToolBase));
+    }
+}
+
 void Application::ActivateWidget(ui::WidgetId id)
 {
     ActivateWidget(id, m_windowHost->Modifiers());
@@ -1183,97 +1319,21 @@ void Application::ActivateWidget(ui::WidgetId id)
 
 void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifiers)
 {
-    // 简单动作集中成表：id → 动作，新增同类按钮只需追加一条，不再补 else-if。
-    const auto runTableAction = [this](ui::WidgetId widgetId) -> bool
+    // 点击型控件自己回答键盘激活：Enter/空格与指针点按走同一段逻辑。
+    // 面板内容控件随命中表走、不进控件注册表，所以还要逐个问面板"这一下归你吗"。
+    for (ui::Area* area : m_appUi.panelAreas)
     {
-        enum class Action
+        ui::PanelWidget* panel = area != nullptr ? area->EditablePanel() : nullptr;
+        if (panel != nullptr && panel->Activate(id))
         {
-            Undo,
-            Redo,
-            NewLayerGroup,
-            NewLayer,
-            NewVectorLayer,
-            DeleteLayer,
-            ToggleClipMask,
-            FloatNavigator,
-            ToggleGrid,
-            ApplyShapeColor,
-            SwapColors,
-            AddPaletteColor,
-            CancelProcessing,
-        };
-        struct Entry
-        {
-            ui::WidgetId id;
-            Action action;
-        };
-        static constexpr Entry kEntries[] = {
-            { app::widget::kHistoryUndo, Action::Undo },
-            { app::widget::kHistoryRedo, Action::Redo },
-            { app::widget::kLayerGroup, Action::NewLayerGroup },
-            { app::widget::kLayerAdd, Action::NewLayer },
-            { app::widget::kLayerNewVector, Action::NewVectorLayer },
-            { app::widget::kLayerRemove, Action::DeleteLayer },
-            { app::widget::kLayerClipMask, Action::ToggleClipMask },
-            { app::widget::kNavigatorFloat, Action::FloatNavigator },
-            { app::widget::kCheckGrid, Action::ToggleGrid },
-            { app::widget::kShapeColorRow, Action::ApplyShapeColor },
-            { app::widget::kColorSwap, Action::SwapColors },
-            { app::widget::kPaletteAdd, Action::AddPaletteColor },
-            { app::widget::kProcessingCancel, Action::CancelProcessing },
-        };
-        for (const Entry& entry : kEntries)
-        {
-            if (entry.id != widgetId)
-            {
-                continue;
-            }
-            switch (entry.action)
-            {
-            case Action::Undo:
-                Undo();
-                break;
-            case Action::Redo:
-                Redo();
-                break;
-            case Action::NewLayerGroup:
-                CreateLayerGroup();
-                break;
-            case Action::NewLayer:
-                AddLayer();
-                break;
-            case Action::NewVectorLayer:
-                AddVectorLayer();
-                break;
-            case Action::DeleteLayer:
-                RemoveActiveLayer();
-                break;
-            case Action::ToggleClipMask:
-                ToggleClipMask();
-                break;
-            case Action::FloatNavigator:
-                FloatNavigator();
-                break;
-            case Action::ToggleGrid:
-                ToggleGrid();
-                break;
-            case Action::ApplyShapeColor:
-                ApplyShapeColor();
-                break;
-            case Action::SwapColors:
-                SwapColors();
-                break;
-            case Action::AddPaletteColor:
-                AddPaletteColor();
-                break;
-            case Action::CancelProcessing:
-                CancelProcessingTask();
-                break;
-            }
-            return true;
+            return;
         }
-        return false;
-    };
+    }
+    if (ui::Widget* widget = m_uiHost.Widgets().FindWidget(id);
+        widget != nullptr && widget->Activate())
+    {
+        return;
+    }
 
     if (const int index = m_appUi.documentTabs.TabIndex(id); index >= 0)
     {
@@ -1285,12 +1345,8 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
         RequestCloseDocument(index);
         return;
     }
-    if (id >= app::widget::kToolBase && id < app::widget::kToolBase + app::kToolCount)
-    {
-        SelectTool(static_cast<int>(id - app::widget::kToolBase));
-    }
-    else if (id >= app::widget::kToolbarBase && !m_appUi.toolbarItems.empty() &&
-             id < app::widget::kToolbarBase + m_appUi.toolbarItems.size())
+    if (id >= app::widget::kToolbarBase && !m_appUi.toolbarItems.empty() &&
+        id < app::widget::kToolbarBase + m_appUi.toolbarItems.size())
     {
         const ui::ToolbarItem& item = m_appUi.toolbarItems[id - app::widget::kToolbarBase];
         if (!item.separator && item.enabled)
@@ -1334,10 +1390,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
         JumpToHistory(step);
         return;
     }
-    else if (runTableAction(id))
-    {
-        return;
-    }
     else if (id == ui::kWindowMinimize)
     {
         m_windowHost->Minimize();
@@ -1351,119 +1403,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
     else if (id == ui::kWindowClose)
     {
         m_windowHost->Close();
-        return;
-    }
-    else if (id == app::widget::kSectionBrush || id == app::widget::kSectionLayer ||
-             id == app::widget::kSectionText || id == app::widget::kSectionGradient ||
-             id == app::widget::kSectionShape)
-    {
-        bool* expanded = &m_state.brushSectionExpanded;
-        const char* section = "brush";
-        switch (id)
-        {
-        case app::widget::kSectionLayer:
-            expanded = &m_state.layerSectionExpanded;
-            section = "layer";
-            break;
-        case app::widget::kSectionText:
-            expanded = &m_state.textSectionExpanded;
-            section = "text";
-            break;
-        case app::widget::kSectionGradient:
-            expanded = &m_state.gradientSectionExpanded;
-            section = "gradient";
-            break;
-        case app::widget::kSectionShape:
-            expanded = &m_state.shapeSectionExpanded;
-            section = "shape";
-            break;
-        default:
-            break;
-        }
-        *expanded = !*expanded;
-        SLG_LOG_INFO("section {} {}", section, *expanded ? "expanded" : "collapsed");
-        BuildLayout();
-        Invalidate();
-        return;
-    }
-    else if (id == app::widget::kTextFontRow || id == app::widget::kTextAlignRow ||
-             id == app::widget::kCheckTextBold || id == app::widget::kCheckTextItalic)
-    {
-        if (id == app::widget::kTextFontRow)
-        {
-            const int count = static_cast<int>(std::size(app::kTextFonts));
-            int index = 0;
-            for (int i = 0; i < count; ++i)
-            {
-                if (m_state.textFamily == app::kTextFonts[i])
-                {
-                    index = i;
-                    break;
-                }
-            }
-            m_state.textFamily = app::kTextFonts[(index + 1) % count];
-            SLG_LOG_INFO("text font: {}", core::ToUtf8(m_state.textFamily));
-        }
-        else if (id == app::widget::kTextAlignRow)
-        {
-            m_state.textAlign = (std::clamp(m_state.textAlign, 0, 2) + 1) % 3;
-        }
-        else if (id == app::widget::kCheckTextBold)
-        {
-            m_state.textBold = !m_state.textBold;
-        }
-        else
-        {
-            m_state.textItalic = !m_state.textItalic;
-        }
-        ApplyTextToolSettingsToEdit();
-        Invalidate();
-        return;
-    }
-    else if (id == app::widget::kCheckGradientRadial)
-    {
-        m_state.gradientRadial = !m_state.gradientRadial;
-        SLG_LOG_INFO("gradient radial: {}", m_state.gradientRadial);
-        Invalidate();
-        return;
-    }
-    else if (id == app::widget::kComboBlend)
-    {
-        if (m_appUi.blendCombo.IsOpen())
-        {
-            CloseCombo();
-        }
-        else
-        {
-            OpenCombo();
-        }
-        return;
-    }
-    else if (id == app::widget::kColorViewWheel || id == app::widget::kColorViewHsv ||
-             id == app::widget::kColorViewPalette)
-    {
-        ToggleColorView(id);
-        return;
-    }
-    else if (id == app::widget::kColorSwatch || id == app::widget::kColorSecondary)
-    {
-        const bool secondary = id == app::widget::kColorSecondary;
-        if (m_appUi.colorPicker.IsOpen())
-        {
-            CloseColorPicker();
-        }
-        else
-        {
-            m_state.secondaryColorTarget = secondary;
-            m_appUi.colorPickAnchor = id;
-            OpenColorPicker();
-        }
-        return;
-    }
-    else if (id >= app::widget::kPaletteBase &&
-             id < app::widget::kPaletteBase + static_cast<ui::WidgetId>(ui::kPaletteCapacity))
-    {
-        ApplyPaletteColor(static_cast<int>(id - app::widget::kPaletteBase));
         return;
     }
     Invalidate();
@@ -1658,6 +1597,50 @@ ui::ColorViews Application::CurrentColorViews() const
 {
     return { m_state.colorViewWheel, m_state.colorViewHsv, m_state.colorViewPalette,
              static_cast<int>(m_state.swatches.size()) };
+}
+
+void Application::OnColorChipClick(void* context, ui::WidgetId id)
+{
+    auto* self = static_cast<Application*>(context);
+    if (id == app::widget::kColorSwap)
+    {
+        self->SwapColors();
+        return;
+    }
+    // 前景/背景色块：再点一次同一个色块就把取色器收起来。
+    if (id == app::widget::kColorSwatch || id == app::widget::kColorSecondary)
+    {
+        if (self->m_appUi.colorPicker.IsOpen())
+        {
+            self->CloseColorPicker();
+        }
+        else
+        {
+            self->m_state.secondaryColorTarget = id == app::widget::kColorSecondary;
+            self->m_appUi.colorPickAnchor = id;
+            self->OpenColorPicker();
+        }
+    }
+}
+
+void Application::OnColorPanelClick(void* context, ui::WidgetId id)
+{    auto* self = static_cast<Application*>(context);
+    if (id == app::widget::kColorViewWheel || id == app::widget::kColorViewHsv ||
+        id == app::widget::kColorViewPalette)
+    {
+        self->ToggleColorView(id);
+        return;
+    }
+    if (id >= app::widget::kPaletteBase &&
+        id < app::widget::kPaletteBase + static_cast<ui::WidgetId>(ui::kPaletteCapacity))
+    {
+        self->ApplyPaletteColor(static_cast<int>(id - app::widget::kPaletteBase));
+        return;
+    }
+    if (id == app::widget::kPaletteAdd)
+    {
+        self->AddPaletteColor();
+    }
 }
 
 void Application::ToggleColorView(ui::WidgetId id)

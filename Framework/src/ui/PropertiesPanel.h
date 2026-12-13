@@ -131,34 +131,46 @@ public:
     PropertyLayout MeasureRows(const gfx::Rect& panel, float scale, const Theme& theme) const;
     // 宿主接上滑杆回调；面板不解释 id 的含义，只按几何换算成 [0,1] 交出去。
     void SetSliderCallbacks(SliderCallbacks callbacks) noexcept { m_sliderCallbacks = callbacks; }
+    // 行与分节标题的点按：面板只报 id，点下去做什么由宿主决定。
+    void SetClickCallback(WidgetClick callback, void* context) noexcept
+    {
+        m_click = callback;
+        m_clickContext = context;
+    }
 
     PanelFrame Measure(const gfx::Rect& panel, float scale, const Theme& theme) const override;
     void BuildHits(const gfx::Rect& panel, float scale, const Theme& theme,
                    std::vector<PanelHit>& out) const override;
     void Draw(const PanelPaint& paint) const override;
 
-    // 滑杆的拖动由面板自己持有：按下哪一行就改哪一行，抬起或取消结束。
-    // 按下时按 BuildHits 那一份命中表判定，不另算几何。
-    bool OnPointerDown(const PointerInput& in) override;
-    bool OnPointerMove(const PointerInput& in) override;
-    void OnPointerUp(const PointerInput& in) override;
-    void OnPointerCancel() override;
-    WidgetId DraggingSlider() const noexcept { return m_dragSlider; }
+    // 滑杆的拖动会话归控件：按下哪一行就改哪一行，抬起或取消结束；
+    // 面板只负责把指针横坐标换算成 [0,1] 交给宿主。
+    // 键盘激活：滑杆以外的行与分节标题自己回答是否属于自己。
+    bool Activate(WidgetId id) override;
 
 private:
+    // 滑杆按下：记下这一条与它的轨道，随即生效一次。
+    // 拖动状态由控件会话驱动，与 BuildHits 同属"布局器看到的只读面"，所以是 const。
+    bool BeginSliderAt(size_t index, float x, float y) const;
     // 按指针横坐标更新被拖的那一条，返回值是否变化。
-    bool ApplySliderPoint(float x);
-    void FinishSlider(bool cancelled);
+    bool ApplySliderPoint(float x) const;
+    void FinishSlider(bool cancelled) const;
 
     PropertyDocument m_document;
-    // 指针会话：命中表与缩放在 BuildHits 时存一份，按下时直接比，不再量几何。
-    mutable std::vector<PanelHit> m_sliderHits;
+    // 每行滑杆一个拖动控件；m_sliderIds 记住控件对应的 id。
+    mutable std::vector<PressableWidget> m_sliderWidgets;
+    mutable std::vector<WidgetId> m_sliderIds;
+    // 滑杆以外的命中项各自一个点击控件；m_clickIds 记住每个控件对应的 id。
+    mutable std::vector<ClickWidget> m_clickWidgets;
+    mutable std::vector<WidgetId> m_clickIds;
     mutable float m_scale = 1.0f;
     SliderCallbacks m_sliderCallbacks;
-    WidgetId m_dragSlider = kNoWidget;
+    WidgetClick m_click = nullptr;
+    void* m_clickContext = nullptr;
+    mutable WidgetId m_dragSlider = kNoWidget;
     // 拖动起点算出的轨道矩形：整段拖动都按它换算，布局抖动不会改变手感。
-    gfx::Rect m_dragTrack;
-    float m_dragPosition = -1.0f;
+    mutable gfx::Rect m_dragTrack;
+    mutable float m_dragPosition = -1.0f;
     WidgetId m_idBase = kNoWidget;
 };
 

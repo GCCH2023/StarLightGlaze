@@ -398,6 +398,10 @@ private:
     // 停靠/浮出切换；两者都改布局树，成功后各自重建并落盘。
     void DockNavigator();
     void FloatNavigator();
+    // 停靠形态"浮出"按钮的点按：控件只报 id，动作仍是这里。
+    static void OnNavigatorClick(void* context, ui::WidgetId id);
+    // 缩略图上按下/拖动：内容坐标转成视野中心。
+    static void OnNavigatorCenter(void* context, float x, float y);
 
     void ApplyBrushSettings();
     // 半径是唯一事实来源：滑杆、键盘步进与 Ctrl+Alt 拖动都经这一处夹紧并反算滑杆位置。
@@ -428,6 +432,8 @@ private:
     // 属性面板的完整描述：当前工具的参数行、选中形状的属性、图层与文字/渐变选项。
     // 面板只认「分节 + 行」，所以换工具、加参数都只改这一处。
     ui::PropertyDocument BuildPropertyDocument() const;
+    // 属性面板行与分节标题的一次点击：面板报 id，动作在这里分派。
+    static void OnPropertiesPanelClick(void* context, ui::WidgetId id);
     // 把各面板需要的动态数据一次性推下去（颜色/属性/色块/工具/状态栏/图层能力）。
     // 面板一律只读自己收到的 model，不再把框架递来的 UiState 强转回宿主状态。
     void PushPanelModels();
@@ -437,9 +443,17 @@ private:
     ui::ColorViews CurrentColorViews() const;
     // 视图开关：只切换视图是否存在，不改颜色本身。
     void ToggleColorView(ui::WidgetId id);
+    // 面板内的一次点击（视图开关、色板格子）：面板报 id，动作在这里分派。
+    static void OnColorPanelClick(void* context, ui::WidgetId id);
+    // 色块面板的交换按钮点按。
+    static void OnColorChipClick(void* context, ui::WidgetId id);
+    // 工具面板按钮的一次点击：面板报 id，选中工具仍是这里。
+    static void OnToolPanelClick(void* context, ui::WidgetId id);
     // ---- 历史面板 ----
     // 行按"最新在上"排列，行 id 带步序号，裁掉旧步后其余行仍指向同一步。
     std::vector<ui::ListRow> BuildHistoryRows() const;
+    // 历史面板标题栏按钮（撤销/重做）的点按。
+    static void OnHistoryPanelClick(void* context, ui::WidgetId id);
     int HistoryStepFromWidget(ui::WidgetId id) const;
     ui::WidgetId HistoryWidget(int step) const;
     // 跳到某一步：连续撤销/重做，不改动历史栈本身。
@@ -559,6 +573,8 @@ private:
 
     // 图层列表的行模型：id 取图层自身 id，重排后行控件仍然指向同一图层。
     std::vector<ui::ListRow> BuildLayerRows() const;
+    // 图层面板标题栏按钮（分组、新建、矢量层、删除、剪贴）的点按。
+    static void OnLayerPanelClick(void* context, ui::WidgetId id);
     // 行控件 id ↔ 图层下标；不是图层行时返回 -1。
     int LayerIndexFromWidget(ui::WidgetId id) const;
     // 行内开关（可见性/锁）对应的图层下标；不是开关控件时返回 -1。
@@ -884,6 +900,8 @@ private:
     void BeginProcessingTask(std::wstring label, core::TaskHandle handle);
     bool FinishProcessingTask(const core::TaskHandle& handle);
     void CancelProcessingTask();
+    // 状态栏取消按钮的点按：控件只报 id，动作仍是这里。
+    static void OnStatusBarClick(void* context, ui::WidgetId id);
     void DetachProcessingTask();
     void CompleteLayerFilterTask(const DocumentTaskStamp& stamp, LayerFilterResult result,
                                  const core::TaskCompletion& completion);

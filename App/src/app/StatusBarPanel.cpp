@@ -20,6 +20,18 @@ constexpr float kCancelHeight = 20.0f;
 
 } // namespace
 
+StatusBarPanel::StatusBarPanel()
+{
+    // 点击语义归控件：这里只在抬手时把"点了取消"转告宿主。
+    m_cancel.SetClick([this]()
+    {
+        if (m_click != nullptr && CancelId() != ui::kNoWidget)
+        {
+            m_click(m_clickContext, CancelId());
+        }
+    });
+}
+
 ui::PanelFrame StatusBarPanel::Measure(const gfx::Rect& panel, float scale,
                                        const ui::Theme&) const
 {
@@ -43,7 +55,11 @@ void StatusBarPanel::BuildHits(const gfx::Rect& panel, float scale, const ui::Th
 {
     if (CanCancel() && CancelId() != ui::kNoWidget)
     {
-        out.push_back({ CancelBounds(panel, scale, theme.padding * scale), CancelId() });
+        // 取消按钮只有点击：按下归控件，抬手时把 id 转告宿主。
+        const gfx::Rect bounds = CancelBounds(panel, scale, theme.padding * scale);
+        m_cancel.SetId(CancelId());
+        m_cancel.SetBounds(bounds);
+        out.push_back({ bounds, CancelId(), &m_cancel });
     }
 }
 

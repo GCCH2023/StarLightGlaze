@@ -659,7 +659,7 @@ WidgetId Area::HitTest(float x, float y, const UiState& state) const
         }
         for (auto item = m_hitItems.rbegin(); item != m_hitItems.rend(); ++item)
         {
-            if (item->bounds.Contains(x, y))
+            if (HitTestItem(*item, x, y, state))
             {
                 return item->id;
             }
@@ -680,12 +680,63 @@ WidgetId Area::HitTest(float x, float y, const UiState& state) const
 
     for (auto item = m_hitItems.rbegin(); item != m_hitItems.rend(); ++item)
     {
-        if (item->bounds.Contains(x, y))
+        if (HitTestItem(*item, x, y, state))
         {
             return item->id;
         }
     }
     return kNoWidget;
+}
+
+Widget* Area::HitWidget(float x, float y, const UiState& state) const
+{
+    if (m_bounds.IsEmpty() || !m_bounds.Contains(x, y))
+    {
+        return nullptr;
+    }
+    if (!m_children.empty())
+    {
+        // 与 HitTest 同一套层序：后绘制的子节点在上层，先问它们。
+        for (auto child = m_children.rbegin(); child != m_children.rend(); ++child)
+        {
+            if (Widget* hit = (*child)->HitWidget(x, y, state))
+            {
+                return hit;
+            }
+        }
+        // 容器自己的命中项排在子节点之后，与 HitTest 的顺序一致。
+        for (auto item = m_hitItems.rbegin(); item != m_hitItems.rend(); ++item)
+        {
+            if (item->widget != nullptr && HitTestItem(*item, x, y, state))
+            {
+                return item->widget;
+            }
+        }
+        return nullptr;
+    }
+    // 面板叶子：先由面板按自己的命中规则（固定标题栏、滚动偏移、形状）定出 id，
+    // 再取该命中项登记的控件；没有控件认领时返回空，由面板自己兜底收下这次按下。
+    // 判定只写一份，命中 id 与指针去向因此不会各说各话。
+    if (m_panel != nullptr)
+    {
+        const WidgetId hit = m_panel->HitContent(x, y, state, m_frame, m_hitItems);
+        for (const PanelHit& item : m_hitItems)
+        {
+            if (item.id == hit && item.widget != nullptr)
+            {
+                return item.widget;
+            }
+        }
+        return nullptr;
+    }
+    for (auto item = m_hitItems.rbegin(); item != m_hitItems.rend(); ++item)
+    {
+        if (item->widget != nullptr && HitTestItem(*item, x, y, state))
+        {
+            return item->widget;
+        }
+    }
+    return nullptr;
 }
 
 void Area::CollectWidgets(std::vector<WidgetId>& out) const

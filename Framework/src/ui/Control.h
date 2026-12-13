@@ -79,8 +79,6 @@ public:
 
     bool Active() const noexcept { return m_active; }
 
-    bool HitTest(float x, float y) const noexcept;
-    WidgetId HitTest(float x, float y, const UiState& state) const noexcept override;
     bool HandlesKey(unsigned key) const noexcept;
     bool OnKey(const KeyInput& in) override;
     void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const UiState& state,
@@ -106,8 +104,6 @@ public:
 
     bool Checked() const noexcept { return m_checked; }
 
-    bool HitTest(float x, float y) const noexcept;
-    WidgetId HitTest(float x, float y, const UiState& state) const noexcept override;
     bool HandlesKey(unsigned key) const noexcept;
     bool OnKey(const KeyInput& in) override;
     void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const UiState& state,
@@ -129,8 +125,6 @@ public:
     Slider& SetDragging(bool dragging) noexcept;
     Slider& SetEnabled(bool enabled) noexcept;
 
-    bool HitTest(float x, float y) const noexcept;
-    WidgetId HitTest(float x, float y, const UiState& state) const noexcept override;
     bool HandlesKey(unsigned key) const noexcept;
     bool OnKey(const KeyInput& in) override;
     float Adjust(unsigned key, float value, bool fine) const noexcept;

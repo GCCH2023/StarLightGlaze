@@ -204,16 +204,6 @@ bool Application::HandlePointerMove(const ui::PointerInput& in)
         return true;
     }
 
-    if (m_appUi.documentTabs.OnPointerMove(in))
-    {
-        const ui::WidgetId hover =
-            m_appUi.documentTabs.HitTest(in.x, in.y, *m_uiHost.Widgets().State());
-        m_cursorInCanvas = false;
-        m_uiHost.SetHovered(hover);
-        UpdateTooltip(hover);
-        return true;
-    }
-
     if (m_appUi.layoutCtrl.SplitterSession().OnPointerMove(in))
     {
         m_cursorInCanvas = false;
@@ -299,12 +289,6 @@ bool Application::HandleLeftButtonDown(const ui::PointerInput& in)
     {
         return true;
     }
-    if (m_appUi.documentTabs.OnPointerDown(in))
-    {
-        m_uiHost.Widgets().SetPressed(ui::kNoWidget);
-        m_uiHost.Widgets().SetFocused(hit);
-        return true;
-    }
     if (HandlePanelPrimaryClick(x, y, hit))
     {
         return true;
@@ -366,12 +350,6 @@ bool Application::HandleLeftButtonUp(const ui::PointerInput& in)
     }
     if (m_appUi.popups.PointerUp(in))
     {
-        return true;
-    }
-
-    if (m_appUi.documentTabs.IsPressed())
-    {
-        m_appUi.documentTabs.OnPointerUp(in);
         return true;
     }
 
@@ -741,7 +719,6 @@ void Application::HandlePointerCaptureChanged()
     m_appUi.layoutCtrl.EndAllPanelScrollDrags();
     // 捕获被抢走时当前拖拽一并作废，不提交任何载荷。
     EndDragSession(true);
-    m_appUi.documentTabs.OnPointerCancel();
     m_appUi.popups.CancelPointer();
     EndTextSelection(false);
     if (wasActive)
@@ -819,11 +796,6 @@ bool Application::HandlePanelPrimaryClick(int x, int y, ui::WidgetId hit)
         Invalidate();
         return true;
     }
-    if (hit == app::widget::kCheckGrid)
-    {
-        ToggleGrid();
-        return true;
-    }
     ui::AreaKey scrollArea = area::kSidePanel;
     if (m_appUi.layoutCtrl.FindScrollPanel(hit, &scrollArea))
     {
@@ -838,20 +810,10 @@ bool Application::HandlePanelPrimaryClick(int x, int y, ui::WidgetId hit)
     return false;
 }
 
-// 导航器：停靠形态按下即拖视角，浮出形态的命中与拖动都交给面板结算。
+// 导航器：浮出形态的命中与拖动交给面板结算；停靠形态的缩略图由面板里的拖动控件认领。
 bool Application::HandleNavigatorPrimaryClick(int x, int y, ui::WidgetId hit)
 {
-    // 导航器：浮动卡片与停靠面板都盖在画布/面板之上，先于落笔处理。
-    if (hit == app::widget::kNavigatorView)
-    {
-        // 停靠形态：按下内容区即开始拖动视角，抬起由导航器分支收尾。
-        m_uiHost.Widgets().SetPressed(ui::kNoWidget);
-        m_uiHost.Widgets().SetFocused(ui::kNoWidget);
-        m_appUi.navigatorPanel->BeginContentDrag();
-        CenterViewOnNavigator(x, y);
-        m_windowHost->Capture(true);
-        return true;
-    }
+    (void)hit;
     {
         // 浮出形态：命中、折叠与拖动都由面板结算，这里只执行它要求的事。
         const NavigatorPanel::Step step = m_appUi.navigatorPanel->PointerDown(

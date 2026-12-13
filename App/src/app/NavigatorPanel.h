@@ -30,9 +30,26 @@ public:
     static constexpr ui::WidgetId kFloatSlot = 1;
     static constexpr ui::WidgetId kSlots = 2;
 
+    NavigatorPanel();
+
     // 段基址由宿主给。kNoWidget 表示尚未分配：缩略图照画，但点不到。
     void SetIdBase(ui::WidgetId base) noexcept { m_idBase = base; }
     ui::WidgetId IdBase() const noexcept { return m_idBase; }
+
+    // 停靠形态的"浮出"按钮与缩略图内容都由点击/拖动控件认领，
+    // 这里只把它们要的事转告宿主。
+    void SetClickCallback(ui::WidgetClick callback, void* context) noexcept
+    {
+        m_click = callback;
+        m_clickContext = context;
+    }
+    // 缩略图上按下与拖动：把内容坐标交给宿主去移动视图。
+    using CenterView = void (*)(void* context, float x, float y);
+    void SetViewCallback(CenterView callback, void* context) noexcept
+    {
+        m_center = callback;
+        m_centerContext = context;
+    }
 
     // 判定双击的时间窗；平台默认值由宿主给（Win32 下是 GetDoubleClickTime）。
     void SetDoubleClickMs(std::chrono::milliseconds window) noexcept
@@ -96,8 +113,6 @@ public:
     Step PointerDown(float x, float y, const gfx::Rect& canvas, float scale);
     Step PointerMove(float x, float y, const gfx::Rect& canvas, float scale);
     Step PointerUp(const gfx::Rect& canvas, float scale);
-    // 拖住缩略图看视角；停靠形态的命中由宿主的部件命中表先判定。
-    void BeginContentDrag() { m_dragging = true; }
     bool Dragging() const { return m_dragging; }
     bool Busy() const { return m_headerPressed || m_dragging; }
     void CancelPointer();
@@ -111,6 +126,11 @@ public:
     ui::WidgetId HitContent(float x, float y, const ui::UiState& state,
                             const ui::PanelFrame& frame,
                             const std::vector<ui::PanelHit>& hits) const override;
+    // 键盘激活：浮出按钮自己回答是否属于自己。
+    bool Activate(ui::WidgetId id) override
+    {
+        return m_floatButton.Id() == id && m_floatButton.Activate();
+    }
 
 private:
     // 标题栏双击折叠；三连击不算第二次双击。
@@ -121,10 +141,20 @@ private:
         return m_idBase == ui::kNoWidget ? ui::kNoWidget : m_idBase + slot;
     }
     void BeginHeaderDrag(float x, float y, const gfx::Rect& canvas, float scale);
+    // 缩略图按下与拖动共用：宿主没接回调时不认领这一下。
+    bool CenterViewAt(float x, float y);
     // 客户区像素 → 画布比例；画布塌成 0 宽高时给 0，免得除零。
     void StoreAnchor(float left, float top, const gfx::Rect& canvas);
 
     ui::WidgetId m_idBase = ui::kNoWidget;
+    ui::WidgetClick m_click = nullptr;
+    void* m_clickContext = nullptr;
+    CenterView m_center = nullptr;
+    void* m_centerContext = nullptr;
+    // 停靠形态标题栏上的"浮出"按钮：几何在 BuildHits 里刷新，点击归控件自己。
+    mutable ui::ClickWidget m_floatButton;
+    // 缩略图内容：按下即独占，拖动期间只改视角。
+    mutable ui::PressableWidget m_content;
     Painter m_painter;
     bool m_collapsed = false;
     int m_corner = 1;

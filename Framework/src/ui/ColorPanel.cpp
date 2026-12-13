@@ -14,6 +14,28 @@
 
 namespace ui
 {
+
+CircleHitWidget& CircleHitWidget::SetRadii(float outer, float inner) noexcept
+{
+    m_outer = outer;
+    m_inner = inner;
+    return *this;
+}
+
+bool CircleHitWidget::Contains(float x, float y) const noexcept
+{
+    if (m_outer <= 0.0f)
+    {
+        return false;
+    }
+    const float centerX = (m_bounds.left + m_bounds.right) * 0.5f;
+    const float centerY = (m_bounds.top + m_bounds.bottom) * 0.5f;
+    const float dx = x - centerX;
+    const float dy = y - centerY;
+    const float distance = std::sqrt(dx * dx + dy * dy);
+    return distance <= m_outer && distance > m_inner;
+}
+
 namespace
 {
 
@@ -523,6 +545,56 @@ bool ColorPanel::IsFixedItem(WidgetId id) const noexcept
            id == IdAt(kViewPaletteSlot);
 }
 
+ColorPanel::ColorPanel()
+{
+    // 两块色轮控件共用一个写法：按下开始拖、移动交给宿主换算、抬手收尾。
+    // 环改色相、方框改饱和度与明度，区别只在 BeginWheelDrag 的分区参数上。
+    m_wheelRing.SetCallbacks(
+        [this](float x, float y) { return BeginWheelDrag(WheelPart::Ring, x, y); },
+        [this](float x, float y) { ApplyWheelAt(x, y); },
+        [this](bool) { m_wheelDrag = WheelPart::None; });
+    m_wheelSquare.SetCallbacks(
+        [this](float x, float y) { return BeginWheelDrag(WheelPart::Square, x, y); },
+        [this](float x, float y) { ApplyWheelAt(x, y); },
+        [this](bool) { m_wheelDrag = WheelPart::None; });
+    // 四条滑轨同一套手势，区别只在"改哪个分量"，由下标回答。
+    for (int index = 0; index < kColorBarCount; ++index)
+    {
+        m_bars[static_cast<size_t>(index)].SetCallbacks(
+            [this, index](float x, float y) { return BeginBarDrag(index, x, y); },
+            [this](float x, float y) { ApplyBarAt(x, y); },
+            [this](bool) { m_barDrag = -1; });
+    }
+    // 视图开关与色板格子只有点击：各自把 id 转告宿主，动作由宿主决定。
+    for (size_t index = 0; index < m_viewButtons.size(); ++index)
+    {
+        m_viewButtons[index].SetClick([this, index]()
+        {
+            if (m_click != nullptr)
+            {
+                m_click(m_clickContext, IdAt(kViewWheelSlot + static_cast<WidgetId>(index)));
+            }
+        });
+    }
+    for (size_t index = 0; index < m_paletteCells.size(); ++index)
+    {
+        m_paletteCells[index].SetClick([this, index]()
+        {
+            if (m_click != nullptr)
+            {
+                m_click(m_clickContext, PaletteAt(index));
+            }
+        });
+    }
+    m_paletteAddCell.SetClick([this]()
+    {
+        if (m_click != nullptr && m_ids.paletteAdd != kNoWidget)
+        {
+            m_click(m_clickContext, m_ids.paletteAdd);
+        }
+    });
+}
+
 void ColorPanel::SetViews(const ColorViews& views) noexcept
 {
     m_views = views;
@@ -540,6 +612,12 @@ void ColorPanel::SetEditCallback(ColorEdit callback, void* context) noexcept
     m_editContext = context;
 }
 
+void ColorPanel::SetClickCallback(Click callback, void* context) noexcept
+{
+    m_click = callback;
+    m_clickContext = context;
+}
+
 PanelFrame ColorPanel::Measure(const gfx::Rect& panel, float scale,
                                    const Theme& theme) const
 {
@@ -554,18 +632,33 @@ void ColorPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme& the
     // 布局在这里重算一次并缓存：命中要用环内缘半径，而 HitContent 拿不到 scale。
     m_layout = lay;
 
-    out.push_back({ lay.viewButtons[0], IdAt(kViewWheelSlot) });
-    out.push_back({ lay.viewButtons[1], IdAt(kViewHsvSlot) });
-    out.push_back({ lay.viewButtons[2], IdAt(kViewPaletteSlot) });
+    for (size_t index = 0; index < lay.viewButtons.size(); ++index)
+    {
+        // 开关是固定项：按标题栏的绝对坐标登记，不随视图滚动；
+        // 点击语义由控件自己收尾，面板只负责把 id 转告宿主。
+        ClickWidget& button = m_viewButtons[index];
+        button.SetId(IdAt(kViewWheelSlot + static_cast<WidgetId>(index)));
+        button.SetBounds(lay.viewButtons[index]);
+        out.push_back({ lay.viewButtons[index], button.Id(), &button });
+    }
 
     // 色轮先登记外环，再登记方框：命中表倒序扫描，方框因此优先认领自己的区域。
     if (!lay.wheelRect.IsEmpty())
     {
-        out.push_back({ lay.wheelRect, IdAt(kWheelRingSlot) });
+        // 外环的命中是环带：包围盒四角与环孔都不算，形状由控件自己判断。
+        m_wheelRing.SetId(IdAt(kWheelRingSlot));
+        m_wheelRing.SetBounds(lay.wheelRect);
+        m_wheelRing.SetRadii(lay.wheelRect.Width() * 0.5f + 2.0f, lay.wheelInner);
+        out.push_back({ lay.wheelRect, IdAt(kWheelRingSlot), &m_wheelRing });
     }
-    if (!lay.wheelSquare.IsEmpty())
+    if (!lay.wheelSquare.IsEmpty() && lay.wheelInner > 0.0f)
     {
-        out.push_back({ lay.wheelSquare, IdAt(kWheelSquareSlot) });
+        // 环孔整块归方框：命中形状是内圆盘，方框之外那一圈空白也归它，
+        // 与拖动逻辑"孔内不留死区"保持一致。
+        m_wheelSquare.SetId(IdAt(kWheelSquareSlot));
+        m_wheelSquare.SetBounds(lay.wheelSquare);
+        m_wheelSquare.SetRadii(lay.wheelInner);
+        out.push_back({ lay.wheelSquare, IdAt(kWheelSquareSlot), &m_wheelSquare });
     }
 
     for (int index = 0; index < kColorBarCount; ++index)
@@ -573,18 +666,27 @@ void ColorPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme& the
         const gfx::Rect& row = lay.barRows[static_cast<size_t>(index)];
         if (!row.IsEmpty())
         {
-            out.push_back({ row,
-                            IdAt(kBarSlot + static_cast<WidgetId>(index)) });
+            // 整行命中，形状用默认矩形；拖动会话留在这一条的控件上。
+            ColorBarHit& bar = m_bars[static_cast<size_t>(index)];
+            bar.SetId(IdAt(kBarSlot + static_cast<WidgetId>(index)));
+            bar.SetBounds(row);
+            out.push_back({ row, bar.Id(), &bar });
         }
     }
     for (size_t index = 0; index < lay.paletteCells.size(); ++index)
     {
-        out.push_back({ lay.paletteCells[index],
-                        PaletteAt(index) });
+        // 格子只有点击：按下时由控件认领，抬手时转告宿主选了哪一格。
+        ClickWidget& cell = m_paletteCells[index];
+        cell.SetId(PaletteAt(index));
+        cell.SetBounds(lay.paletteCells[index]);
+        out.push_back({ lay.paletteCells[index], cell.Id(), &cell });
     }
     if (!lay.paletteAdd.IsEmpty())
     {
-        out.push_back({ lay.paletteAdd, m_ids.paletteAdd });
+        // "加入当前色"那一格同样是点击：动作归宿主，面板只报 id。
+        m_paletteAddCell.SetId(m_ids.paletteAdd);
+        m_paletteAddCell.SetBounds(lay.paletteAdd);
+        out.push_back({ lay.paletteAdd, m_ids.paletteAdd, &m_paletteAddCell });
     }
 }
 
@@ -596,8 +698,7 @@ WidgetId ColorPanel::HitContent(float x, float y, const UiState& state,
     // 固定项按绝对坐标认领：它们不随视图滚动，套上偏移会既点不到也画不准。
     for (auto item = hits.rbegin(); item != hits.rend(); ++item)
     {
-        if (item->id != kNoWidget && IsFixedItem(item->id) &&
-            item->bounds.Contains(x, y))
+        if (IsFixedItem(item->id) && HitTestItem(*item, x, y, state))
         {
             return item->id;
         }
@@ -608,28 +709,16 @@ WidgetId ColorPanel::HitContent(float x, float y, const UiState& state,
         return kNoWidget;
     }
     const float offset = ScrollOffset(state);
-    const float contentY = y + offset;
 
-    // 色轮按环带精确判定：环的包围盒四角、以及环孔里方框之外那一圈都是空的，
-    // 点在空处不该抢走点击——否则贴着方框按下去就开始转色相，指示点会顺着
-    // 环乱飞，看着像是"点在方框里却拖了圆环"。
-    switch (HitWheelPart(x, contentY))
-    {
-    case WheelPart::Ring:
-        return IdAt(kWheelRingSlot);
-    case WheelPart::Square:
-        return IdAt(kWheelSquareSlot);
-    default:
-        break;
-    }
-
+    // 色轮的两块登记了控件本体：环带与环孔的边界由控件自己判断，
+    // 这里不再重复写"包围盒四角不算、孔内归方框"的几何分支。
     for (auto item = hits.rbegin(); item != hits.rend(); ++item)
     {
-        if (item->id == kNoWidget || IsFixedItem(item->id))
+        if (IsFixedItem(item->id))
         {
             continue;
         }
-        if (item->bounds.Contains(x, y + offset))
+        if (HitTestItem(*item, x, y + offset, state))
         {
             return item->id;
         }
@@ -780,39 +869,22 @@ bool ColorPanel::IsOverWheelSquare(float x, float y) const
            ShiftUp(m_layout.wheelSquare, Scroll().Offset()).Contains(x, y);
 }
 
-ColorPanel::WheelPart ColorPanel::HitWheelPart(float x, float y) const
+bool ColorPanel::BeginWheelDrag(WheelPart part, float x, float y)
 {
-    const ColorPanelLayout& lay = m_layout;
-    if (lay.wheelRect.IsEmpty())
+    if (part == WheelPart::None || m_edit == nullptr)
     {
-        return WheelPart::None;
+        return false;
     }
-    // 只有落在色轮块附近才按环带判定。色轮下方的滑轨与色板仍归各自的命中项，
-    // 否则色轮可见时它们会被这里的"空处"一并吞掉。
-    if (x < lay.wheelRect.left - 2.0f || x > lay.wheelRect.right + 2.0f ||
-        y < lay.wheelRect.top - 2.0f || y > lay.wheelRect.bottom + 2.0f)
-    {
-        return WheelPart::None;
-    }
-    const float centerX = (lay.wheelRect.left + lay.wheelRect.right) * 0.5f;
-    const float centerY = (lay.wheelRect.top + lay.wheelRect.bottom) * 0.5f;
-    const float dx = x - centerX;
-    const float dy = y - centerY;
-    const float distance = std::sqrt(dx * dx + dy * dy);
-    // 环孔整块归方框（含方框外那一圈空白与压在方框边界上的指示点），
-    // 环带归外环，包围盒四角两边都不算。孔内不留死区：按下去总有响应。
-    if (!lay.wheelSquare.IsEmpty() && lay.wheelInner > 0.0f && distance <= lay.wheelInner)
-    {
-        return WheelPart::Square;
-    }
-    if (distance <= lay.wheelRect.Width() * 0.5f + 2.0f)
-    {
-        return WheelPart::Ring;
-    }
-    return WheelPart::None;
+    // 按下的那一下就要生效：与拖动中的语义完全一致。
+    m_wheelDrag = part;
+    m_barDrag = -1;
+    m_dragHsv = m_model.hsv;
+    m_dragAlpha = m_model.color.a;
+    ApplyWheelAt(x, y);
+    return true;
 }
 
-bool ColorPanel::ApplyWheelPoint(const PointerInput& in)
+bool ColorPanel::ApplyWheelAt(float x, float y)
 {
     if (m_wheelDrag == WheelPart::None || m_edit == nullptr)
     {
@@ -823,7 +895,7 @@ bool ColorPanel::ApplyWheelPoint(const PointerInput& in)
     float value = m_dragHsv.value;
     if (m_wheelDrag == WheelPart::Ring)
     {
-        hue = ColorWheelHue(m_layout, in.x, in.y);
+        hue = ColorWheelHue(m_layout, x, y);
     }
     else
     {
@@ -833,9 +905,9 @@ bool ColorPanel::ApplyWheelPoint(const PointerInput& in)
             return false;
         }
         saturation =
-            std::clamp((in.x - square.left) / std::max(square.Width(), 1.0f), 0.0f, 1.0f);
+            std::clamp((x - square.left) / std::max(square.Width(), 1.0f), 0.0f, 1.0f);
         value =
-            std::clamp((square.bottom - in.y) / std::max(square.Height(), 1.0f), 0.0f, 1.0f);
+            std::clamp((square.bottom - y) / std::max(square.Height(), 1.0f), 0.0f, 1.0f);
     }
     if (hue == m_dragHsv.hue && saturation == m_dragHsv.saturation &&
         value == m_dragHsv.value)
@@ -847,21 +919,21 @@ bool ColorPanel::ApplyWheelPoint(const PointerInput& in)
     return true;
 }
 
-int ColorPanel::HitBarPart(float x, float y) const
+bool ColorPanel::BeginBarDrag(int index, float x, float y)
 {
-    // 整行都算：轨道两侧的留白按夹取后的端点处理，与拖到轨道外的手感一致。
-    for (int index = 0; index < kColorBarCount; ++index)
+    if (index < 0 || index >= kColorBarCount || m_edit == nullptr)
     {
-        const gfx::Rect& row = m_layout.barRows[static_cast<size_t>(index)];
-        if (!row.IsEmpty() && row.Contains(x, y))
-        {
-            return index;
-        }
+        return false;
     }
-    return -1;
+    m_barDrag = index;
+    m_wheelDrag = WheelPart::None;
+    m_dragHsv = m_model.hsv;
+    m_dragAlpha = m_model.color.a;
+    ApplyBarAt(x, y);
+    return true;
 }
 
-bool ColorPanel::ApplyBarPoint(const PointerInput& in)
+bool ColorPanel::ApplyBarAt(float x, float y)
 {
     if (m_barDrag < 0 || m_barDrag >= kColorBarCount || m_edit == nullptr)
     {
@@ -873,7 +945,7 @@ bool ColorPanel::ApplyBarPoint(const PointerInput& in)
         return false;
     }
     const float t =
-        std::clamp((in.x - track.left) / std::max(track.Width(), 1.0f), 0.0f, 1.0f);
+        std::clamp((x - track.left) / std::max(track.Width(), 1.0f), 0.0f, 1.0f);
     ColorHsvState hsv = m_dragHsv;
     float alpha = m_dragAlpha;
     switch (m_barDrag)
@@ -902,73 +974,27 @@ bool ColorPanel::ApplyBarPoint(const PointerInput& in)
     return true;
 }
 
-bool ColorPanel::OnPointerDown(const PointerInput& in)
+bool ColorPanel::Activate(WidgetId id)
 {
-    if (m_edit == nullptr)
+    for (ClickWidget& button : m_viewButtons)
     {
-        return false;
+        if (button.Id() == id)
+        {
+            return button.Activate();
+        }
     }
-    // 与 HitContent 同一条边界：视口外（标题条、被裁掉的下半截滑轨、滚动条）
-    // 不认领，否则滚动后按在视口下方会把指针抢走。
-    const float screenY = in.y - Scroll().Offset();
-    if (m_layout.viewport.IsEmpty() || !m_layout.viewport.Contains(in.x, screenY))
+    for (ClickWidget& cell : m_paletteCells)
     {
-        return false;
+        if (cell.Id() == id)
+        {
+            return cell.Activate();
+        }
     }
-    // 先问色轮：它的方框盖在环孔里，环带又压在方框外的空白上。
-    if (const WheelPart part = HitWheelPart(in.x, in.y); part != WheelPart::None)
+    if (m_paletteAddCell.Id() == id)
     {
-        // 按下的那一下就要生效：与拖动中的语义完全一致。
-        m_wheelDrag = part;
-        m_barDrag = -1;
-        m_dragHsv = m_model.hsv;
-        m_dragAlpha = m_model.color.a;
-        ApplyWheelPoint(in);
-        return true;
-    }
-    if (const int bar = HitBarPart(in.x, in.y); bar >= 0)
-    {
-        m_barDrag = bar;
-        m_wheelDrag = WheelPart::None;
-        m_dragHsv = m_model.hsv;
-        m_dragAlpha = m_model.color.a;
-        ApplyBarPoint(in);
-        return true;
+        return m_paletteAddCell.Activate();
     }
     return false;
-}
-
-bool ColorPanel::OnPointerMove(const PointerInput& in)
-{
-    // 按拖拽起点决定改哪一组：从环上按下去就一直调色相，中途划过方框也不切换，
-    // 否则拖过圆心时颜色会突然跳到方框的饱和度上。滑轨同理。
-    if (m_barDrag >= 0)
-    {
-        return ApplyBarPoint(in);
-    }
-    return ApplyWheelPoint(in);
-}
-
-void ColorPanel::OnPointerUp(const PointerInput& in)
-{
-    if (m_barDrag >= 0)
-    {
-        ApplyBarPoint(in);
-        m_barDrag = -1;
-        return;
-    }
-    if (m_wheelDrag == WheelPart::None)
-    {
-        return;
-    }
-    ApplyWheelPoint(in);
-    m_wheelDrag = WheelPart::None;
-}
-
-void ColorPanel::OnPointerCancel()
-{
-    m_wheelDrag = WheelPart::None;
-    m_barDrag = -1;
 }
 
 } // namespace ui

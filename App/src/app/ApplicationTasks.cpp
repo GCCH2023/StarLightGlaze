@@ -171,6 +171,14 @@ void Application::CancelProcessingTask()
     SLG_LOG_INFO("image processing cancel requested");
 }
 
+void Application::OnStatusBarClick(void* context, ui::WidgetId id)
+{
+    if (id == app::widget::kProcessingCancel)
+    {
+        static_cast<Application*>(context)->CancelProcessingTask();
+    }
+}
+
 void Application::WaitForProcessingTask()
 {
     if (!m_processingTask)

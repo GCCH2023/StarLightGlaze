@@ -1914,6 +1914,31 @@ int Application::LayerIndexForDisplaySlot(int slot) const
     return app::IndexForDisplaySlot(m_document.Layers(), slot);
 }
 
+void Application::OnLayerPanelClick(void* context, ui::WidgetId id)
+{
+    auto* self = static_cast<Application*>(context);
+    switch (id)
+    {
+    case app::widget::kLayerGroup:
+        self->CreateLayerGroup();
+        break;
+    case app::widget::kLayerAdd:
+        self->AddLayer();
+        break;
+    case app::widget::kLayerNewVector:
+        self->AddVectorLayer();
+        break;
+    case app::widget::kLayerRemove:
+        self->RemoveActiveLayer();
+        break;
+    case app::widget::kLayerClipMask:
+        self->ToggleClipMask();
+        break;
+    default:
+        break;
+    }
+}
+
 std::vector<ui::ListRow> Application::BuildLayerRows() const
 {
     if (!HasDocument())

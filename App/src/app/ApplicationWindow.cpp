@@ -57,6 +57,11 @@ bool Application::Initialize(const std::wstring& title, bool visible)
         [this](bool on) { m_windowHost->Capture(on); },
         [this]() { Invalidate(); },
     });
+    // 文档标签页登记给框架：命中得到标签/关闭 id 后，按下、移动、抬起与取消
+    // 都由框架直接投给控件本体，应用不再手动转发。
+    m_uiHost.Widgets().RegisterWidget(m_appUi.documentTabs, app::widget::kDocumentTabBase,
+                                      app::widget::kDocumentCloseBase +
+                                          app::widget::kDocumentSlots - 1);
     m_appUi.palette.Configure({
         [this](std::wstring_view query) { return SearchCommandPalette(query); },
         [this](int command) { ExecutePaletteCommand(command); },

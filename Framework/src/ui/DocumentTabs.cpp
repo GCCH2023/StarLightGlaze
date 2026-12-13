@@ -75,9 +75,22 @@ int DocumentTabs::CloseIndex(WidgetId id) const
     return offset < static_cast<WidgetId>(Count()) ? static_cast<int>(offset) : -1;
 }
 
-WidgetId DocumentTabs::HitTest(float x, float y, const UiState&) const noexcept
+WidgetId DocumentTabs::HitAt(float x, float y) const noexcept
 {
-    return m_enabled ? HitAt(x, y) : kNoWidget;
+    if (!m_enabled)
+    {
+        return kNoWidget;
+    }
+    if (const int close = m_tabs.HitTestClose(x, y);
+        close >= 0 && m_tabs.Items()[static_cast<size_t>(close)].enabled)
+    {
+        return CloseId(close);
+    }
+    if (const int tab = m_tabs.HitTestEnabled(x, y); tab >= 0)
+    {
+        return TabId(tab);
+    }
+    return kNoWidget;
 }
 
 bool DocumentTabs::OnPointerDown(const PointerInput& in)
@@ -196,20 +209,6 @@ void DocumentTabs::Draw(const WidgetDrawContext& context) const
         hovered = CloseIndex(context.state.Hovered());
     }
     m_tabs.Draw(context.renderer, context.text, context.theme, hovered);
-}
-
-WidgetId DocumentTabs::HitAt(float x, float y) const noexcept
-{
-    if (const int close = m_tabs.HitTestClose(x, y);
-        close >= 0 && m_tabs.Items()[static_cast<size_t>(close)].enabled)
-    {
-        return CloseId(close);
-    }
-    if (const int tab = m_tabs.HitTestEnabled(x, y); tab >= 0)
-    {
-        return TabId(tab);
-    }
-    return kNoWidget;
 }
 
 void DocumentTabs::CancelPress()

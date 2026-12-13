@@ -29,7 +29,22 @@ struct PanelHit
 {
     gfx::Rect bounds;
     WidgetId id = kNoWidget;
+    // 需要非矩形命中（圆形色块、旋钮等）或自己接指针时填控件本体：
+    // 命中交给控件自己判断，指针也直接投给它，坐标与 bounds 同一空间；
+    // 为空则按 bounds 矩形命中，会话仍由面板处理。
+    Widget* widget = nullptr;
 };
+
+// 命中项的判定：登记了控件就由控件自己回答形状，否则退回矩形。
+inline bool HitTestItem(const PanelHit& item, float x, float y, const UiState& state)
+{
+    if (item.id == kNoWidget)
+    {
+        return false;
+    }
+    return item.widget != nullptr ? item.widget->HitTest(x, y, state)
+                                  : item.bounds.Contains(x, y);
+}
 
 // 面板分帧：内容自己决定标题栏、内容区与滚动条占哪块地方。
 struct PanelFrame
@@ -114,6 +129,14 @@ public:
     // 捕获被系统抢走或布局重排时调用：丢掉进行中的交互，不提交任何结果。
     virtual void OnPointerCancel() override {}
 
+    // 面板内容的键盘激活（Enter/空格）。指针点按由命中到的控件自己处理，
+    // 这条只回答"没有指针时这一下算什么"：面板认出这是自己的控件就转给它。
+    virtual bool Activate(WidgetId id)
+    {
+        (void)id;
+        return false;
+    }
+
     // 内容区命中（屏幕坐标）。默认先认领滚动条轨道，再按命中项加滚动偏移查找。
     virtual WidgetId HitContent(float x, float y, const UiState& state, const PanelFrame& frame,
                                 const std::vector<PanelHit>& hits) const;
@@ -147,6 +170,8 @@ private:
 
     Area* m_area = nullptr;
     PanelWidget* m_panel = nullptr;
+    // 认领这次按下的内容控件：用它期间面板不再收到指针。
+    Widget* m_widget = nullptr;
 };
 
 // 可滚动面板的公共骨架：滚动状态、滚动条 id、分帧、命中与绘制都住在这里。
