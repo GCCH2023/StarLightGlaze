@@ -48,7 +48,7 @@ namespace
 }
 
 void MenuPopup::Layout(const gfx::Rect& anchor, std::vector<MenuEntry> entries, float scale,
-                       const Theme& theme, gfx::TextRenderer& text,
+                       const Theme& theme, gfx::ITextRenderer& text,
                        const gfx::Rect& windowBounds, MenuAnchor mode, float minWidth,
                        float maxHeight)
 {
@@ -199,7 +199,7 @@ void MenuPopup::RevealItem(int index)
     }
 }
 
-void MenuPopup::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+void MenuPopup::Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
                      int hoveredItem, int pressedItem) const
 {
     if (m_entries.empty() || m_bounds.IsEmpty())

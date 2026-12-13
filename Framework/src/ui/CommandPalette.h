@@ -12,6 +12,7 @@
 
 namespace gfx
 {
+class ITextRenderer;
 class TextRenderer;
 }
 
@@ -42,10 +43,10 @@ public:
 
     void Configure(Callbacks callbacks);
 
-    void Open(float scale, const Theme& theme, gfx::TextRenderer& text,
+    void Open(float scale, const Theme& theme, gfx::ITextRenderer& text,
               const gfx::Rect& windowBounds);
     void Close();
-    void Relayout(float scale, const Theme& theme, gfx::TextRenderer& text,
+    void Relayout(float scale, const Theme& theme, gfx::ITextRenderer& text,
                   const gfx::Rect& windowBounds);
     void RefreshResults();
     void SetCaretVisible(bool visible) noexcept { m_caretVisible = visible; }
@@ -94,7 +95,7 @@ public:
     void Scroll(int steps) { MoveSelection(-steps); }
 
 private:
-    void ComputeGeometry(float scale, const Theme& theme, gfx::TextRenderer& text,
+    void ComputeGeometry(float scale, const Theme& theme, gfx::ITextRenderer& text,
                          const gfx::Rect& windowBounds);
     void EnsureVisible();
     gfx::Rect RowBounds(int visibleRow) const;
@@ -110,7 +111,7 @@ private:
     gfx::Rect m_listBounds;
     gfx::Rect m_footerBounds;
     const Theme* m_theme = nullptr;
-    gfx::TextRenderer* m_text = nullptr;
+    gfx::ITextRenderer* m_text = nullptr;
     int m_selected = 0;
     int m_scroll = 0;
     int m_hover = -1;

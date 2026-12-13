@@ -62,7 +62,7 @@ void Tooltip::OnTimer(bool suppressed)
     RequestInvalidate();
 }
 
-void Tooltip::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+void Tooltip::Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
                    const gfx::Rect& clientBounds, float scale, bool suppressed) const
 {
     if (!m_visible || m_target == kNoWidget || suppressed || !m_textResolver)

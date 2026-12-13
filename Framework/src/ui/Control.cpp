@@ -23,7 +23,7 @@ namespace
     }
 
     // 图标用归一化坐标拼矩形，随按钮尺寸缩放；不依赖字体回退。
-    void DrawControlGlyph(gfx::UiRenderer& renderer, gfx::TextRenderer& text,
+    void DrawControlGlyph(gfx::IRenderer& renderer, gfx::ITextRenderer& text,
                           const gfx::Rect& bounds, ControlIcon icon, const gfx::Color& color,
                           float scale)
     {
@@ -238,7 +238,7 @@ void Button::Draw(const WidgetDrawContext& context) const
     Draw(context.renderer, context.text, context.state, context.theme, context.scale);
 }
 
-void Button::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const UiState& state,
+void Button::Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const UiState& state,
                   const Theme& theme, float scale) const
 {
     if (m_bounds.IsEmpty())
@@ -375,7 +375,7 @@ void CheckBox::Draw(const WidgetDrawContext& context) const
     Draw(context.renderer, context.text, context.state, context.theme, context.scale);
 }
 
-void CheckBox::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const UiState& state,
+void CheckBox::Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const UiState& state,
                     const Theme& theme, float scale) const
 {
     const ControlState st = QueryControl(state, m_id, m_enabled);
@@ -427,7 +427,7 @@ void Slider::Draw(const WidgetDrawContext& context) const
     Draw(context.renderer, context.text, context.state, context.theme, context.scale);
 }
 
-void Slider::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const UiState& state,
+void Slider::Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const UiState& state,
                   const Theme& theme, float scale) const
 {
     const ControlState st = QueryControl(state, m_id, m_enabled);
@@ -439,7 +439,7 @@ void Slider::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const UiSt
     }
 }
 
-void DrawSlider(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const gfx::Rect& row,
+void DrawSlider(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const gfx::Rect& row,
                 std::wstring_view label, std::wstring_view value, float position, bool hovered,
                 bool active, float scale, const Theme& theme, bool enabled)
 {
@@ -497,7 +497,7 @@ void DrawSlider(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const gfx::R
     renderer.FillRoundedRect(thumbRect, thumbRadius, thumbColor);
 }
 
-void DrawComboBox(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const gfx::Rect& row,
+void DrawComboBox(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const gfx::Rect& row,
                   std::wstring_view label, std::wstring_view value, bool hovered,
                   bool pressed, bool open, bool focused, float scale, const Theme& theme)
 {
@@ -550,7 +550,7 @@ void DrawComboBox(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const gfx:
     text.DrawTextRight(renderer, arrowRect, 2.0f * scale, L"▼", arrowStyle);
 }
 
-void DrawCheckbox(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const gfx::Rect& row,
+void DrawCheckbox(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const gfx::Rect& row,
                   std::wstring_view label, bool checked, bool hovered, bool focused,
                   float scale, const Theme& theme, bool enabled)
 {
@@ -593,7 +593,7 @@ void DrawCheckbox(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const gfx:
     text.DrawTextLeft(renderer, labelRect, 0.0f, label, labelStyle);
 }
 
-void DrawSectionHeader(gfx::UiRenderer& renderer, gfx::TextRenderer& text,
+void DrawSectionHeader(gfx::IRenderer& renderer, gfx::ITextRenderer& text,
                        const gfx::Rect& bounds, std::wstring_view title, bool expanded,
                        bool hovered, bool pressed, bool focused, float scale,
                        const Theme& theme)
@@ -645,7 +645,7 @@ void DrawSectionHeader(gfx::UiRenderer& renderer, gfx::TextRenderer& text,
     }
 }
 
-void DrawCheckerboard(gfx::UiRenderer& renderer, const gfx::Rect& bounds, float cellSize)
+void DrawCheckerboard(gfx::IRenderer& renderer, const gfx::Rect& bounds, float cellSize)
 {    if (bounds.IsEmpty() || cellSize <= 0.0f)
     {
         return;
@@ -668,7 +668,7 @@ void DrawCheckerboard(gfx::UiRenderer& renderer, const gfx::Rect& bounds, float 
     }
 }
 
-void DrawFocusRing(gfx::UiRenderer& renderer, const gfx::Rect& bounds, float radius, float scale,
+void DrawFocusRing(gfx::IRenderer& renderer, const gfx::Rect& bounds, float radius, float scale,
                    const Theme& theme)
 {
     if (!theme.showFocusRing)
@@ -696,7 +696,7 @@ gfx::Color InteractionBackground(const UiState& state, WidgetId id, gfx::Color i
     return idle;
 }
 
-void DrawColorSwatch(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const gfx::Rect& row,
+void DrawColorSwatch(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const gfx::Rect& row,
                      std::wstring_view label, const gfx::Color& color, bool hovered,
                      bool focused, float scale, const Theme& theme)
 {
@@ -727,7 +727,7 @@ void DrawColorSwatch(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const g
     text.DrawTextRight(renderer, valueRow, 0.0f, alpha, theme.captionStyle);
 }
 
-void DrawColorChip(gfx::UiRenderer& renderer, const gfx::Rect& bounds, const gfx::Color& color,
+void DrawColorChip(gfx::IRenderer& renderer, const gfx::Rect& bounds, const gfx::Color& color,
                    bool hovered, bool selected, bool focused, float scale, const Theme& theme)
 {
     if (bounds.IsEmpty())
@@ -757,7 +757,7 @@ void DrawColorChip(gfx::UiRenderer& renderer, const gfx::Rect& bounds, const gfx
     }
 }
 
-void DrawColorSwapButton(gfx::UiRenderer& renderer, const gfx::Rect& bounds, bool hovered,
+void DrawColorSwapButton(gfx::IRenderer& renderer, const gfx::Rect& bounds, bool hovered,
                          bool pressed, bool focused, float scale, const Theme& theme)
 {
     if (bounds.IsEmpty())
@@ -804,7 +804,7 @@ void DrawColorSwapButton(gfx::UiRenderer& renderer, const gfx::Rect& bounds, boo
     dash(left + 0.34f * size, top + 0.75f * size, head, 0.785f);
 }
 
-void DrawScrollbar(gfx::UiRenderer& renderer, const ScrollView& scroll, bool hovered,
+void DrawScrollbar(gfx::IRenderer& renderer, const ScrollView& scroll, bool hovered,
                    bool dragging, const Theme& theme)
 {
     if (!scroll.IsScrollable())
@@ -833,7 +833,7 @@ void DrawScrollbar(gfx::UiRenderer& renderer, const ScrollView& scroll, bool hov
     renderer.FillRoundedRect(thumb, radius, thumbColor);
 }
 
-gfx::Rect TextFieldCaretBounds(gfx::TextRenderer& text, const TextField& field,
+gfx::Rect TextFieldCaretBounds(gfx::ITextRenderer& text, const TextField& field,
                                const gfx::Rect& bounds, float scale, const Theme& theme)
 {
     if (bounds.IsEmpty())
@@ -863,7 +863,7 @@ gfx::Rect TextFieldCaretBounds(gfx::TextRenderer& text, const TextField& field,
     return { x, lineTop, x + 1.0f, lineTop + lineHeight };
 }
 
-void DrawTextField(gfx::UiRenderer& renderer, gfx::TextRenderer& text, TextField& field,
+void DrawTextField(gfx::IRenderer& renderer, gfx::ITextRenderer& text, TextField& field,
                    const gfx::Rect& bounds, float scale, bool focused, bool caretVisible,
                    const Theme& theme, const gfx::Rect* clip)
 {
@@ -959,7 +959,7 @@ void DrawTextField(gfx::UiRenderer& renderer, gfx::TextRenderer& text, TextField
     renderer.PopClip();
 }
 
-void DrawToolbarIcon(gfx::UiRenderer& renderer, gfx::TextRenderer& text,
+void DrawToolbarIcon(gfx::IRenderer& renderer, gfx::ITextRenderer& text,
                      const gfx::Rect& bounds, ToolbarIcon icon, float scale,
                      const gfx::Color& color)
 {

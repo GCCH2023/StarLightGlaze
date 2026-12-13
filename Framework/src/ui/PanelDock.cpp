@@ -371,7 +371,7 @@ void PanelDock::Cancel() noexcept
     m_sourceHeight = 0.0f;
 }
 
-void PanelDock::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+void PanelDock::Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
                      float scale, const gfx::Rect& client) const
 {
     if (!Dragging() || m_root == nullptr)

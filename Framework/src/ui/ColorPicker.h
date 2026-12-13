@@ -8,6 +8,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -81,7 +83,7 @@ public:
     // 以归一化步长微调当前值，返回是否发生变化。
     bool Nudge(Region region, float dx, float dy);
 
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme) const;
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme) const;
 
 private:
     bool m_open = false;

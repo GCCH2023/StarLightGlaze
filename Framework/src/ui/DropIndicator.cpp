@@ -73,7 +73,7 @@ void DropIndicator::Clear()
     m_edge = {};
 }
 
-void DropIndicator::Draw(gfx::UiRenderer& renderer, const Theme& theme) const
+void DropIndicator::Draw(gfx::IRenderer& renderer, const Theme& theme) const
 {
     if (m_mode == Mode::Line && !m_line.IsEmpty())
     {

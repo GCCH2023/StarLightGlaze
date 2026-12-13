@@ -9,6 +9,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -35,7 +37,7 @@ public:
     void Reset();
     void OnTimer(bool suppressed);
     bool Visible() const noexcept { return m_visible; }
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
               const gfx::Rect& clientBounds, float scale, bool suppressed) const;
     // Widget 统一事件签名：用绘制上下文里的客户区矩形，不做抑制判断。
     void Draw(const WidgetDrawContext& context) const override;

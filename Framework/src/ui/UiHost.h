@@ -75,10 +75,11 @@ public:
 
     gfx::Device& Gpu() noexcept { return m_device; }
     const gfx::Device& Gpu() const noexcept { return m_device; }
-    gfx::UiRenderer& Renderer() noexcept { return m_ui; }
-    const gfx::UiRenderer& Renderer() const noexcept { return m_ui; }
-    gfx::TextRenderer& Text() noexcept { return m_text; }
-    const gfx::TextRenderer& Text() const noexcept { return m_text; }
+    // 对外只给绘制接口：具体后端（D3D11）留在实现里。
+    gfx::IRenderer& Renderer() noexcept { return m_ui; }
+    const gfx::IRenderer& Renderer() const noexcept { return m_ui; }
+    gfx::ITextRenderer& Text() noexcept { return m_text; }
+    const gfx::ITextRenderer& Text() const noexcept { return m_text; }
 
     // ---- 控件状态与命中 ----
     WidgetTree& Widgets() noexcept { return m_widgets; }

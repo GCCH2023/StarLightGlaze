@@ -127,7 +127,7 @@ CursorKind Splitter::CursorAt(float x, float y) const
                                                  : CursorKind::SizeNorthSouth;
 }
 
-void Splitter::Draw(gfx::UiRenderer& renderer, const Theme& theme, float scale) const
+void Splitter::Draw(gfx::IRenderer& renderer, const Theme& theme, float scale) const
 {
     if (m_root == nullptr)
     {

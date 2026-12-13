@@ -2,7 +2,7 @@
 
 #include "core/Log.h"
 #include "core/Text.h"
-#include "gfx/UiRenderer.h"
+#include "gfx/IRenderer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -94,21 +94,20 @@ void TextRenderer::Shutdown() noexcept
     m_measureCache.clear();
     m_glyphs.clear();
     m_fonts.clear();
-    m_atlasView.Reset();
-    m_atlas.Reset();
-    m_fontCollection.Reset();
-    m_factory2.Reset();
-    m_factory.Reset();
-    m_context.Reset();
-    m_device.Reset();
+    m_atlas.Shutdown();
     m_atlasWidth = 0;
     m_atlasHeight = 0;
     m_atlasX = 0;
     m_atlasY = 0;
     m_atlasRowHeight = 0;
+    m_fontCollection.Reset();
+    m_factory2.Reset();
+    m_factory.Reset();
+    m_context.Reset();
+    m_device.Reset();
 }
 
-void TextRenderer::SetDpiScale(float scale) noexcept
+void TextRenderer::SetDpiScale(float scale)
 {
     const float next = scale > 0.0f ? scale : 1.0f;
     if (next != m_dpiScale)
@@ -121,24 +120,9 @@ void TextRenderer::SetDpiScale(float scale) noexcept
 
 bool TextRenderer::CreateAtlas()
 {
-    D3D11_TEXTURE2D_DESC desc{};
-    desc.Width = kAtlasWidth;
-    desc.Height = kAtlasHeight;
-    desc.MipLevels = 1;
-    desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R8_UNORM;
-    desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-
-    HRESULT hr = m_device->CreateTexture2D(&desc, nullptr, &m_atlas);
-    if (SUCCEEDED(hr))
+    if (!m_atlas.Initialize(m_device.Get(), kAtlasWidth, kAtlasHeight, TextureFormat::R8))
     {
-        hr = m_device->CreateShaderResourceView(m_atlas.Get(), nullptr, &m_atlasView);
-    }
-    if (FAILED(hr) || m_atlas == nullptr || m_atlasView == nullptr)
-    {
-        SLG_LOG_ERROR("glyph atlas creation failed (0x{:08X})", static_cast<unsigned>(hr));
+        SLG_LOG_ERROR("glyph atlas creation failed");
         return false;
     }
 
@@ -322,7 +306,7 @@ float TextRenderer::MeasureWidth(std::wstring_view text, const TextStyle& style)
     return width;
 }
 
-float TextRenderer::DrawText(UiRenderer& renderer, float x, float baselineY,
+float TextRenderer::DrawText(IRenderer& renderer, float x, float baselineY,
                              std::wstring_view text, const TextStyle& style)
 {
     if (!IsReady() || text.empty() || style.size <= 0.0f)
@@ -382,7 +366,7 @@ float TextRenderer::DrawText(UiRenderer& renderer, float x, float baselineY,
                     glyphY + static_cast<float>(glyph->height),
                 };
                 const Rect uv{ glyph->u0, glyph->v0, glyph->u1, glyph->v1 };
-                renderer.DrawTextureQuad(destination, uv, style.color, m_atlasView.Get());
+                renderer.DrawMaskQuad(destination, uv, style.color, &m_atlas);
             }
         }
         penX += metrics[i].advanceWidth * emScale;
@@ -483,22 +467,18 @@ const TextRenderer::GlyphEntry* TextRenderer::GetGlyph(uint32_t fontId, IDWriteF
         return nullptr;
     }
 
-    D3D11_BOX box{};
-    box.left = static_cast<UINT>(atlasX);
-    box.top = static_cast<UINT>(atlasY);
-    box.right = static_cast<UINT>(atlasX + entry.width);
-    box.bottom = static_cast<UINT>(atlasY + entry.height);
-    box.front = 0;
-    box.back = 1;
-    m_context->UpdateSubresource(
-        m_atlas.Get(), 0, &box, pixels.data(), static_cast<UINT>(entry.width), 0);
+    m_atlas.UpdateOffset(
+        m_context.Get(), pixels.data(), static_cast<uint32_t>(entry.width),
+        { static_cast<float>(atlasX), static_cast<float>(atlasY),
+          static_cast<float>(atlasX + entry.width), static_cast<float>(atlasY + entry.height) },
+        0, 0);
 
-    const float atlasWidth = static_cast<float>(m_atlasWidth);
-    const float atlasHeight = static_cast<float>(m_atlasHeight);
-    entry.u0 = static_cast<float>(atlasX) / atlasWidth;
-    entry.v0 = static_cast<float>(atlasY) / atlasHeight;
-    entry.u1 = static_cast<float>(atlasX + entry.width) / atlasWidth;
-    entry.v1 = static_cast<float>(atlasY + entry.height) / atlasHeight;
+    const float atlasWidthF = static_cast<float>(m_atlasWidth);
+    const float atlasHeightF = static_cast<float>(m_atlasHeight);
+    entry.u0 = static_cast<float>(atlasX) / atlasWidthF;
+    entry.v0 = static_cast<float>(atlasY) / atlasHeightF;
+    entry.u1 = static_cast<float>(atlasX + entry.width) / atlasWidthF;
+    entry.v1 = static_cast<float>(atlasY + entry.height) / atlasHeightF;
 
     const auto inserted = m_glyphs.emplace(key, entry);
     return &inserted.first->second;
@@ -586,14 +566,14 @@ std::wstring TextRenderer::FitText(std::wstring_view text, float maxWidth,
     return fitted(low);
 }
 
-void TextRenderer::DrawTextLeft(UiRenderer& renderer, const Rect& bounds, float paddingLeft,
+void TextRenderer::DrawTextLeft(IRenderer& renderer, const Rect& bounds, float paddingLeft,
                                 std::wstring_view text, const TextStyle& style)
 {
     DrawText(renderer, bounds.left + paddingLeft, BaselineForVerticalCenter(bounds, style),
              text, style);
 }
 
-void TextRenderer::DrawTextClipped(UiRenderer& renderer, const Rect& bounds, float paddingLeft,
+void TextRenderer::DrawTextClipped(IRenderer& renderer, const Rect& bounds, float paddingLeft,
                                    std::wstring_view text, const TextStyle& style)
 {
     const float available = bounds.Width() - paddingLeft;
@@ -610,7 +590,7 @@ void TextRenderer::DrawTextClipped(UiRenderer& renderer, const Rect& bounds, flo
              fitted, style);
 }
 
-void TextRenderer::DrawTextRight(UiRenderer& renderer, const Rect& bounds, float paddingRight,
+void TextRenderer::DrawTextRight(IRenderer& renderer, const Rect& bounds, float paddingRight,
                                  std::wstring_view text, const TextStyle& style)
 {
     const float width = MeasureWidth(text, style);
@@ -618,7 +598,7 @@ void TextRenderer::DrawTextRight(UiRenderer& renderer, const Rect& bounds, float
              BaselineForVerticalCenter(bounds, style), text, style);
 }
 
-void TextRenderer::DrawTextCentered(UiRenderer& renderer, const Rect& bounds,
+void TextRenderer::DrawTextCentered(IRenderer& renderer, const Rect& bounds,
                                     std::wstring_view text, const TextStyle& style)
 {
     const float width = MeasureWidth(text, style);

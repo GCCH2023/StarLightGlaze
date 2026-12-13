@@ -108,7 +108,7 @@ gfx::Rect ShiftUp(const gfx::Rect& rect, float offset)
 // 段内与 HsvToRgb 逐像素一致；饱和度和明度在色相固定时逐通道线性于该分量；
 // 不透明度只是 alpha 线性变化。渐变统一裁进滑轨的圆角轮廓，描边只负责边界线，
 // 不再让矩形渐变的直角从圆角两端露出去。
-void DrawBarTrack(gfx::UiRenderer& renderer, const gfx::Rect& track, int kind, const gfx::Color& base,
+void DrawBarTrack(gfx::IRenderer& renderer, const gfx::Rect& track, int kind, const gfx::Color& base,
                   float scale, const Theme& theme)
 {
     if (track.IsEmpty())
@@ -170,7 +170,7 @@ void DrawBarTrack(gfx::UiRenderer& renderer, const gfx::Rect& track, int kind, c
     renderer.StrokeRoundedRect(track, radius, std::max(1.0f, scale), theme.border);
 }
 
-void DrawBarThumb(gfx::UiRenderer& renderer, const gfx::Rect& track, float position, float scale)
+void DrawBarThumb(gfx::IRenderer& renderer, const gfx::Rect& track, float position, float scale)
 {
     const float x = track.left + std::clamp(position, 0.0f, 1.0f) * track.Width();
     const float halfWidth = 3.0f * scale;
@@ -183,7 +183,7 @@ void DrawBarThumb(gfx::UiRenderer& renderer, const gfx::Rect& track, float posit
                                { 0.0f, 0.0f, 0.0f, 0.45f });
 }
 
-void DrawViewButton(gfx::UiRenderer& renderer, const gfx::Rect& bounds, int kind, bool active,
+void DrawViewButton(gfx::IRenderer& renderer, const gfx::Rect& bounds, int kind, bool active,
                     bool hovered, bool pressed, bool focused, float scale, const Theme& theme)
 {
     if (bounds.IsEmpty())
@@ -281,7 +281,7 @@ void RingPoint(const gfx::Rect& wheelRect, float radius, float hue, float* x, fl
     *y = centerY + std::sin(angle) * radius;
 }
 
-void DrawWheelRing(gfx::UiRenderer& renderer, const gfx::Rect& wheelRect, float radius,
+void DrawWheelRing(gfx::IRenderer& renderer, const gfx::Rect& wheelRect, float radius,
                    float thickness)
 {
     for (int index = 0; index < kRingSegments; ++index)
@@ -306,7 +306,7 @@ void DrawWheelRing(gfx::UiRenderer& renderer, const gfx::Rect& wheelRect, float 
 // 先横向铺白→纯色，再压一层 alpha 从 0 到 1 的黑，两次都是仿射，拼出来
 // 才与 HsvToRgb 逐像素一致，也顺带消掉了原来按条带铺出来的台阶。
 // 两条命令相邻同裁剪，渲染器会合成一次绘制。
-void DrawWheelSquare(gfx::UiRenderer& renderer, const gfx::Rect& square, float hue, float scale,
+void DrawWheelSquare(gfx::IRenderer& renderer, const gfx::Rect& square, float hue, float scale,
                      const Theme& theme)
 {
     if (square.IsEmpty())
@@ -321,7 +321,7 @@ void DrawWheelSquare(gfx::UiRenderer& renderer, const gfx::Rect& square, float h
     renderer.StrokeRoundedRect(square, 2.0f * scale, std::max(1.0f, scale), theme.border);
 }
 
-void DrawWheelThumb(gfx::UiRenderer& renderer, float x, float y, float scale)
+void DrawWheelThumb(gfx::IRenderer& renderer, float x, float y, float scale)
 {
     const float radius = 5.0f * scale;
     const gfx::Rect thumb{ x - radius, y - radius, x + radius, y + radius };

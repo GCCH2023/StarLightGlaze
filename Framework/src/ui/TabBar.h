@@ -8,6 +8,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -59,7 +61,7 @@ public:
     int HitTestClose(float x, float y) const;
     gfx::Rect CloseBounds(int index) const;
 
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
               int hovered) const;
 
 private:

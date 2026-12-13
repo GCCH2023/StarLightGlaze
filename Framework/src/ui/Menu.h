@@ -7,6 +7,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -49,11 +51,11 @@ public:
     // minWidth 供下拉列表等需要与触发控件同宽的场景使用（单位 DIP）。
     // maxHeight 为 0 表示只受窗口高度限制；超出时条目改为滚动展示。
     void Layout(const gfx::Rect& anchor, std::vector<MenuEntry> entries, float scale,
-                const Theme& theme, gfx::TextRenderer& text,
+                const Theme& theme, gfx::ITextRenderer& text,
                 const gfx::Rect& windowBounds, MenuAnchor mode = MenuAnchor::Below,
                 float minWidth = 0.0f, float maxHeight = 0.0f);
 
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
               int hoveredItem, int pressedItem) const;
 
     void Clear();

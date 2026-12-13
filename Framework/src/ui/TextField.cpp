@@ -487,7 +487,7 @@ void TextField::SetCaretPoint(float x, float y) const noexcept
     m_caretPointY = y;
 }
 
-void TextField::PlaceCaretAt(float localX, gfx::TextRenderer& text, const gfx::TextStyle& style,
+void TextField::PlaceCaretAt(float localX, gfx::ITextRenderer& text, const gfx::TextStyle& style,
                              bool extend)
 {
     const int length = static_cast<int>(m_text.size());
@@ -520,7 +520,7 @@ void TextField::PlaceCaretAt(float localX, gfx::TextRenderer& text, const gfx::T
     SetCaret(best, extend);
 }
 
-void TextField::EnsureVisible(float innerWidth, gfx::TextRenderer& text,
+void TextField::EnsureVisible(float innerWidth, gfx::ITextRenderer& text,
                               const gfx::TextStyle& style, float caretExtra) const
 {
     if (innerWidth <= 0.0f)
@@ -544,7 +544,7 @@ void TextField::EnsureVisible(float innerWidth, gfx::TextRenderer& text,
     m_scrollX = std::clamp(m_scrollX, 0.0f, std::max(contentWidth - innerWidth, 0.0f));
 }
 
-float TextField::CaretOffset(gfx::TextRenderer& text, const gfx::TextStyle& style) const
+float TextField::CaretOffset(gfx::ITextRenderer& text, const gfx::TextStyle& style) const
 {
     return text.MeasureWidth(
         std::wstring_view(m_text).substr(0, static_cast<size_t>(m_caret)), style);

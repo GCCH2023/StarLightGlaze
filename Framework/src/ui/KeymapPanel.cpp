@@ -39,7 +39,7 @@ void KeymapPanel::Configure(Callbacks callbacks)
     m_callbacks = std::move(callbacks);
 }
 
-void KeymapPanel::Open(const Theme& theme, gfx::TextRenderer& text)
+void KeymapPanel::Open(const Theme& theme, gfx::ITextRenderer& text)
 {
     m_open = true;
     m_theme = &theme;
@@ -91,7 +91,7 @@ void KeymapPanel::Close()
     RequestInvalidate();
 }
 
-void KeymapPanel::Toggle(const Theme& theme, gfx::TextRenderer& text)
+void KeymapPanel::Toggle(const Theme& theme, gfx::ITextRenderer& text)
 {
     if (m_open)
     {
@@ -820,8 +820,8 @@ void KeymapPanel::Draw(const WidgetDrawContext& context) const
         return;
     }
     (void)context.state;
-    gfx::UiRenderer& ui = context.renderer;
-    gfx::TextRenderer& text = context.text;
+    gfx::IRenderer& ui = context.renderer;
+    gfx::ITextRenderer& text = context.text;
     const Theme& theme = context.theme;
 
     const float scale = m_scale > 0.0f ? m_scale : 1.0f;

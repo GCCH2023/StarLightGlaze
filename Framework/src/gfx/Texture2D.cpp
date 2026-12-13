@@ -19,13 +19,15 @@ struct Texture2D::Impl
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
     uint32_t width = 0;
     uint32_t height = 0;
+    uint32_t bytesPerPixel = 4;
 };
 
 Texture2D::Texture2D() : m_impl(std::make_unique<Impl>()) {}
 
 Texture2D::~Texture2D() = default;
 
-bool Texture2D::Initialize(ID3D11Device* device, uint32_t width, uint32_t height)
+bool Texture2D::Initialize(ID3D11Device* device, uint32_t width, uint32_t height,
+                           TextureFormat format)
 {
     if (device == nullptr || width == 0 || height == 0)
     {
@@ -37,7 +39,7 @@ bool Texture2D::Initialize(ID3D11Device* device, uint32_t width, uint32_t height
     desc.Height = height;
     desc.MipLevels = 1;
     desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.Format = format == TextureFormat::R8 ? DXGI_FORMAT_R8_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
     desc.SampleDesc.Count = 1;
     desc.Usage = D3D11_USAGE_DEFAULT;
     desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
@@ -65,6 +67,7 @@ bool Texture2D::Initialize(ID3D11Device* device, uint32_t width, uint32_t height
     m_impl->view = view;
     m_impl->width = width;
     m_impl->height = height;
+    m_impl->bytesPerPixel = format == TextureFormat::R8 ? 1u : 4u;
     return true;
 }
 
@@ -138,7 +141,7 @@ void Texture2D::UpdateOffset(ID3D11DeviceContext* context, const void* pixels, u
     const int originTop = sourceTop + (top - rawTop);
     const auto* base = static_cast<const uint8_t*>(pixels);
     const uint8_t* source = base + static_cast<size_t>(std::max(originTop, 0)) * rowPitch +
-                            static_cast<size_t>(std::max(originLeft, 0)) * 4;
+                            static_cast<size_t>(std::max(originLeft, 0)) * m_impl->bytesPerPixel;
     context->UpdateSubresource(m_impl->texture.Get(), 0, &box, source, rowPitch, 0);
 }
 
@@ -154,7 +157,7 @@ void Texture2D::UpdateOffsetPremultiplied(ID3D11DeviceContext* context, const vo
                                           uint32_t rowPitch, const Rect& region, int sourceLeft,
                                           int sourceTop)
 {
-    if (!IsReady() || context == nullptr || pixels == nullptr)
+    if (!IsReady() || context == nullptr || pixels == nullptr || m_impl->bytesPerPixel != 4)
     {
         return;
     }

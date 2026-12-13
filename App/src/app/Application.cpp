@@ -130,7 +130,7 @@ Application::Application()
     { OnSliderEnd(id, cancelled); };
     m_appUi.panelCallbacks.colorEdited = [this](float hue, float saturation, float value, float alpha)
     { ApplyColorPanelEdit(hue, saturation, value, alpha); };
-    m_appUi.panelCallbacks.paintNavigator = [this](gfx::UiRenderer& renderer, const gfx::Rect& content,
+    m_appUi.panelCallbacks.paintNavigator = [this](gfx::IRenderer& renderer, const gfx::Rect& content,
                                              float scale)
     { PaintNavigatorContent(renderer, content, scale); };
     m_appUi.panelCallbacks.toolTitles =

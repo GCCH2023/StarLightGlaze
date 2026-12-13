@@ -13,6 +13,7 @@
 
 namespace gfx
 {
+class ITextRenderer;
 class TextRenderer;
 }
 
@@ -39,9 +40,9 @@ public:
 
     void Open(uint32_t targetId, std::wstring_view text, const gfx::Rect& anchor,
               const gfx::Rect& clip, float scale, const Theme& theme,
-              gfx::TextRenderer& textRenderer);
+              gfx::ITextRenderer& textRenderer);
     void Relayout(const gfx::Rect& anchor, const gfx::Rect& clip, float scale,
-                  const Theme& theme, gfx::TextRenderer& textRenderer);
+                  const Theme& theme, gfx::ITextRenderer& textRenderer);
     void Close();
 
     bool IsActive() const noexcept { return m_active; }
@@ -98,7 +99,7 @@ private:
     TextSelection m_selection;
     gfx::Rect m_clip;
     const Theme* m_theme = nullptr;
-    gfx::TextRenderer* m_text = nullptr;
+    gfx::ITextRenderer* m_text = nullptr;
     uint32_t m_targetId = 0;
     float m_scale = 1.0f;
     bool m_active = false;

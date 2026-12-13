@@ -4,6 +4,7 @@
 
 namespace gfx
 {
+class IRenderer;
 class UiRenderer;
 }
 
@@ -54,7 +55,7 @@ enum class Glyph
 
 // 在 bounds 内居中绘制图形。形状按 20×20 的设计网格定义，随 DPI 缩放，
 // 颜色由调用方按按钮状态给出（选中/悬停/常态）。
-void DrawGlyph(gfx::UiRenderer& renderer, const gfx::Rect& bounds, Glyph glyph, float scale,
+void DrawGlyph(gfx::IRenderer& renderer, const gfx::Rect& bounds, Glyph glyph, float scale,
                const gfx::Color& color);
 
 } // namespace ui

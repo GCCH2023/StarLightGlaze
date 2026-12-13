@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gfx/ITextRenderer.h"
+#include "gfx/Texture2D.h"
 #include "gfx/Types.h"
 
 #include <Windows.h>
@@ -16,18 +18,10 @@
 namespace gfx
 {
 
-class UiRenderer;
+class IRenderer;
 
-struct TextStyle
-{
-    std::wstring family = L"Microsoft YaHei UI";
-    float size = 13.0f; // DIP
-    int weight = 400;   // DWRITE_FONT_WEIGHT
-    Color color = { 1.0f, 1.0f, 1.0f, 1.0f };
-};
-
-// DirectWrite 字形图集：按需把字形光栅化进 R8 图集，绘制时输出纹理四边形。
-class TextRenderer final
+// DirectWrite 实现的字形图集：按需把字形光栅化进 R8 图集，绘制时输出纹理四边形。
+class TextRenderer final : public ITextRenderer
 {
 public:
     TextRenderer() = default;
@@ -37,30 +31,29 @@ public:
     bool Initialize(ID3D11Device* device, float dpiScale);
     void Shutdown() noexcept;
 
-    void SetDpiScale(float scale) noexcept;
-    float DpiScale() const noexcept { return m_dpiScale; }
+    // ---- ITextRenderer ----
+    void SetDpiScale(float scale) override;
+    float DpiScale() const override { return m_dpiScale; }
 
-    float Ascent(const TextStyle& style);
-    float Descent(const TextStyle& style);
-    float LineHeight(const TextStyle& style);
-    float MeasureWidth(std::wstring_view text, const TextStyle& style);
-    // 返回能放进 maxWidth 的一行文本；放不下时截尾并追加省略号。
-    std::wstring FitText(std::wstring_view text, float maxWidth, const TextStyle& style);
+    float Ascent(const TextStyle& style) override;
+    float Descent(const TextStyle& style) override;
+    float LineHeight(const TextStyle& style) override;
+    float MeasureWidth(std::wstring_view text, const TextStyle& style) override;
+    std::wstring FitText(std::wstring_view text, float maxWidth,
+                         const TextStyle& style) override;
 
-    // 以 (x, baselineY) 为基线原点绘制一行文本，返回文本结束处的 x。
-    float DrawText(UiRenderer& renderer, float x, float baselineY, std::wstring_view text,
-                   const TextStyle& style);
-    void DrawTextLeft(UiRenderer& renderer, const Rect& bounds, float paddingLeft,
-                      std::wstring_view text, const TextStyle& style);
-    // 只在 bounds 内绘制一行左对齐文本，超出部分由 FitText 收成省略号。
-    void DrawTextClipped(UiRenderer& renderer, const Rect& bounds, float paddingLeft,
-                         std::wstring_view text, const TextStyle& style);
-    void DrawTextRight(UiRenderer& renderer, const Rect& bounds, float paddingRight,
-                       std::wstring_view text, const TextStyle& style);
-    void DrawTextCentered(UiRenderer& renderer, const Rect& bounds, std::wstring_view text,
-                          const TextStyle& style);
+    float DrawText(IRenderer& renderer, float x, float baselineY, std::wstring_view text,
+                   const TextStyle& style) override;
+    void DrawTextLeft(IRenderer& renderer, const Rect& bounds, float paddingLeft,
+                      std::wstring_view text, const TextStyle& style) override;
+    void DrawTextClipped(IRenderer& renderer, const Rect& bounds, float paddingLeft,
+                         std::wstring_view text, const TextStyle& style) override;
+    void DrawTextRight(IRenderer& renderer, const Rect& bounds, float paddingRight,
+                       std::wstring_view text, const TextStyle& style) override;
+    void DrawTextCentered(IRenderer& renderer, const Rect& bounds, std::wstring_view text,
+                          const TextStyle& style) override;
 
-    bool IsReady() const noexcept { return m_atlasView != nullptr; }
+    bool IsReady() const override { return m_atlas.IsReady(); }
 
 private:
     struct FontKey
@@ -143,8 +136,7 @@ private:
     Microsoft::WRL::ComPtr<IDWriteFactory> m_factory;
     Microsoft::WRL::ComPtr<IDWriteFactory2> m_factory2;
     Microsoft::WRL::ComPtr<IDWriteFontCollection> m_fontCollection;
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_atlas;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_atlasView;
+    Texture2D m_atlas;
 
     std::unordered_map<FontKey, std::unique_ptr<FontEntry>, FontKeyHash> m_fonts;
     std::unordered_map<uint64_t, GlyphEntry> m_glyphs;

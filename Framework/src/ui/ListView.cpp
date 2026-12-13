@@ -440,7 +440,7 @@ int ListView::SlotAt(float y, const ListMetrics& metrics, float scrollOffset) co
     return std::clamp(slot, 0, RowCount());
 }
 
-void ListView::DrawDropIndicator(gfx::UiRenderer& renderer, const Theme& theme,
+void ListView::DrawDropIndicator(gfx::IRenderer& renderer, const Theme& theme,
                                  const ListMetrics& metrics, float scrollOffset,
                                  float scale) const
 {
@@ -554,7 +554,7 @@ void ListView::CellBounds(const gfx::Rect& area, float scale, std::vector<gfx::R
     }
 }
 
-void ListView::DrawCells(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+void ListView::DrawCells(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
                          const ListMetrics& metrics, const gfx::Rect& label,
                          const ListRow& row) const
 {
@@ -606,7 +606,7 @@ void ListView::DrawCells(gfx::UiRenderer& renderer, gfx::TextRenderer& text, con
     }
 }
 
-void ListView::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+void ListView::Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
                     const UiState& state, const ListMetrics& metrics, float scrollOffset,
                     float scale, std::wstring_view emptyText) const
 {

@@ -11,6 +11,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -50,8 +52,8 @@ struct KeyInput
 
 struct WidgetDrawContext
 {
-    gfx::UiRenderer& renderer;
-    gfx::TextRenderer& text;
+    gfx::IRenderer& renderer;
+    gfx::ITextRenderer& text;
     const Theme& theme;
     const UiState& state;
     float scale = 1.0f;

@@ -14,7 +14,7 @@ namespace
 class IconPen
 {
 public:
-    IconPen(gfx::UiRenderer& renderer, const gfx::Rect& bounds, float scale,
+    IconPen(gfx::IRenderer& renderer, const gfx::Rect& bounds, float scale,
             const gfx::Color& color)
         : m_renderer(renderer)
         , m_color(color)
@@ -137,7 +137,7 @@ private:
         return { X(x0), Y(y0), X(x1), Y(y1) };
     }
 
-    gfx::UiRenderer& m_renderer;
+    gfx::IRenderer& m_renderer;
     gfx::Color m_color;
     float m_unit = 1.0f;
     float m_left = 0.0f;
@@ -372,7 +372,7 @@ void DrawNodePath(const IconPen& pen)
 
 } // namespace
 
-void DrawGlyph(gfx::UiRenderer& renderer, const gfx::Rect& bounds, Glyph glyph, float scale,
+void DrawGlyph(gfx::IRenderer& renderer, const gfx::Rect& bounds, Glyph glyph, float scale,
                const gfx::Color& color)
 {
     if (bounds.IsEmpty())

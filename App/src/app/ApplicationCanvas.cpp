@@ -762,7 +762,7 @@ void Application::DrawNavigator()
     m_uiHost.Renderer().PopClip();
 }
 
-void Application::PaintNavigatorThumbnail(gfx::UiRenderer& renderer, const gfx::Rect& content,
+void Application::PaintNavigatorThumbnail(gfx::IRenderer& renderer, const gfx::Rect& content,
                                           const gfx::Rect& clip, float scale) const
 {
     renderer.PushClip(clip);
@@ -827,7 +827,7 @@ void Application::PaintNavigatorThumbnail(gfx::UiRenderer& renderer, const gfx::
     renderer.PopClip();
 }
 
-void Application::PaintNavigatorContent(gfx::UiRenderer& renderer, const gfx::Rect& inner,
+void Application::PaintNavigatorContent(gfx::IRenderer& renderer, const gfx::Rect& inner,
                                         float scale) const
 {
     if (inner.IsEmpty())
@@ -982,9 +982,9 @@ void Application::DrawCanvasView()
             // 最近邻取样只给二值笔放大查看：像素画要清晰的像素块。普通画笔的柔边
             // 一旦被最近邻放大就会量化成台阶，看起来就是明显的锯齿。
             const bool pixelArt = m_state.activeTool == kToolBinPen && m_view.zoom >= 1.0f;
-            const gfx::UiRenderer::TextureSampling sampling =
-                pixelArt ? gfx::UiRenderer::TextureSampling::Nearest
-                         : gfx::UiRenderer::TextureSampling::Linear;
+            const gfx::TextureSampling sampling =
+                pixelArt ? gfx::TextureSampling::Nearest
+                         : gfx::TextureSampling::Linear;
             m_uiHost.Renderer().DrawImageQuadCornersPremultiplied(
                 document, documentUv, { 1.0f, 1.0f, 1.0f, 1.0f }, texture, sampling);
         }

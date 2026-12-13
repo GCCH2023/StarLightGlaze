@@ -13,6 +13,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -85,7 +87,7 @@ public:
                                            AreaKey key = kNoAreaKey);
 
     void Layout(const gfx::Rect& bounds, float scale, const Theme& theme);
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
               const UiState& state) const;
 
     // 命中分割条：grab 为边界两侧的容差（像素）。命中时填充 handle 并返回 true。
@@ -166,7 +168,7 @@ public:
 
 private:
     void BuildHitItems(const Theme& theme);
-    void DrawLeaf(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+    void DrawLeaf(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
                   const UiState& state) const;
     float Weight(size_t index) const noexcept;
     // 本容器里的弹性子项还能让出多少 DIP：上一次布局分到的弹性长度，减去它们

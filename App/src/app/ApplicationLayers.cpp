@@ -1219,9 +1219,9 @@ void Application::DrawLayerTiles(const app::LayerItem& layer, float opacity)
     // 最近邻取样只给二值笔放大查看：像素画要清晰的像素块。普通画笔仍用线性取样，
     // 否则柔边在放大或高 DPI 下会被量化成明显锯齿。
     const bool pixelArt = m_state.activeTool == kToolBinPen && m_view.zoom >= 1.0f;
-    const gfx::UiRenderer::TextureSampling sampling =
-        pixelArt ? gfx::UiRenderer::TextureSampling::Nearest
-                 : gfx::UiRenderer::TextureSampling::Linear;
+    const gfx::TextureSampling sampling =
+        pixelArt ? gfx::TextureSampling::Nearest
+                 : gfx::TextureSampling::Linear;
 
     // 瓦片纹理与文档同向存放：屏幕角对应的文档角点已知，UV 就是该角点在
     // 格子内的比例。旋转/镜像只影响哪个文档角点落在屏幕的左上等位置，

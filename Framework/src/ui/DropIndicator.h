@@ -4,6 +4,7 @@
 
 namespace gfx
 {
+class IRenderer;
 class UiRenderer;
 }
 
@@ -32,7 +33,7 @@ public:
     // 插入线或高亮半区的矩形；隐藏时为空。
     const gfx::Rect& Bounds() const noexcept { return m_mode == Mode::Region ? m_region : m_line; }
 
-    void Draw(gfx::UiRenderer& renderer, const Theme& theme) const;
+    void Draw(gfx::IRenderer& renderer, const Theme& theme) const;
 
 private:
     enum class Mode

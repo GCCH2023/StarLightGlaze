@@ -15,6 +15,7 @@
 
 namespace gfx
 {
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -57,9 +58,9 @@ public:
 
     void Configure(Callbacks callbacks);
 
-    void Open(const Theme& theme, gfx::TextRenderer& text);
+    void Open(const Theme& theme, gfx::ITextRenderer& text);
     void Close();
-    void Toggle(const Theme& theme, gfx::TextRenderer& text);
+    void Toggle(const Theme& theme, gfx::ITextRenderer& text);
 
     void SetViewport(int clientWidth, int clientHeight, float scale);
     void SetCaretVisible(bool visible) noexcept { m_caretVisible = visible; }
@@ -158,7 +159,7 @@ private:
     std::wstring m_status;
     bool m_statusError = false;
 
-    gfx::TextRenderer* m_text = nullptr;
+    gfx::ITextRenderer* m_text = nullptr;
     const Theme* m_theme = nullptr;
 
     int m_clientWidth = 0;

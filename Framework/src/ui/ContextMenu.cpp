@@ -24,7 +24,7 @@ void ContextMenu::Configure(ExecuteFn execute, WindowBoundsFn windowBounds, Noti
     m_notify = std::move(notify);
 }
 
-void ContextMenu::SetVisuals(gfx::TextRenderer* text, const Theme* theme, float scale)
+void ContextMenu::SetVisuals(gfx::ITextRenderer* text, const Theme* theme, float scale)
 {
     m_text = text;
     m_theme = theme;
@@ -572,7 +572,7 @@ void ContextMenu::ExecuteHovered()
     ExecuteEntry(copy);
 }
 
-void ContextMenu::Draw(gfx::UiRenderer& ui, gfx::TextRenderer& text, const Theme& theme) const
+void ContextMenu::Draw(gfx::IRenderer& ui, gfx::ITextRenderer& text, const Theme& theme) const
 {
     if (!m_popup.IsOpen())
     {

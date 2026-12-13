@@ -766,12 +766,12 @@ void UiRenderer::PushRoundRect(const Rect& rect, float angle, float radius, floa
     }
 }
 
-void UiRenderer::DrawTextureQuad(const Rect& destination, const Rect& uv, const Color& color,
-                                 ID3D11ShaderResourceView* texture)
+void UiRenderer::DrawMaskQuad(const Rect& destination, const Rect& uv, const Color& color,
+                              TextureHandle texture)
 {
     PushTextureQuad(destination, QuadUv{ { uv.left, uv.right, uv.left, uv.right },
                                         { uv.top, uv.top, uv.bottom, uv.bottom } },
-                    color, texture, TextureMode::Mask);
+                    color, texture != nullptr ? texture->View() : nullptr, TextureMode::Mask);
 }
 
 void UiRenderer::DrawImageQuad(const Rect& destination, const Rect& uv, const Color& color,

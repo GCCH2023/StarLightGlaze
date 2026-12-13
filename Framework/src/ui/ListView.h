@@ -15,6 +15,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -208,11 +210,11 @@ public:
 
     // 显示行插入槽位（0..行数），由屏幕坐标、滚动偏移与同一份几何共同换算。
     int SlotAt(float y, const ListMetrics& metrics, float scrollOffset) const noexcept;
-    void DrawDropIndicator(gfx::UiRenderer& renderer, const Theme& theme,
+    void DrawDropIndicator(gfx::IRenderer& renderer, const Theme& theme,
                            const ListMetrics& metrics, float scrollOffset,
                            float scale) const;
 
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
               const UiState& state, const ListMetrics& metrics, float scrollOffset, float scale,
               std::wstring_view emptyText) const;
 
@@ -230,7 +232,7 @@ private:
                                  float scrollOffset) const;
 
     // label 是已扣掉滚动偏移的行内可用区（屏幕坐标），metrics 只用来取视口做裁剪恢复。
-    void DrawCells(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+    void DrawCells(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
                    const ListMetrics& metrics, const gfx::Rect& label, const ListRow& row) const;
 
     void EndPointerSession() noexcept;

@@ -10,6 +10,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -67,8 +69,8 @@ struct PanelFrame
 // "gfx/UiRenderer.h" 与 "gfx/TextRenderer.h"。
 struct PanelPaint
 {
-    gfx::UiRenderer& renderer;
-    gfx::TextRenderer& text;
+    gfx::IRenderer& renderer;
+    gfx::ITextRenderer& text;
     const Theme& theme;
     const UiState& state;
     // 面板整体矩形，与 Measure 收到的相同。
@@ -217,7 +219,7 @@ protected:
     PanelFrame MakeFrame(const gfx::Rect& header, const gfx::Rect& content,
                          const gfx::Rect& track, float contentHeight) const;
     // 画滚动条；悬停与按下按自己的滚动条 id 判定。
-    void DrawScrollbar(gfx::UiRenderer& renderer, const UiState& state,
+    void DrawScrollbar(gfx::IRenderer& renderer, const UiState& state,
                        const Theme& theme) const;
 
 private:

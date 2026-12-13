@@ -172,7 +172,7 @@ int TabBar::HitTestClose(float x, float y) const
     return -1;
 }
 
-void TabBar::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+void TabBar::Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
                   int hovered) const
 {
     if (m_bounds.IsEmpty() || m_tabs.size() != m_items.size())

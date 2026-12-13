@@ -10,6 +10,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -111,7 +113,7 @@ public:
     DockTarget Resolve(float x, float y, AreaKey source) const;
 
     // 拖动覆盖层：源面板描边 + 目标半区高亮 + 跟随指针的标签。
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
               float scale, const gfx::Rect& client) const;
 
 private:

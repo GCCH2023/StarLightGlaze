@@ -10,6 +10,7 @@
 
 namespace gfx
 {
+class IRenderer;
 class UiRenderer;
 }
 
@@ -40,7 +41,7 @@ public:
     void PointerLeave();
 
     CursorKind CursorAt(float x, float y) const override;
-    void Draw(gfx::UiRenderer& renderer, const Theme& theme, float scale) const;
+    void Draw(gfx::IRenderer& renderer, const Theme& theme, float scale) const;
     void Draw(const WidgetDrawContext& context) const override;
 
 private:

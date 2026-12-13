@@ -12,6 +12,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -81,7 +83,7 @@ public:
 
     bool HandlesKey(unsigned key) const noexcept;
     bool OnKey(const KeyInput& in) override;
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const UiState& state,
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const UiState& state,
               const Theme& theme, float scale) const;
     void Draw(const WidgetDrawContext& context) const override;
 
@@ -106,7 +108,7 @@ public:
 
     bool HandlesKey(unsigned key) const noexcept;
     bool OnKey(const KeyInput& in) override;
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const UiState& state,
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const UiState& state,
               const Theme& theme, float scale) const;
     void Draw(const WidgetDrawContext& context) const override;
 
@@ -128,7 +130,7 @@ public:
     bool HandlesKey(unsigned key) const noexcept;
     bool OnKey(const KeyInput& in) override;
     float Adjust(unsigned key, float value, bool fine) const noexcept;
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const UiState& state,
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const UiState& state,
               const Theme& theme, float scale) const;
     void Draw(const WidgetDrawContext& context) const override;
 

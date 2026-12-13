@@ -20,7 +20,14 @@ class Texture2D;
 // 只在绘制这一帧内有效。
 using TextureHandle = const Texture2D*;
 
-// 可由 CPU 增量更新的 RGBA8 2D 纹理，供画布图层等动态位图使用。
+// 纹理像素格式：位图图层用 RGBA8，字形图集等覆盖率图用单通道 R8。
+enum class TextureFormat
+{
+    Rgba8,
+    R8,
+};
+
+// 可由 CPU 增量更新的 2D 纹理，供画布图层等动态位图使用。
 class Texture2D final
 {
 public:
@@ -29,8 +36,8 @@ public:
     Texture2D(const Texture2D&) = delete;
     Texture2D& operator=(const Texture2D&) = delete;
 
-    // 固定为 RGBA8 UNORM：现有调用方都用这一种格式，不引入无用的格式参数。
-    bool Initialize(ID3D11Device* device, uint32_t width, uint32_t height);
+    bool Initialize(ID3D11Device* device, uint32_t width, uint32_t height,
+                    TextureFormat format = TextureFormat::Rgba8);
     void Shutdown() noexcept;
 
     // 上传 region（纹理内像素坐标）范围内的数据，rowPitch 为整行字节数。

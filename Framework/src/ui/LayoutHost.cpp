@@ -229,7 +229,7 @@ bool LayoutHost::EndDockDrag(bool commit)
     return moved;
 }
 
-void LayoutHost::DrawDockOverlay(gfx::UiRenderer& renderer, gfx::TextRenderer& text,
+void LayoutHost::DrawDockOverlay(gfx::IRenderer& renderer, gfx::ITextRenderer& text,
                                  const Theme& theme, float scale, const gfx::Rect& client) const
 {
     m_dock.Draw(renderer, text, theme, scale, client);
