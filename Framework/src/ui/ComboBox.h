@@ -12,6 +12,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -47,7 +49,7 @@ public:
 
     // control 为行内控件矩形；弹层与其左对齐、至少同宽。
     void Open(const gfx::Rect& control, float scale, const Theme& theme,
-              gfx::TextRenderer& text, const gfx::Rect& windowBounds);
+              gfx::ITextRenderer& text, const gfx::Rect& windowBounds);
     void Close();
 
     ComboInputResult PointerDown(float x, float y);
@@ -58,7 +60,7 @@ public:
     ComboInputResult HandleKey(unsigned key);
     void ScrollByItems(int items);
 
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme) const;
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme) const;
     // Widget 统一事件签名：绘制转发到上面的实现。
     void Draw(const WidgetDrawContext& context) const override;
     CursorKind CursorAt(float x, float y) const override;

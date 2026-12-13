@@ -141,7 +141,7 @@ int Application::WelcomeHoverAt(int x, int y) const
 
 void Application::DrawWelcomeScreen()
 {
-    if (!m_uiHost.D3D().IsReady())
+    if (!m_uiHost.Gpu().IsReady())
     {
         return;
     }
@@ -152,8 +152,8 @@ void Application::DrawWelcomeScreen()
         return;
     }
 
-    gfx::UiRenderer& renderer = m_uiHost.Renderer();
-    gfx::TextRenderer& text = m_uiHost.Text();
+    gfx::IRenderer& renderer = m_uiHost.Renderer();
+    gfx::ITextRenderer& text = m_uiHost.Text();
     const ui::Theme& theme = m_uiHost.ThemeRef();
     const float scale = m_uiHost.DpiScale();
     const float hairline = std::max(1.0f, scale);

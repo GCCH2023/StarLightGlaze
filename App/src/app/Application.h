@@ -390,10 +390,10 @@ private:
     // 缩略图内容区：在给定区域内按文档长宽比居中缩放。
     bool NavigatorFit(const gfx::Rect& inner, gfx::Rect& content, float& scale) const;
     // 在内容区里画图层叠图与视口框；clip 为调用方的裁剪范围。
-    void PaintNavigatorThumbnail(gfx::UiRenderer& renderer, const gfx::Rect& content,
+    void PaintNavigatorThumbnail(gfx::IRenderer& renderer, const gfx::Rect& content,
                                  const gfx::Rect& clip, float scale) const;
     // 停靠形态的入口：内容区与裁剪都由面板分帧给出。
-    void PaintNavigatorContent(gfx::UiRenderer& renderer, const gfx::Rect& inner,
+    void PaintNavigatorContent(gfx::IRenderer& renderer, const gfx::Rect& inner,
                                float scale) const;
     // 停靠/浮出切换；两者都改布局树，成功后各自重建并落盘。
     void DockNavigator();
@@ -539,7 +539,7 @@ private:
     bool RefreshLayerThumbnails();
     // dirty 为空表示整幅重算；否则只重算缩略图里与脏区相交的格子。
     bool UpdateLayerThumbnail(const app::LayerItem& layer, const gfx::Rect& dirty);
-    ID3D11ShaderResourceView* LayerThumbnailView(uint32_t layerId) const;
+    gfx::TextureHandle LayerThumbnailView(uint32_t layerId) const;
     // 最近一次缩略图刷新实际重采样的格子数：自检用它确认小改动没有整幅重算。
     int LastThumbnailCellCount() const noexcept { return m_lastThumbnailCellCount; }
     // 合成可见层到一张 RGBA8 位图（导出、缩略图）。栈序：列表末尾在最下面。

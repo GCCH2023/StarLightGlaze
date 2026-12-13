@@ -870,7 +870,7 @@ const ToolbarItem* Area::FindToolbarItem(WidgetId id) const
     return nullptr;
 }
 
-void Area::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+void Area::Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
                 const UiState& state) const
 {
     if (m_bounds.IsEmpty())
@@ -890,7 +890,7 @@ void Area::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme&
     DrawLeaf(renderer, text, theme, state);
 }
 
-void Area::DrawLeaf(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+void Area::DrawLeaf(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
                     const UiState& state) const
 {
     const float scale = m_scale > 0.0f ? m_scale : 1.0f;

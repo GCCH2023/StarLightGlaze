@@ -22,6 +22,7 @@
 
 namespace gfx
 {
+class IRenderer;
 class UiRenderer;
 }
 
@@ -65,7 +66,7 @@ namespace app
         std::function<void(ui::WidgetId id, float position)> sliderEdit;
         std::function<void(ui::WidgetId id, bool cancelled)> sliderEnd;
         std::function<void(float hue, float saturation, float value, float alpha)> colorEdited;
-        std::function<void(gfx::UiRenderer& renderer, const gfx::Rect& content, float scale)>
+        std::function<void(gfx::IRenderer& renderer, const gfx::Rect& content, float scale)>
             paintNavigator;
         std::vector<std::wstring> toolTitles;
         // 工具按钮的图形，按 kTools 表序，与 toolTitles 一一对应。

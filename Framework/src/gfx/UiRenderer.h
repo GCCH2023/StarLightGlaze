@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gfx/IRenderer.h"
 #include "gfx/Types.h"
 
 #include <Windows.h>
@@ -12,9 +13,9 @@
 namespace gfx
 {
 
-// 即时模式 2D 渲染器：圆角矩形实例 + 纹理四边形（字形图集等）。
-// 坐标单位为物理像素，原点位于窗口左上角。
-class UiRenderer final
+// D3D11 实现的即时模式 2D 渲染器：圆角矩形实例 + 纹理四边形（字形图集等）。
+// 界面只依赖 IRenderer，这里额外的帧边界与自检接口留给宿主。
+class UiRenderer final : public IRenderer
 {
 public:
     UiRenderer() = default;
@@ -32,62 +33,42 @@ public:
     void BeginFrame(uint32_t width, uint32_t height);
     void EndFrame();
 
-    // 纹理取样方式：放大查看像素时用 Nearest，缩小时用 Linear 避免闪烁。
-    enum class TextureSampling
-    {
-        Linear,
-        Nearest,
-    };
-
-    // 裁剪栈：PushClip 把新矩形与当前裁剪求交，PopClip 恢复上一层。
-    // 嵌套滚动、弹层覆盖与画布叠加都用这一对，调用方不再需要知道外层裁剪是什么。
-    void PushClip(const Rect& rect);
-    void PopClip();
-
     // 自检用：当前裁剪、栈深，以及上一帧结束时是否还有未弹出的裁剪。
     const Rect& CurrentClip() const noexcept { return m_clip; }
     size_t ClipDepth() const noexcept { return m_clipStack.size(); }
     bool HadClipImbalance() const noexcept { return m_clipImbalance; }
 
-    void FillRect(const Rect& rect, const Color& color);
-    void FillRoundedRect(const Rect& rect, float radius, const Color& color);
-    void StrokeRoundedRect(const Rect& rect, float radius, float thickness, const Color& color);
-    // 绕矩形中心旋转 angle 弧度；rect 是未旋转时的包围盒，用于画斜线、斜置图形。
-    void FillRotatedRoundRect(const Rect& rect, float angle, float radius, const Color& color);
+    // ---- IRenderer ----
+    void PushClip(const Rect& rect) override;
+    void PopClip() override;
+
+    void FillRect(const Rect& rect, const Color& color) override;
+    void FillRoundedRect(const Rect& rect, float radius, const Color& color) override;
+    void StrokeRoundedRect(const Rect& rect, float radius, float thickness,
+                           const Color& color) override;
+    void FillRotatedRoundRect(const Rect& rect, float angle, float radius,
+                              const Color& color) override;
     void StrokeRotatedRoundRect(const Rect& rect, float angle, float radius, float thickness,
-                                const Color& color);
-    // 四角异色的矩形：四个角分别给色，内部由光栅化做**仿射**插值。不带纹理，
-    // 也不做圆角/描边。双线性（比如带乘积项的两维渐变）不能只靠一次四角给色，
-    // 要拆成两层一维渐变叠出来，否则三角形内部对不齐、对角线上会露接缝。
+                                const Color& color) override;
     void FillGradientQuad(const Rect& rect, const Color& topLeft, const Color& topRight,
-                          const Color& bottomLeft, const Color& bottomRight);
-    // 带圆角蒙版的四角渐变：rect 决定颜色插值范围，clipRect 决定圆角裁剪轮廓。
-    // 多段渐变（如色相条的六段）可把每段作为 rect、把整条滑轨作为 clipRect，
-    // 这样内部接缝仍是直边，只有最外侧被裁成圆角。
+                          const Color& bottomLeft, const Color& bottomRight) override;
     void FillGradientRoundRect(const Rect& rect, float radius, const Color& topLeft,
                                const Color& topRight, const Color& bottomLeft,
-                               const Color& bottomRight);
+                               const Color& bottomRight) override;
     void FillGradientRoundRect(const Rect& rect, const Rect& clipRect, float radius,
                                const Color& topLeft, const Color& topRight,
-                               const Color& bottomLeft, const Color& bottomRight);
-    void DrawTextureQuad(const Rect& destination, const Rect& uv, const Color& color,
-                         ID3D11ShaderResourceView* texture);
-    // 按 RGBA 采样并乘以染色，用于位图图层等彩色纹理。
+                               const Color& bottomLeft, const Color& bottomRight) override;
     void DrawImageQuad(const Rect& destination, const Rect& uv, const Color& color,
-                       ID3D11ShaderResourceView* texture);
-    // 逐角 UV，用于 90° 旋转或镜像的贴图（四角 UV 不在一个矩形里）。
-    // sampling 为 Nearest 时按最近的纹素取样，放大画布可看到清晰的像素块。
+                       TextureHandle texture) override;
     void DrawImageQuadCorners(const Rect& destination, const QuadUv& uv, const Color& color,
-                              ID3D11ShaderResourceView* texture,
-                              TextureSampling sampling = TextureSampling::Linear);
-    // 预乘 alpha 纹理：color 的 RGB 需与 A 相同（通常都传不透明度），
-    // 这样双线性采样与 ONE / INV_SRC_ALPHA 混合都不会在边缘渗出黑色。
+                              TextureHandle texture, TextureSampling sampling) override;
     void DrawImageQuadPremultiplied(const Rect& destination, const Rect& uv, const Color& color,
-                                    ID3D11ShaderResourceView* texture);
+                                    TextureHandle texture) override;
     void DrawImageQuadCornersPremultiplied(const Rect& destination, const QuadUv& uv,
-                                           const Color& color,
-                                           ID3D11ShaderResourceView* texture,
-                                           TextureSampling sampling = TextureSampling::Linear);
+                                           const Color& color, TextureHandle texture,
+                                           TextureSampling sampling) override;
+    void DrawMaskQuad(const Rect& destination, const Rect& uv, const Color& color,
+                      TextureHandle texture) override;
 
 private:
     struct RectInstance

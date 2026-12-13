@@ -10,8 +10,8 @@ namespace ui
 // 内容只关心自己的视口、主题与当前交互状态。
 struct CanvasPaint
 {
-    gfx::UiRenderer& renderer;
-    gfx::TextRenderer& text;
+    gfx::IRenderer& renderer;
+    gfx::ITextRenderer& text;
     const Theme& theme;
     const UiState& state;
     const gfx::Rect& viewport;

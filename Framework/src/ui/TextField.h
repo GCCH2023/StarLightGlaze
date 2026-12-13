@@ -6,6 +6,7 @@
 
 namespace gfx
 {
+class ITextRenderer;
 class TextRenderer;
 struct TextStyle;
 }
@@ -72,12 +73,12 @@ public:
 
     // 点击位置使用内容坐标（不含滚动量），光标落在最近的字符边界。
     // extend 为真时固定锚点、只移动活动端，用于鼠标拖选与 Shift+点击。
-    void PlaceCaretAt(float localX, gfx::TextRenderer& text, const gfx::TextStyle& style,
+    void PlaceCaretAt(float localX, gfx::ITextRenderer& text, const gfx::TextStyle& style,
                       bool extend = false);
 
     float ScrollX() const noexcept { return m_scrollX; }
     // caretExtra 为光标右侧额外要露出的宽度：组合串预览用它撑开可视区。
-    void EnsureVisible(float innerWidth, gfx::TextRenderer& text, const gfx::TextStyle& style,
+    void EnsureVisible(float innerWidth, gfx::ITextRenderer& text, const gfx::TextStyle& style,
                        float caretExtra = 0.0f) const;
 
 private:
@@ -96,7 +97,7 @@ private:
 
     int PreviousBoundary(int index) const;
     int NextBoundary(int index) const;
-    float CaretOffset(gfx::TextRenderer& text, const gfx::TextStyle& style) const;
+    float CaretOffset(gfx::ITextRenderer& text, const gfx::TextStyle& style) const;
 
     // 记录改动前的状态；coalesce 为真且正处在连续输入段时不新增条目。
     void PushHistory(bool coalesce);

@@ -50,7 +50,7 @@ std::wstring_view ComboBox::SelectedText() const noexcept
 }
 
 void ComboBox::Open(const gfx::Rect& control, float scale, const Theme& theme,
-                    gfx::TextRenderer& text, const gfx::Rect& windowBounds)
+                    gfx::ITextRenderer& text, const gfx::Rect& windowBounds)
 {
     if (m_items.empty())
     {
@@ -214,7 +214,7 @@ void ComboBox::ScrollByItems(int items)
     }
 }
 
-void ComboBox::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme) const
+void ComboBox::Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme) const
 {
     if (m_open)
     {

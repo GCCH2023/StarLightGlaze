@@ -38,7 +38,7 @@ void PanelAssembly::Wire(const PanelSet& panels, PanelCallbacks* callbacks)
     panels.history->SetEmptyHint(app::kEmptyHistoryHint);
     // 停靠形态的导航器只提供外壳，缩略图仍由应用按当前视图绘制。
     panels.navigator->SetPainter(
-        [callbacks](gfx::UiRenderer& renderer, const gfx::Rect& content, float scale)
+        [callbacks](gfx::IRenderer& renderer, const gfx::Rect& content, float scale)
         { callbacks->paintNavigator(renderer, content, scale); });
 }
 

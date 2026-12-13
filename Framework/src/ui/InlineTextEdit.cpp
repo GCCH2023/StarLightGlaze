@@ -20,7 +20,7 @@ void InlineTextEdit::SetDoubleClickWindow(uint32_t windowMs, int spanX, int span
 
 void InlineTextEdit::Open(uint32_t targetId, std::wstring_view text,
                           const gfx::Rect& anchor, const gfx::Rect& clip, float scale,
-                          const Theme& theme, gfx::TextRenderer& textRenderer)
+                          const Theme& theme, gfx::ITextRenderer& textRenderer)
 {
     Close();
     m_targetId = targetId;
@@ -38,7 +38,7 @@ void InlineTextEdit::Open(uint32_t targetId, std::wstring_view text,
 }
 
 void InlineTextEdit::Relayout(const gfx::Rect& anchor, const gfx::Rect& clip, float scale,
-                              const Theme& theme, gfx::TextRenderer& textRenderer)
+                              const Theme& theme, gfx::ITextRenderer& textRenderer)
 {
     if (!m_active)
     {

@@ -249,7 +249,7 @@ PanelFrame ScrollablePanel::MakeFrame(const gfx::Rect& header, const gfx::Rect& 
     return frame;
 }
 
-void ScrollablePanel::DrawScrollbar(gfx::UiRenderer& renderer, const UiState& state,
+void ScrollablePanel::DrawScrollbar(gfx::IRenderer& renderer, const UiState& state,
                                     const Theme& theme) const
 {
     if (m_scrollId == kNoWidget)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gfx/Texture2D.h"
 #include "gfx/Types.h"
 #include "ui/DragSession.h"
 #include "ui/DropIndicator.h"
@@ -14,12 +15,11 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
-
-// 缩略图纹理直接以着色器资源视图交出：行只借这一刻的指针，纹理的生命周期归宿主。
-struct ID3D11ShaderResourceView;
 
 namespace ui
 {
@@ -75,7 +75,8 @@ struct ListRow
     gfx::Color swatchColor{};
     // 色块位置改画内容缩略图（位图纹理）；为空则退回 swatchColor 的纯色块。
     // 尺寸随行高固定，纹理自己负责等比与留边，行不参与缩放决策。
-    ID3D11ShaderResourceView* thumbnail = nullptr;
+    // 句柄只借这一刻的纹理，生命周期归宿主。
+    gfx::TextureHandle thumbnail = nullptr;
     // 组行：色块位置改画文件夹图标，与普通行区分。
     bool folder = false;
     // 行内开关：可见性与锁定。可见性关闭时整行变暗。
@@ -209,11 +210,11 @@ public:
 
     // 显示行插入槽位（0..行数），由屏幕坐标、滚动偏移与同一份几何共同换算。
     int SlotAt(float y, const ListMetrics& metrics, float scrollOffset) const noexcept;
-    void DrawDropIndicator(gfx::UiRenderer& renderer, const Theme& theme,
+    void DrawDropIndicator(gfx::IRenderer& renderer, const Theme& theme,
                            const ListMetrics& metrics, float scrollOffset,
                            float scale) const;
 
-    void Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+    void Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
               const UiState& state, const ListMetrics& metrics, float scrollOffset, float scale,
               std::wstring_view emptyText) const;
 
@@ -231,7 +232,7 @@ private:
                                  float scrollOffset) const;
 
     // label 是已扣掉滚动偏移的行内可用区（屏幕坐标），metrics 只用来取视口做裁剪恢复。
-    void DrawCells(gfx::UiRenderer& renderer, gfx::TextRenderer& text, const Theme& theme,
+    void DrawCells(gfx::IRenderer& renderer, gfx::ITextRenderer& text, const Theme& theme,
                    const ListMetrics& metrics, const gfx::Rect& label, const ListRow& row) const;
 
     void EndPointerSession() noexcept;

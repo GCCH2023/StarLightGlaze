@@ -1,12 +1,7 @@
-#include "gfx/D3DContext.h"
+#include "gfx/SwapChain.h"
 
 #include "core/Log.h"
-#include "core/Text.h"
-
-#include <d3d11.h>
-#include <dxgi1_3.h>
-
-#include <iterator>
+#include "gfx/Device.h"
 
 namespace gfx
 {
@@ -15,70 +10,22 @@ namespace
     constexpr DXGI_FORMAT kSwapChainFormat = DXGI_FORMAT_B8G8R8A8_UNORM;
 }
 
-bool D3DContext::Initialize(NativeWindow window, uint32_t width, uint32_t height)
+bool SwapChain::Initialize(Device& device, NativeWindow window, uint32_t width, uint32_t height)
 {
-    const auto nativeWindow = static_cast<HWND>(window.handle);
-    UINT deviceFlags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
-#ifdef _DEBUG
-    deviceFlags |= D3D11_CREATE_DEVICE_DEBUG;
-#endif
-
-    const D3D_FEATURE_LEVEL featureLevels[] = {
-        D3D_FEATURE_LEVEL_11_1,
-        D3D_FEATURE_LEVEL_11_0,
-        D3D_FEATURE_LEVEL_10_1,
-        D3D_FEATURE_LEVEL_10_0,
-    };
-    D3D_FEATURE_LEVEL featureLevel = D3D_FEATURE_LEVEL_11_0;
-
-    HRESULT hr = D3D11CreateDevice(
-        nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, deviceFlags,
-        featureLevels, static_cast<UINT>(std::size(featureLevels)), D3D11_SDK_VERSION,
-        &m_device, &featureLevel, &m_context);
-
-    if (FAILED(hr) && (deviceFlags & D3D11_CREATE_DEVICE_DEBUG) != 0)
+    if (!device.IsReady() || window.handle == nullptr || width == 0 || height == 0)
     {
-        SLG_LOG_WARN("D3D11 debug layer unavailable (0x{:08X}), retrying without it", static_cast<unsigned>(hr));
-        deviceFlags &= ~static_cast<UINT>(D3D11_CREATE_DEVICE_DEBUG);
-        hr = D3D11CreateDevice(
-            nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, deviceFlags,
-            featureLevels, static_cast<UINT>(std::size(featureLevels)), D3D11_SDK_VERSION,
-            &m_device, &featureLevel, &m_context);
-    }
-
-    if (FAILED(hr) || m_device == nullptr || m_context == nullptr)
-    {
-        SLG_LOG_ERROR("D3D11CreateDevice failed (0x{:08X})", static_cast<unsigned>(hr));
         return false;
     }
 
-    Microsoft::WRL::ComPtr<IDXGIDevice> dxgiDevice;
-    hr = m_device.As(&dxgiDevice);
-    if (FAILED(hr))
-    {
-        SLG_LOG_ERROR("IDXGIDevice unavailable (0x{:08X})", static_cast<unsigned>(hr));
-        return false;
-    }
-
-    Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
-    hr = dxgiDevice->GetAdapter(&adapter);
-    if (SUCCEEDED(hr) && adapter != nullptr)
-    {
-        DXGI_ADAPTER_DESC description{};
-        if (SUCCEEDED(adapter->GetDesc(&description)))
-        {
-            SLG_LOG_INFO("display adapter: {} ({} MB dedicated video memory)",
-                        core::ToUtf8(description.Description),
-                        static_cast<unsigned>(description.DedicatedVideoMemory / (1024 * 1024)));
-        }
-    }
+    m_device = device.Handle();
+    m_context = device.Context();
 
     UINT factoryFlags = 0;
 #ifdef _DEBUG
     factoryFlags = DXGI_CREATE_FACTORY_DEBUG;
 #endif
     Microsoft::WRL::ComPtr<IDXGIFactory2> factory;
-    hr = CreateDXGIFactory2(factoryFlags, IID_PPV_ARGS(&factory));
+    HRESULT hr = CreateDXGIFactory2(factoryFlags, IID_PPV_ARGS(&factory));
     if (FAILED(hr) && factoryFlags != 0)
     {
         SLG_LOG_WARN("DXGI debug factory unavailable (0x{:08X}), retrying without it", static_cast<unsigned>(hr));
@@ -104,6 +51,7 @@ bool D3DContext::Initialize(NativeWindow window, uint32_t width, uint32_t height
     swapChainDesc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
     swapChainDesc.Flags = 0;
 
+    const auto nativeWindow = static_cast<HWND>(window.handle);
     Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain;
     hr = factory->CreateSwapChainForHwnd(
         m_device.Get(), nativeWindow, &swapChainDesc, nullptr, nullptr, &swapChain);
@@ -118,19 +66,13 @@ bool D3DContext::Initialize(NativeWindow window, uint32_t width, uint32_t height
     m_width = width;
     m_height = height;
 
-    SLG_LOG_INFO("swap chain created: {}x{}, flip-discard, {}, feature level 0x{:X}",
-                width, height, "B8G8R8A8_UNORM", static_cast<unsigned>(featureLevel));
+    SLG_LOG_INFO("swap chain created: {}x{}, flip-discard, B8G8R8A8_UNORM", width, height);
 
     return CreateRenderTarget();
 }
 
-void D3DContext::Shutdown() noexcept
+void SwapChain::Shutdown() noexcept
 {
-    if (m_context != nullptr)
-    {
-        m_context->ClearState();
-        m_context->Flush();
-    }
     m_renderTarget.Reset();
     m_swapChain.Reset();
     m_context.Reset();
@@ -139,7 +81,7 @@ void D3DContext::Shutdown() noexcept
     m_height = 0;
 }
 
-bool D3DContext::CreateRenderTarget()
+bool SwapChain::CreateRenderTarget()
 {
     Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
     HRESULT hr = m_swapChain->GetBuffer(0, IID_PPV_ARGS(&backBuffer));
@@ -158,7 +100,7 @@ bool D3DContext::CreateRenderTarget()
     return true;
 }
 
-bool D3DContext::Resize(uint32_t width, uint32_t height)
+bool SwapChain::Resize(uint32_t width, uint32_t height)
 {
     if (m_swapChain == nullptr || width == 0 || height == 0)
     {
@@ -185,7 +127,7 @@ bool D3DContext::Resize(uint32_t width, uint32_t height)
     return CreateRenderTarget();
 }
 
-bool D3DContext::BeginFrame(const Color& clearColor)
+bool SwapChain::BeginFrame(const Color& clearColor)
 {
     if (m_renderTarget == nullptr)
     {
@@ -207,7 +149,7 @@ bool D3DContext::BeginFrame(const Color& clearColor)
     return true;
 }
 
-bool D3DContext::Present()
+bool SwapChain::Present()
 {
     if (m_swapChain == nullptr)
     {

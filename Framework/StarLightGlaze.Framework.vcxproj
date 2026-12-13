@@ -77,22 +77,11 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <!-- 唯一带 /Yc 的编译单元：由它生成 pch，其余文件都是 /Yu。 -->
+    <!-- 唯一带 /Yc 的编译单元：由它生成 pch，其余文件都是 /Yu。
+         core 与 gfx 的源文件已搬到 StarLightGlaze.Graphics，这里只留 ui。 -->
     <ClCompile Include="src\pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="src\core\Config.cpp" />
-    <ClCompile Include="src\core\Settings.cpp" />
-    <ClCompile Include="src\core\Log.cpp" />
-    <ClCompile Include="src\core\platform\win32\Clock.cpp" />
-    <ClCompile Include="src\core\platform\win32\FileSystem.cpp" />
-    <ClCompile Include="src\core\platform\win32\Process.cpp" />
-    <ClCompile Include="src\core\TaskSystem.cpp" />
-    <ClCompile Include="src\core\Text.cpp" />
-    <ClCompile Include="src\gfx\D3DContext.cpp" />
-    <ClCompile Include="src\gfx\TextRenderer.cpp" />
-    <ClCompile Include="src\gfx\Texture2D.cpp" />
-    <ClCompile Include="src\gfx\UiRenderer.cpp" />
     <ClCompile Include="src\ui\Area.cpp" />
     <ClCompile Include="src\ui\ColorModel.cpp" />
     <ClCompile Include="src\ui\ColorPanel.cpp" />
@@ -143,19 +132,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\pch.h" />
-    <ClInclude Include="src\core\Clock.h" />
-    <ClInclude Include="src\core\Config.h" />
-    <ClInclude Include="src\core\Settings.h" />
-    <ClInclude Include="src\core\FileSystem.h" />
-    <ClInclude Include="src\core\Log.h" />
-    <ClInclude Include="src\core\Process.h" />
-    <ClInclude Include="src\core\TaskSystem.h" />
-    <ClInclude Include="src\core\Text.h" />
-    <ClInclude Include="src\gfx\D3DContext.h" />
-    <ClInclude Include="src\gfx\TextRenderer.h" />
-    <ClInclude Include="src\gfx\Texture2D.h" />
-    <ClInclude Include="src\gfx\Types.h" />
-    <ClInclude Include="src\gfx\UiRenderer.h" />
     <ClInclude Include="src\ui\Area.h" />
     <ClInclude Include="src\ui\AreaKey.h" />
     <ClInclude Include="src\ui\CanvasContent.h" />
@@ -215,6 +191,12 @@
     <ClInclude Include="src\ui\Widgets.h" />
     <ClInclude Include="src\ui\WidgetTree.h" />
     <ClInclude Include="src\ui\WindowHost.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ui 层调用 gfx/core 的符号，靠这条引用把 Graphics 库带进构建顺序。 -->
+    <ProjectReference Include="StarLightGlaze.Graphics.vcxproj">
+      <Project>{B4C7D9E2-3A18-4F65-8C72-9D5E1A0F6B83}</Project>
+    </ProjectReference>
   </ItemGroup>
 
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

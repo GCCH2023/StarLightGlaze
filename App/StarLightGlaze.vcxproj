@@ -58,7 +58,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(SolutionDir)build\$(Platform)\$(Configuration)\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>StarLightGlaze.Framework.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;dwrite.lib;windowscodecs.lib;shell32.lib;ole32.lib;user32.lib;gdi32.lib;imm32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>StarLightGlaze.Graphics.lib;StarLightGlaze.Framework.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;dwrite.lib;windowscodecs.lib;shell32.lib;ole32.lib;user32.lib;gdi32.lib;imm32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">

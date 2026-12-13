@@ -110,7 +110,7 @@ namespace
         return std::clamp(value, 0.0f, 1.0f);
     }
 
-    void DrawRing(gfx::UiRenderer& renderer, float centerX, float centerY, float radius,
+    void DrawRing(gfx::IRenderer& renderer, float centerX, float centerY, float radius,
                   float scale)
     {
         const float shadow = 1.5f * scale;
@@ -123,7 +123,7 @@ namespace
             radius, std::max(1.0f, 1.5f * scale), { 1.0f, 1.0f, 1.0f, 1.0f });
     }
 
-    void DrawBarMarker(gfx::UiRenderer& renderer, float x, const gfx::Rect& bar, float scale)
+    void DrawBarMarker(gfx::IRenderer& renderer, float x, const gfx::Rect& bar, float scale)
     {
         const float halfWidth = 3.0f * scale;
         const float halfHeight = bar.Height() * 0.5f + 2.0f * scale;
@@ -370,7 +370,7 @@ bool ColorPicker::Nudge(Region region, float dx, float dy)
     }
 }
 
-void ColorPicker::Draw(gfx::UiRenderer& renderer, gfx::TextRenderer& text,
+void ColorPicker::Draw(gfx::IRenderer& renderer, gfx::ITextRenderer& text,
                        const Theme& theme) const
 {
     if (!m_open || m_bounds.IsEmpty())

@@ -13,6 +13,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -107,13 +109,13 @@ public:
 
     void Open(std::wstring title, std::vector<std::wstring> lines,
               std::vector<DialogButton> buttons, float scale, const Theme& theme,
-              gfx::TextRenderer& text, const gfx::Rect& windowBounds,
+              gfx::ITextRenderer& text, const gfx::Rect& windowBounds,
               std::vector<DialogField> fields = {});
     // 分页表单：页签可点击，切换页只换字段，不改变标题与按钮。
     // activePage 为打开时停在的页，越界会被夹到合法范围。
     void Open(std::wstring title, std::vector<std::wstring> lines,
               std::vector<DialogButton> buttons, float scale, const Theme& theme,
-              gfx::TextRenderer& text, const gfx::Rect& windowBounds,
+              gfx::ITextRenderer& text, const gfx::Rect& windowBounds,
               std::vector<DialogPage> pages, int activePage = 0);
 
     void SetCaretVisible(bool visible) noexcept { m_caretVisible = visible; }
@@ -142,7 +144,7 @@ public:
     void Close();
 
     // 窗口尺寸或 DPI 变化后重算几何：标题、正文、字段指针与编辑内容、焦点状态全部不变。
-    void Relayout(float scale, const Theme& theme, gfx::TextRenderer& text,
+    void Relayout(float scale, const Theme& theme, gfx::ITextRenderer& text,
                   const gfx::Rect& windowBounds);
 
     // 字段焦点由控件维护；回调负责宿主里的输入法、表单归一化与光标计时。
@@ -194,18 +196,18 @@ public:
 
 private:
     // Open 与 Relayout 共用的几何计算；不修改标题、正文、按钮、字段等数据成员。
-    void ComputeGeometry(float scale, const Theme& theme, gfx::TextRenderer& text,
+    void ComputeGeometry(float scale, const Theme& theme, gfx::ITextRenderer& text,
                          const gfx::Rect& windowBounds);
     // 选择弹层锚定到某一行控件，几何随 Relayout 重算。
-    void LayoutChoicePopup(const Theme& theme, gfx::TextRenderer& text,
+    void LayoutChoicePopup(const Theme& theme, gfx::ITextRenderer& text,
                            const gfx::Rect& windowBounds);
-    void DrawChoiceField(gfx::UiRenderer& renderer, gfx::TextRenderer& text, size_t row,
+    void DrawChoiceField(gfx::IRenderer& renderer, gfx::ITextRenderer& text, size_t row,
                          bool trailing, const Theme& theme) const;
-    void DrawSwatch(gfx::UiRenderer& renderer, size_t row, const Theme& theme) const;
+    void DrawSwatch(gfx::IRenderer& renderer, size_t row, const Theme& theme) const;
     // 滑块行：从输入框文本解析当前值并画轨道与滑块。
-    void DrawSliderField(gfx::UiRenderer& renderer, size_t row, const Theme& theme) const;
+    void DrawSliderField(gfx::IRenderer& renderer, size_t row, const Theme& theme) const;
     // 操作按钮行：在控件区画按钮，点击通过 command 回调触发。
-    void DrawActionField(gfx::UiRenderer& renderer, gfx::TextRenderer& text, size_t row,
+    void DrawActionField(gfx::IRenderer& renderer, gfx::ITextRenderer& text, size_t row,
                          const Theme& theme) const;
     int SliderValue(const DialogField& field) const;
     // 按横坐标更新滑块对应的数值，并同步写回输入框。
@@ -242,7 +244,7 @@ private:
     float m_scale = 1.0f;
     gfx::Rect m_windowBounds;
     const Theme* m_theme = nullptr;
-    gfx::TextRenderer* m_text = nullptr;
+    gfx::ITextRenderer* m_text = nullptr;
     DialogCallbacks m_callbacks;
 
     int m_hoveredButton = -1;

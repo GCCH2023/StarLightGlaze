@@ -10,6 +10,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 } // namespace gfx
@@ -54,7 +56,7 @@ public:
     // 宿主不必再把打开下标抄进自己的交互状态里。
     void BindState(UiState* state);
     // 视觉资源由宿主提供：字号缩放、主题与文本渲染器都随 DPI/主题变化。
-    void SetVisuals(gfx::TextRenderer* text, const Theme* theme, float scale);
+    void SetVisuals(gfx::ITextRenderer* text, const Theme* theme, float scale);
     // 客户区或 DPI 变化后重算弹层几何：菜单栏按新按钮矩形取样，
     // 右键菜单沿用触发点，由 Layout 钳进新客户区；子菜单跟随父条目。
     void Relayout(const gfx::Rect& windowBounds);
@@ -125,7 +127,7 @@ public:
     // 返回 true 表示按键已被菜单消费；F10 不认领，交给宿主处理焦点切换。
     bool HandleKey(unsigned key);
 
-    void Draw(gfx::UiRenderer& ui, gfx::TextRenderer& text, const Theme& theme) const;
+    void Draw(gfx::IRenderer& ui, gfx::ITextRenderer& text, const Theme& theme) const;
 
     // ---- Widget 统一事件签名：薄适配，状态机与上面的一致 ----
     bool OnPointerDown(const PointerInput& in) override;
@@ -154,7 +156,7 @@ private:
     UiState* m_state = nullptr;
     int m_menuCount = 0;
 
-    gfx::TextRenderer* m_text = nullptr;
+    gfx::ITextRenderer* m_text = nullptr;
     const Theme* m_theme = nullptr;
     float m_scale = 1.0f;
 

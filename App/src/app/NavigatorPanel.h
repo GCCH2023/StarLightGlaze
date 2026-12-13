@@ -10,6 +10,7 @@
 
 namespace gfx
 {
+class IRenderer;
 class UiRenderer;
 }
 
@@ -22,7 +23,7 @@ namespace app
 class NavigatorPanel final : public ui::StaticPanel
 {
 public:
-    using Painter = std::function<void(gfx::UiRenderer& renderer, const gfx::Rect& content,
+    using Painter = std::function<void(gfx::IRenderer& renderer, const gfx::Rect& content,
                                        float scale)>;
 
     // 两个控件在宿主分配段内的偏移。

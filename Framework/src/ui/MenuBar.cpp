@@ -34,7 +34,7 @@ void MenuBar::SetCaptureGate(CaptureFn gate)
     m_capture = std::move(gate);
 }
 
-void MenuBar::SetVisuals(gfx::TextRenderer* text, const Theme* theme, float scale)
+void MenuBar::SetVisuals(gfx::ITextRenderer* text, const Theme* theme, float scale)
 {
     m_text = text;
     m_theme = theme;
@@ -599,7 +599,7 @@ void MenuBar::StepBarFocus(int direction)
     Notify();
 }
 
-void MenuBar::Draw(gfx::UiRenderer& ui, gfx::TextRenderer& text, const Theme& theme) const
+void MenuBar::Draw(gfx::IRenderer& ui, gfx::ITextRenderer& text, const Theme& theme) const
 {
     if (!m_popup.IsOpen())
     {

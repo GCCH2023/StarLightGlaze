@@ -179,7 +179,7 @@ bool Application::CreateDocument(int width, int height, const gfx::Color& backgr
     {
         error->clear();
     }
-    if (!m_windowHost->NativeWindow() || !m_uiHost.D3D().IsReady())
+    if (!m_windowHost->NativeWindow() || !m_uiHost.Gpu().IsReady())
     {
         return false;
     }
@@ -1740,7 +1740,7 @@ bool Application::ApplyDocumentData(DocumentFileData data, const std::wstring& p
                                     std::wstring& error)
 {
     error.clear();
-    if (!m_windowHost->NativeWindow() || !m_uiHost.D3D().IsReady())
+    if (!m_windowHost->NativeWindow() || !m_uiHost.Gpu().IsReady())
     {
         error = L"渲染器尚未就绪，无法打开文档";
         return false;

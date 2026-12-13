@@ -37,7 +37,7 @@ void CommandPalette::Configure(Callbacks callbacks)
     m_callbacks = std::move(callbacks);
 }
 
-void CommandPalette::Open(float scale, const Theme& theme, gfx::TextRenderer& text,
+void CommandPalette::Open(float scale, const Theme& theme, gfx::ITextRenderer& text,
                           const gfx::Rect& windowBounds)
 {
     const bool wasOpen = m_open;
@@ -86,7 +86,7 @@ void CommandPalette::Close()
     }
 }
 
-void CommandPalette::Relayout(float scale, const Theme& theme, gfx::TextRenderer& text,
+void CommandPalette::Relayout(float scale, const Theme& theme, gfx::ITextRenderer& text,
                               const gfx::Rect& windowBounds)
 {
     if (!m_open)
@@ -119,7 +119,7 @@ void CommandPalette::RefreshResults()
 }
 
 void CommandPalette::ComputeGeometry(float scale, const Theme& theme,
-                                     gfx::TextRenderer& text,
+                                     gfx::ITextRenderer& text,
                                      const gfx::Rect& windowBounds)
 {
     m_scale = scale > 0.0f ? scale : 1.0f;
@@ -467,8 +467,8 @@ void CommandPalette::Draw(const WidgetDrawContext& context) const
         return;
     }
 
-    gfx::UiRenderer& renderer = context.renderer;
-    gfx::TextRenderer& text = context.text;
+    gfx::IRenderer& renderer = context.renderer;
+    gfx::ITextRenderer& text = context.text;
     const Theme& theme = context.theme;
     const float scale = m_scale;
     const float radius = kRadius * scale;

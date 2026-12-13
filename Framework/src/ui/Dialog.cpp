@@ -72,7 +72,7 @@ namespace
 
 void Dialog::Open(std::wstring title, std::vector<std::wstring> lines,
                   std::vector<DialogButton> buttons, float scale, const Theme& theme,
-                  gfx::TextRenderer& text, const gfx::Rect& windowBounds,
+                  gfx::ITextRenderer& text, const gfx::Rect& windowBounds,
                   std::vector<DialogField> fields)
 {
     std::vector<DialogPage> pages;
@@ -83,7 +83,7 @@ void Dialog::Open(std::wstring title, std::vector<std::wstring> lines,
 
 void Dialog::Open(std::wstring title, std::vector<std::wstring> lines,
                   std::vector<DialogButton> buttons, float scale, const Theme& theme,
-                  gfx::TextRenderer& text, const gfx::Rect& windowBounds,
+                  gfx::ITextRenderer& text, const gfx::Rect& windowBounds,
                   std::vector<DialogPage> pages, int activePage)
 {
     const bool releaseCapture = m_pointerCaptured;
@@ -109,7 +109,7 @@ void Dialog::Open(std::wstring title, std::vector<std::wstring> lines,
     ComputeGeometry(scale, theme, text, windowBounds);
 }
 
-void Dialog::Relayout(float scale, const Theme& theme, gfx::TextRenderer& text,
+void Dialog::Relayout(float scale, const Theme& theme, gfx::ITextRenderer& text,
                       const gfx::Rect& windowBounds)
 {
     if (!IsOpen())
@@ -125,7 +125,7 @@ void Dialog::Relayout(float scale, const Theme& theme, gfx::TextRenderer& text,
     }
 }
 
-void Dialog::ComputeGeometry(float scale, const Theme& theme, gfx::TextRenderer& text,
+void Dialog::ComputeGeometry(float scale, const Theme& theme, gfx::ITextRenderer& text,
                              const gfx::Rect& windowBounds)
 {
     m_scale = scale > 0.0f ? scale : 1.0f;
@@ -331,7 +331,7 @@ void Dialog::ComputeGeometry(float scale, const Theme& theme, gfx::TextRenderer&
     }
 }
 
-void Dialog::DrawChoiceField(gfx::UiRenderer& renderer, gfx::TextRenderer& text, size_t row,
+void Dialog::DrawChoiceField(gfx::IRenderer& renderer, gfx::ITextRenderer& text, size_t row,
                              bool trailing, const Theme& theme) const
 {
     const DialogField& field = m_fields[row];
@@ -387,8 +387,8 @@ void Dialog::Draw(const WidgetDrawContext& context) const
         return;
     }
 
-    gfx::UiRenderer& renderer = context.renderer;
-    gfx::TextRenderer& text = context.text;
+    gfx::IRenderer& renderer = context.renderer;
+    gfx::ITextRenderer& text = context.text;
     const Theme& theme = context.theme;
     const float scale = m_scale;
     const float radius = kRadius * scale;
@@ -536,7 +536,7 @@ void Dialog::Draw(const WidgetDrawContext& context) const
     }
 }
 
-void Dialog::DrawSwatch(gfx::UiRenderer& renderer, size_t row, const Theme& theme) const
+void Dialog::DrawSwatch(gfx::IRenderer& renderer, size_t row, const Theme& theme) const
 {
     const DialogField& field = m_fields[row];
     const gfx::Rect& box = m_fieldTrailingBounds[row];
@@ -566,7 +566,7 @@ void Dialog::SetFieldSwatch(size_t index, gfx::Color color, bool active)
     field.swatchActive = active;
 }
 
-void Dialog::DrawSliderField(gfx::UiRenderer& renderer, size_t row, const Theme& theme) const
+void Dialog::DrawSliderField(gfx::IRenderer& renderer, size_t row, const Theme& theme) const
 {
     const DialogField& field = m_fields[row];
     const gfx::Rect& box = m_fieldSliderBounds[row];
@@ -608,7 +608,7 @@ void Dialog::DrawSliderField(gfx::UiRenderer& renderer, size_t row, const Theme&
                              thumbRadius, theme.thumb);
 }
 
-void Dialog::DrawActionField(gfx::UiRenderer& renderer, gfx::TextRenderer& text, size_t row,
+void Dialog::DrawActionField(gfx::IRenderer& renderer, gfx::ITextRenderer& text, size_t row,
                              const Theme& theme) const
 {
     const DialogField& field = m_fields[row];
@@ -768,7 +768,7 @@ bool Dialog::OpenChoice(size_t row, bool trailing)
     return true;
 }
 
-void Dialog::LayoutChoicePopup(const Theme& theme, gfx::TextRenderer& text,
+void Dialog::LayoutChoicePopup(const Theme& theme, gfx::ITextRenderer& text,
                                const gfx::Rect& windowBounds)
 {
     const int row = m_openChoiceRow;

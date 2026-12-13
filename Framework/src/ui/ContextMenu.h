@@ -10,6 +10,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 } // namespace gfx
@@ -46,7 +48,7 @@ public:
 
     void Configure(ExecuteFn execute, WindowBoundsFn windowBounds, NotifyFn notify);
     // 视觉资源由宿主提供：字号缩放、主题与文本渲染器都随 DPI/主题变化。
-    void SetVisuals(gfx::TextRenderer* text, const Theme* theme, float scale);
+    void SetVisuals(gfx::ITextRenderer* text, const Theme* theme, float scale);
 
     // 以 (x, y) 为零尺寸锚点展开；minWidth 供输入框菜单保持与控件同宽。
     void Open(float x, float y, std::vector<MenuEntry> entries, float minWidth = 0.0f,
@@ -82,7 +84,7 @@ public:
     // 导航/回车/助记统一在这里处理；输入框模式下普通按键会收起菜单再交回宿主。
     KeyResult HandleKey(unsigned key);
 
-    void Draw(gfx::UiRenderer& ui, gfx::TextRenderer& text, const Theme& theme) const;
+    void Draw(gfx::IRenderer& ui, gfx::ITextRenderer& text, const Theme& theme) const;
 
     // ---- Widget 统一事件签名：薄适配，状态机与上面的一致 ----
     bool OnPointerDown(const PointerInput& in) override;
@@ -111,7 +113,7 @@ private:
     WindowBoundsFn m_windowBoundsFn;
     NotifyFn m_notify;
 
-    gfx::TextRenderer* m_text = nullptr;
+    gfx::ITextRenderer* m_text = nullptr;
     const Theme* m_theme = nullptr;
     float m_scale = 1.0f;
 

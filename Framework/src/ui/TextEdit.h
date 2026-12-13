@@ -68,7 +68,7 @@ public:
     // 输入框左边与内边距，不含横向滚动量）。clickX/clickY 只用来判定连击，可以是
     // 客户区坐标。nowMs 传 0 取当前计时；自检可以给固定值，让判据不依赖真实时钟。
     bool Begin(TextField& field, float caretX, int clickX, int clickY,
-               gfx::TextRenderer& text, const gfx::TextStyle& style, bool shift,
+               gfx::ITextRenderer& text, const gfx::TextStyle& style, bool shift,
                unsigned long long nowMs = 0);
 
     // 连击判定的时窗与落点容差。默认值按常见桌面设定给（500ms、4 像素），
@@ -83,7 +83,7 @@ public:
     // 拖动中：Anchor 保持按下时的位置，只移动活动端。
     // field 必须是 Begin 传的那个；换了输入框返回 false——旧拖选该由调用方 End
     // 掉，这里不替它猜"用户其实想拖新框"。
-    bool DragTo(TextField& field, float caretX, gfx::TextRenderer& text,
+    bool DragTo(TextField& field, float caretX, gfx::ITextRenderer& text,
                 const gfx::TextStyle& style);
 
     // 抬起、失焦、浮层关闭都走这里。**不清连击计数**：双击的第二下要能接着累计。

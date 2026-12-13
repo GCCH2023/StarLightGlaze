@@ -157,7 +157,7 @@ TextEditResult HandleTextFieldKey(TextField& field, unsigned key, bool shift, bo
 }
 
 bool TextSelection::Begin(TextField& field, float caretX, int clickX, int clickY,
-                          gfx::TextRenderer& text, const gfx::TextStyle& style, bool shift,
+                          gfx::ITextRenderer& text, const gfx::TextStyle& style, bool shift,
                           unsigned long long nowMs)
 {
     if (nowMs == 0)
@@ -208,7 +208,7 @@ bool TextSelection::Begin(TextField& field, float caretX, int clickX, int clickY
     return true;
 }
 
-bool TextSelection::DragTo(TextField& field, float caretX, gfx::TextRenderer& text,
+bool TextSelection::DragTo(TextField& field, float caretX, gfx::ITextRenderer& text,
                            const gfx::TextStyle& style)
 {
     if (m_field != &field)

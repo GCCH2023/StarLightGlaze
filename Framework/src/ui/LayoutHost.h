@@ -12,6 +12,8 @@
 
 namespace gfx
 {
+class IRenderer;
+class ITextRenderer;
 class TextRenderer;
 class UiRenderer;
 }
@@ -149,7 +151,7 @@ public:
     {
         return m_dock.Resolve(x, y, source);
     }
-    void DrawDockOverlay(gfx::UiRenderer& renderer, gfx::TextRenderer& text,
+    void DrawDockOverlay(gfx::IRenderer& renderer, gfx::ITextRenderer& text,
                          const Theme& theme, float scale, const gfx::Rect& client) const;
 
     // ---- 面板滚动 ----

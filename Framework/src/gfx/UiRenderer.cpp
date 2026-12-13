@@ -2,7 +2,9 @@
 
 #include "core/Log.h"
 
+#include <d3d11.h>
 #include <d3dcompiler.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #include <cmath>
@@ -766,47 +768,45 @@ void UiRenderer::PushRoundRect(const Rect& rect, float angle, float radius, floa
     }
 }
 
-void UiRenderer::DrawTextureQuad(const Rect& destination, const Rect& uv, const Color& color,
-                                 ID3D11ShaderResourceView* texture)
+void UiRenderer::DrawMaskQuad(const Rect& destination, const Rect& uv, const Color& color,
+                              TextureHandle texture)
 {
     PushTextureQuad(destination, QuadUv{ { uv.left, uv.right, uv.left, uv.right },
                                         { uv.top, uv.top, uv.bottom, uv.bottom } },
-                    color, texture, TextureMode::Mask);
+                    color, texture != nullptr ? texture->View() : nullptr, TextureMode::Mask);
 }
 
 void UiRenderer::DrawImageQuad(const Rect& destination, const Rect& uv, const Color& color,
-                               ID3D11ShaderResourceView* texture)
+                               TextureHandle texture)
 {
     PushTextureQuad(destination, QuadUv{ { uv.left, uv.right, uv.left, uv.right },
                                         { uv.top, uv.top, uv.bottom, uv.bottom } },
-                    color, texture, TextureMode::Color);
+                    color, texture != nullptr ? texture->View() : nullptr, TextureMode::Color);
 }
 
 void UiRenderer::DrawImageQuadCorners(const Rect& destination, const QuadUv& uv,
-                                      const Color& color,
-                                      ID3D11ShaderResourceView* texture,
+                                      const Color& color, TextureHandle texture,
                                       TextureSampling sampling)
 {
-    PushTextureQuad(destination, uv, color, texture,
+    PushTextureQuad(destination, uv, color, texture != nullptr ? texture->View() : nullptr,
                     sampling == TextureSampling::Nearest ? TextureMode::ColorNearest
                                                          : TextureMode::Color);
 }
 
 void UiRenderer::DrawImageQuadPremultiplied(const Rect& destination, const Rect& uv,
-                                            const Color& color,
-                                            ID3D11ShaderResourceView* texture)
+                                            const Color& color, TextureHandle texture)
 {
     PushTextureQuad(destination, QuadUv{ { uv.left, uv.right, uv.left, uv.right },
                                         { uv.top, uv.top, uv.bottom, uv.bottom } },
-                    color, texture, TextureMode::ColorPremultiplied);
+                    color, texture != nullptr ? texture->View() : nullptr,
+                    TextureMode::ColorPremultiplied);
 }
 
 void UiRenderer::DrawImageQuadCornersPremultiplied(const Rect& destination, const QuadUv& uv,
-                                                   const Color& color,
-                                                   ID3D11ShaderResourceView* texture,
+                                                   const Color& color, TextureHandle texture,
                                                    TextureSampling sampling)
 {
-    PushTextureQuad(destination, uv, color, texture,
+    PushTextureQuad(destination, uv, color, texture != nullptr ? texture->View() : nullptr,
                     sampling == TextureSampling::Nearest
                         ? TextureMode::ColorPremultipliedNearest
                         : TextureMode::ColorPremultiplied);
