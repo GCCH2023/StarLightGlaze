@@ -168,12 +168,6 @@ public:
     // 宿主用它在悬停时切换成取色光标，与"这里点下去就是取色"的语义对齐。
     bool IsOverWheelSquare(float x, float y) const;
 
-    // 色轮拖动：按下按分区认领，之后只改自己负责的那一组分量。
-    bool OnPointerDown(const PointerInput& in) override;
-    bool OnPointerMove(const PointerInput& in) override;
-    void OnPointerUp(const PointerInput& in) override;
-    void OnPointerCancel() override;
-
 private:
     // 色轮块内的分区：环带改色相，环孔（含方框外那一圈）改饱和度与明度。
     // 块外返回 None，交给其余命中项。x/y 是内容坐标（已补滚动偏移）。
@@ -193,7 +187,6 @@ private:
     // 标题栏上的三个视图按钮不随内容滚动：命中判定要与滚动内容分开处理。
     bool IsFixedItem(WidgetId id) const noexcept;
 
-    WheelPart HitWheelPart(float x, float y) const;
     // 按下由色轮控件接手：记录起点快照并立即生效一次。
     bool BeginWheelDrag(WheelPart part, float x, float y);
     // 按内容坐标改值并转告宿主；返回画面是否需要重绘。

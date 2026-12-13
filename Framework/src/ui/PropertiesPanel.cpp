@@ -255,7 +255,7 @@ void PropertiesPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme
     {
         m_sliderWidgets[index].SetCallbacks(
             [this, index](float x, float y) { return BeginSliderAt(index, x, y); },
-            [this](float x, float y) { ApplySliderPoint(x); },
+            [this](float x, float) { ApplySliderPoint(x); },
             [this](bool cancelled) { FinishSlider(cancelled); });
     }
 
