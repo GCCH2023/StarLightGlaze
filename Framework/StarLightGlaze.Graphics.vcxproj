@@ -1,0 +1,123 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{B4C7D9E2-3A18-4F65-8C72-9D5E1A0F6B83}</ProjectGuid>
+    <RootNamespace>StarLightGlaze.Graphics</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <!-- 不开 /GL：全程序优化会把每个 .obj 变成 IL，链接期再串行重优化一遍，
+         构建时间成倍增长，而 GUI 程序的运行时收益不足 2%。 -->
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)build\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)build\obj\graphics\$(Platform)\$(Configuration)\</IntDir>
+    <TargetName>StarLightGlaze.Graphics</TargetName>
+    <TargetExt>.lib</TargetExt>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <!-- 强制包含：不必给每个 .cpp 手写 #include "pch.h"，新增源文件自动生效。 -->
+      <ForcedIncludeFiles>pch.h</ForcedIncludeFiles>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\Framework\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>UNICODE;_UNICODE;WIN32_LEAN_AND_MEAN;NOMINMAX;_WIN32_WINNT=0x0A00;WINVER=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/utf-8 /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>d3d11.lib;dxgi.lib;d3dcompiler.lib;dwrite.lib;shell32.lib;ole32.lib;user32.lib;gdi32.lib;imm32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <!-- 唯一带 /Yc 的编译单元：由它生成 pch，其余文件都是 /Yu。
+         与 Framework 共用同一份 pch.h，但各自生成到自己的 IntDir。 -->
+    <ClCompile Include="..\Framework\src\pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\Framework\src\core\Config.cpp" />
+    <ClCompile Include="..\Framework\src\core\Settings.cpp" />
+    <ClCompile Include="..\Framework\src\core\Log.cpp" />
+    <ClCompile Include="..\Framework\src\core\platform\win32\Clock.cpp" />
+    <ClCompile Include="..\Framework\src\core\platform\win32\FileSystem.cpp" />
+    <ClCompile Include="..\Framework\src\core\platform\win32\Process.cpp" />
+    <ClCompile Include="..\Framework\src\core\TaskSystem.cpp" />
+    <ClCompile Include="..\Framework\src\core\Text.cpp" />
+    <ClCompile Include="..\Framework\src\gfx\Device.cpp" />
+    <ClCompile Include="..\Framework\src\gfx\FontRasterizer.cpp" />
+    <ClCompile Include="..\Framework\src\gfx\GlyphAtlas.cpp" />
+    <ClCompile Include="..\Framework\src\gfx\SwapChain.cpp" />
+    <ClCompile Include="..\Framework\src\gfx\TextRenderer.cpp" />
+    <ClCompile Include="..\Framework\src\gfx\Texture2D.cpp" />
+    <ClCompile Include="..\Framework\src\gfx\UiRenderer.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\Framework\src\core\Clock.h" />
+    <ClInclude Include="..\Framework\src\core\Config.h" />
+    <ClInclude Include="..\Framework\src\core\Settings.h" />
+    <ClInclude Include="..\Framework\src\core\FileSystem.h" />
+    <ClInclude Include="..\Framework\src\core\Log.h" />
+    <ClInclude Include="..\Framework\src\core\Process.h" />
+    <ClInclude Include="..\Framework\src\core\TaskSystem.h" />
+    <ClInclude Include="..\Framework\src\core\Text.h" />
+    <ClInclude Include="..\Framework\src\gfx\Device.h" />
+    <ClInclude Include="..\Framework\src\gfx\FontRasterizer.h" />
+    <ClInclude Include="..\Framework\src\gfx\GlyphAtlas.h" />
+    <ClInclude Include="..\Framework\src\gfx\IRenderer.h" />
+    <ClInclude Include="..\Framework\src\gfx\ITextRenderer.h" />
+    <ClInclude Include="..\Framework\src\gfx\SwapChain.h" />
+    <ClInclude Include="..\Framework\src\gfx\TextRenderer.h" />
+    <ClInclude Include="..\Framework\src\gfx\Texture2D.h" />
+    <ClInclude Include="..\Framework\src\gfx\Types.h" />
+    <ClInclude Include="..\Framework\src\gfx\UiRenderer.h" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
