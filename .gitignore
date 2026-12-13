@@ -3,6 +3,9 @@
 /out/
 /bin/
 /obj/
+# 单独构建某个 vcxproj 时产物会落在项目目录里，一并忽略。
+Framework/build/
+App/build/
 CMakeFiles/
 CMakeCache.txt
 cmake-build-*/
