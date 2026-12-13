@@ -539,7 +539,7 @@ private:
     bool RefreshLayerThumbnails();
     // dirty 为空表示整幅重算；否则只重算缩略图里与脏区相交的格子。
     bool UpdateLayerThumbnail(const app::LayerItem& layer, const gfx::Rect& dirty);
-    ID3D11ShaderResourceView* LayerThumbnailView(uint32_t layerId) const;
+    gfx::TextureHandle LayerThumbnailView(uint32_t layerId) const;
     // 最近一次缩略图刷新实际重采样的格子数：自检用它确认小改动没有整幅重算。
     int LastThumbnailCellCount() const noexcept { return m_lastThumbnailCellCount; }
     // 合成可见层到一张 RGBA8 位图（导出、缩略图）。栈序：列表末尾在最下面。

@@ -774,7 +774,7 @@ void Application::PaintNavigatorThumbnail(gfx::UiRenderer& renderer, const gfx::
         if (m_compositeTexture != nullptr && m_compositeTexture->IsReady())
         {
             renderer.DrawImageQuadCornersPremultiplied(content, uv, { 1.0f, 1.0f, 1.0f, 1.0f },
-                                                       m_compositeTexture->View());
+                                                       m_compositeTexture.get());
         }
     }
     else
@@ -787,7 +787,7 @@ void Application::PaintNavigatorThumbnail(gfx::UiRenderer& renderer, const gfx::
             {
                 continue;
             }
-            ID3D11ShaderResourceView* view = LayerThumbnailView(layer.id);
+            const gfx::TextureHandle view = LayerThumbnailView(layer.id);
             if (view == nullptr)
             {
                 continue;
@@ -986,7 +986,7 @@ void Application::DrawCanvasView()
                 pixelArt ? gfx::UiRenderer::TextureSampling::Nearest
                          : gfx::UiRenderer::TextureSampling::Linear;
             m_uiHost.Renderer().DrawImageQuadCornersPremultiplied(
-                document, documentUv, { 1.0f, 1.0f, 1.0f, 1.0f }, texture->View(), sampling);
+                document, documentUv, { 1.0f, 1.0f, 1.0f, 1.0f }, texture, sampling);
         }
     }
     else

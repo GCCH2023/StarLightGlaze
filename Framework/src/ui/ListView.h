@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gfx/Texture2D.h"
 #include "gfx/Types.h"
 #include "ui/DragSession.h"
 #include "ui/DropIndicator.h"
@@ -17,9 +18,6 @@ namespace gfx
 class TextRenderer;
 class UiRenderer;
 }
-
-// 缩略图纹理直接以着色器资源视图交出：行只借这一刻的指针，纹理的生命周期归宿主。
-struct ID3D11ShaderResourceView;
 
 namespace ui
 {
@@ -75,7 +73,8 @@ struct ListRow
     gfx::Color swatchColor{};
     // 色块位置改画内容缩略图（位图纹理）；为空则退回 swatchColor 的纯色块。
     // 尺寸随行高固定，纹理自己负责等比与留边，行不参与缩放决策。
-    ID3D11ShaderResourceView* thumbnail = nullptr;
+    // 句柄只借这一刻的纹理，生命周期归宿主。
+    gfx::TextureHandle thumbnail = nullptr;
     // 组行：色块位置改画文件夹图标，与普通行区分。
     bool folder = false;
     // 行内开关：可见性与锁定。可见性关闭时整行变暗。

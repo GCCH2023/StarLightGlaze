@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gfx/Texture2D.h"
 #include "gfx/Types.h"
 
 #include <Windows.h>
@@ -70,23 +71,24 @@ public:
     void FillGradientRoundRect(const Rect& rect, const Rect& clipRect, float radius,
                                const Color& topLeft, const Color& topRight,
                                const Color& bottomLeft, const Color& bottomRight);
+    // 纹理入参一律是 TextureHandle：调用方递的是不透明句柄，
+    // 句柄到后端视图的翻译留在这个类内部。
     void DrawTextureQuad(const Rect& destination, const Rect& uv, const Color& color,
                          ID3D11ShaderResourceView* texture);
     // 按 RGBA 采样并乘以染色，用于位图图层等彩色纹理。
     void DrawImageQuad(const Rect& destination, const Rect& uv, const Color& color,
-                       ID3D11ShaderResourceView* texture);
+                       TextureHandle texture);
     // 逐角 UV，用于 90° 旋转或镜像的贴图（四角 UV 不在一个矩形里）。
     // sampling 为 Nearest 时按最近的纹素取样，放大画布可看到清晰的像素块。
     void DrawImageQuadCorners(const Rect& destination, const QuadUv& uv, const Color& color,
-                              ID3D11ShaderResourceView* texture,
+                              TextureHandle texture,
                               TextureSampling sampling = TextureSampling::Linear);
     // 预乘 alpha 纹理：color 的 RGB 需与 A 相同（通常都传不透明度），
     // 这样双线性采样与 ONE / INV_SRC_ALPHA 混合都不会在边缘渗出黑色。
     void DrawImageQuadPremultiplied(const Rect& destination, const Rect& uv, const Color& color,
-                                    ID3D11ShaderResourceView* texture);
+                                    TextureHandle texture);
     void DrawImageQuadCornersPremultiplied(const Rect& destination, const QuadUv& uv,
-                                           const Color& color,
-                                           ID3D11ShaderResourceView* texture,
+                                           const Color& color, TextureHandle texture,
                                            TextureSampling sampling = TextureSampling::Linear);
 
 private:

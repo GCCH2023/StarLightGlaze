@@ -1052,8 +1052,7 @@ void Application::ReloadLayerTiles(const app::LayerItem& layer)
             }
             auto texture = std::make_unique<gfx::Texture2D>();
             if (!texture->Initialize(m_uiHost.D3D().Device(), static_cast<uint32_t>(right - left),
-                                     static_cast<uint32_t>(bottom - top),
-                                     DXGI_FORMAT_R8G8B8A8_UNORM))
+                                     static_cast<uint32_t>(bottom - top)))
             {
                 SLG_LOG_ERROR("layer {} tile init failed: [{},{}]-[{},{}]", layer.id, left, top,
                              right, bottom);
@@ -1183,8 +1182,7 @@ void Application::UpdateLayerTiles(const app::LayerItem& layer)
             }
             auto texture = std::make_unique<gfx::Texture2D>();
             if (!texture->Initialize(m_uiHost.D3D().Device(), static_cast<uint32_t>(tileRight - tileLeft),
-                                     static_cast<uint32_t>(tileBottom - tileTop),
-                                     DXGI_FORMAT_R8G8B8A8_UNORM))
+                                     static_cast<uint32_t>(tileBottom - tileTop)))
             {
                 SLG_LOG_ERROR("layer {} tile init failed: [{},{}]-[{},{}]", layer.id, tileLeft,
                              tileTop, tileRight, tileBottom);
@@ -1332,7 +1330,7 @@ void Application::DrawLayerTiles(const app::LayerItem& layer, float opacity)
 
         m_uiHost.Renderer().DrawImageQuadCornersPremultiplied(
             { minX, minY, maxX, maxY }, uv, { opacity, opacity, opacity, opacity },
-            texture->View(), sampling);
+            texture, sampling);
     }
 }
 
@@ -1582,8 +1580,7 @@ gfx::Texture2D* Application::CompositeTexture()
     if (!m_compositeTexture->IsReady() || m_compositeTexture->Width() != width ||
         m_compositeTexture->Height() != height)
     {
-        if (!m_compositeTexture->Initialize(m_uiHost.D3D().Device(), width, height,
-                                            DXGI_FORMAT_R8G8B8A8_UNORM))
+        if (!m_compositeTexture->Initialize(m_uiHost.D3D().Device(), width, height))
         {
             SLG_LOG_ERROR("composite texture initialization failed: {}x{}", width, height);
             return nullptr;
@@ -1688,7 +1685,7 @@ bool Application::UpdateLayerThumbnail(const app::LayerItem& layer, const gfx::R
     const uint32_t extent = static_cast<uint32_t>(kThumbnailExtent);
     if (!slot->IsReady() || slot->Width() != extent || slot->Height() != extent)
     {
-        if (!slot->Initialize(m_uiHost.D3D().Device(), extent, extent, DXGI_FORMAT_R8G8B8A8_UNORM))
+        if (!slot->Initialize(m_uiHost.D3D().Device(), extent, extent))
         {
             SLG_LOG_ERROR("layer {} thumbnail texture failed", layer.id);
             return false;
@@ -1733,14 +1730,14 @@ bool Application::UpdateLayerThumbnail(const app::LayerItem& layer, const gfx::R
     return true;
 }
 
-ID3D11ShaderResourceView* Application::LayerThumbnailView(uint32_t layerId) const
+gfx::TextureHandle Application::LayerThumbnailView(uint32_t layerId) const
 {
     const auto found = m_layerThumbnails.find(layerId);
     if (found == m_layerThumbnails.end() || !found->second || !found->second->IsReady())
     {
         return nullptr;
     }
-    return found->second->View();
+    return found->second.get();
 }
 
 paint::ImageData Application::CompositeVisibleLayers() const

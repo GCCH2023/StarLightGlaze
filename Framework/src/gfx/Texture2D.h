@@ -2,24 +2,35 @@
 
 #include "gfx/Types.h"
 
-#include <Windows.h>
-#include <d3d11.h>
-#include <wrl/client.h>
-
 #include <cstdint>
+#include <memory>
+
+// 公开头不依赖 d3d11.h：设备和上下文按不透明指针传进来，具体实现留在 .cpp。
+struct ID3D11Device;
+struct ID3D11DeviceContext;
+struct ID3D11ShaderResourceView;
 
 namespace gfx
 {
 
-// 可由 CPU 增量更新的 2D 纹理，供画布图层等动态位图使用。
+class Texture2D;
+
+// 纹理句柄：绘制接口只收它，不再出现图形 API 的视图类型。
+// 句柄不透明、不拥有资源；生命周期归持有者（Application/UiHost），
+// 只在绘制这一帧内有效。
+using TextureHandle = const Texture2D*;
+
+// 可由 CPU 增量更新的 RGBA8 2D 纹理，供画布图层等动态位图使用。
 class Texture2D final
 {
 public:
-    Texture2D() = default;
+    Texture2D();
+    ~Texture2D();
     Texture2D(const Texture2D&) = delete;
     Texture2D& operator=(const Texture2D&) = delete;
 
-    bool Initialize(ID3D11Device* device, uint32_t width, uint32_t height, DXGI_FORMAT format);
+    // 固定为 RGBA8 UNORM：现有调用方都用这一种格式，不引入无用的格式参数。
+    bool Initialize(ID3D11Device* device, uint32_t width, uint32_t height);
     void Shutdown() noexcept;
 
     // 上传 region（纹理内像素坐标）范围内的数据，rowPitch 为整行字节数。
@@ -36,16 +47,18 @@ public:
                                    uint32_t rowPitch, const Rect& region, int sourceLeft,
                                    int sourceTop);
 
-    ID3D11ShaderResourceView* View() const noexcept { return m_view.Get(); }
-    bool IsReady() const noexcept { return m_texture != nullptr; }
-    uint32_t Width() const noexcept { return m_width; }
-    uint32_t Height() const noexcept { return m_height; }
+    bool IsReady() const noexcept;
+    uint32_t Width() const noexcept;
+    uint32_t Height() const noexcept;
 
 private:
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_texture;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_view;
-    uint32_t m_width = 0;
-    uint32_t m_height = 0;
+    // 渲染器是唯一需要拿到后端视图的调用方：绘制入参用 TextureHandle，
+    // 绑定资源时由它把句柄翻译成具体视图。
+    friend class UiRenderer;
+    ID3D11ShaderResourceView* View() const noexcept;
+
+    struct Impl;
+    std::unique_ptr<Impl> m_impl;
 };
 
 } // namespace gfx
