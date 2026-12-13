@@ -1398,21 +1398,6 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
         m_windowHost->Close();
         return;
     }
-    else if (id == app::widget::kColorSwatch || id == app::widget::kColorSecondary)
-    {
-        const bool secondary = id == app::widget::kColorSecondary;
-        if (m_appUi.colorPicker.IsOpen())
-        {
-            CloseColorPicker();
-        }
-        else
-        {
-            m_state.secondaryColorTarget = secondary;
-            m_appUi.colorPickAnchor = id;
-            OpenColorPicker();
-        }
-        return;
-    }
     Invalidate();
 }
 
@@ -1609,9 +1594,25 @@ ui::ColorViews Application::CurrentColorViews() const
 
 void Application::OnColorChipClick(void* context, ui::WidgetId id)
 {
+    auto* self = static_cast<Application*>(context);
     if (id == app::widget::kColorSwap)
     {
-        static_cast<Application*>(context)->SwapColors();
+        self->SwapColors();
+        return;
+    }
+    // 前景/背景色块：再点一次同一个色块就把取色器收起来。
+    if (id == app::widget::kColorSwatch || id == app::widget::kColorSecondary)
+    {
+        if (self->m_appUi.colorPicker.IsOpen())
+        {
+            self->CloseColorPicker();
+        }
+        else
+        {
+            self->m_state.secondaryColorTarget = id == app::widget::kColorSecondary;
+            self->m_appUi.colorPickAnchor = id;
+            self->OpenColorPicker();
+        }
     }
 }
 

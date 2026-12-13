@@ -27,7 +27,7 @@ public:
     void SetIdBase(ui::WidgetId base) noexcept { m_idBase = base; }
     ui::WidgetId IdBase() const noexcept { return m_idBase; }
 
-    // 交换按钮的点按由点击控件认领，这里只把 id 转告宿主。
+    // 三块内容的点按都由点击控件认领，这里只把 id 转告宿主。
     void SetClickCallback(ui::WidgetClick callback, void* context) noexcept
     {
         m_click = callback;
@@ -49,7 +49,7 @@ public:
                            const ui::Theme& theme) const override;
     void BuildHits(const gfx::Rect& panel, float scale, const ui::Theme& theme,
                    std::vector<ui::PanelHit>& out) const override;
-    // 键盘激活：交换按钮自己回答是否属于自己。
+    // 键盘激活：三块内容各自回答是否属于自己。
     bool Activate(ui::WidgetId id) override;
     void Draw(const ui::PanelPaint& paint) const override;
 
@@ -63,7 +63,9 @@ private:
     ui::WidgetId m_idBase = ui::kNoWidget;
     ui::WidgetClick m_click = nullptr;
     void* m_clickContext = nullptr;
-    // 右上角的交换按钮：几何每次布局刷新，点击语义留在控件自己身上。
+    // 两块色块与右上角的交换按钮：几何每次布局刷新，点击语义留在控件自己身上。
+    mutable ui::ClickWidget m_primaryClick;
+    mutable ui::ClickWidget m_secondaryClick;
     mutable ui::ClickWidget m_swapClick;
     gfx::Color m_primary{};
     gfx::Color m_secondary{};
