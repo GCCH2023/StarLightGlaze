@@ -173,7 +173,8 @@ public:
     // 以下回调收到的都是面板内容坐标（滚动偏移已由框架补上）。
     using Press = std::function<bool(float x, float y)>;
     using Drag = std::function<void(float x, float y)>;
-    using Release = std::function<void()>;
+    // cancelled 为真表示捕获被抢走或布局重排，宿主应丢弃这次改动。
+    using Release = std::function<void(bool cancelled)>;
 
     void SetCallbacks(Press press, Drag drag, Release release)
     {
@@ -228,7 +229,7 @@ public:
         m_dragging = false;
         if (m_release != nullptr)
         {
-            m_release();
+            m_release(false);
         }
     }
 
@@ -237,7 +238,7 @@ public:
         m_dragging = false;
         if (m_release != nullptr)
         {
-            m_release();
+            m_release(true);
         }
     }
 

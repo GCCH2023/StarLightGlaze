@@ -223,11 +223,16 @@ void PropertiesPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme
     }
 
     // 滑杆以外的内容各自一个点击控件：按下归控件，抬手时只交出 id。
-    // 滑杆是拖动，仍留在面板的指针会话里。
+    // 滑杆是拖动，同样归控件，改值仍由面板按轨道换算。
     size_t clicks = 0;
+    size_t sliders = 0;
     for (const Item& item : items)
     {
-        if (!item.slider)
+        if (item.slider)
+        {
+            ++sliders;
+        }
+        else
         {
             ++clicks;
         }
@@ -244,17 +249,30 @@ void PropertiesPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme
             }
         });
     }
+    m_sliderWidgets.resize(sliders);
+    m_sliderIds.resize(sliders);
+    for (size_t index = 0; index < sliders; ++index)
+    {
+        m_sliderWidgets[index].SetCallbacks(
+            [this, index](float x, float y) { return BeginSliderAt(index, x, y); },
+            [this](float x, float y) { ApplySliderPoint(x); },
+            [this](bool cancelled) { FinishSlider(cancelled); });
+    }
 
     out.clear();
-    m_sliderHits.clear();
     size_t clickIndex = 0;
+    size_t sliderIndex = 0;
     for (const Item& item : items)
     {
         if (item.slider)
         {
             // 命中矩形是未滚动的绝对坐标，与 PointerInput 的内容坐标是同一套。
-            out.push_back({ item.bounds, item.id });
-            m_sliderHits.push_back({ item.bounds, item.id });
+            PressableWidget& widget = m_sliderWidgets[sliderIndex];
+            m_sliderIds[sliderIndex] = item.id;
+            widget.SetId(item.id);
+            widget.SetBounds(item.bounds);
+            out.push_back({ item.bounds, item.id, &widget });
+            ++sliderIndex;
             continue;
         }
         ClickWidget& widget = m_clickWidgets[clickIndex];
@@ -266,6 +284,25 @@ void PropertiesPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme
     }
     m_scale = scale;
     // 滚动条不进命中表，由框架按 PanelFrame::track 单独认领。
+}
+
+bool PropertiesPanel::BeginSliderAt(size_t index, float x, float y) const
+{
+    (void)y;
+    if (index >= m_sliderWidgets.size() || index >= m_sliderIds.size())
+    {
+        return false;
+    }
+    m_dragSlider = m_sliderIds[index];
+    m_dragTrack = layout::SliderTrack(m_sliderWidgets[index].Bounds(), m_scale);
+    m_dragPosition = -1.0f;
+    if (m_sliderCallbacks.begin != nullptr)
+    {
+        m_sliderCallbacks.begin(m_sliderCallbacks.context, m_dragSlider);
+    }
+    // 按下的那一下就要生效：点轨道上的某一点就是选那个值。
+    ApplySliderPoint(x);
+    return true;
 }
 
 bool PropertiesPanel::Activate(WidgetId id)
@@ -280,50 +317,7 @@ bool PropertiesPanel::Activate(WidgetId id)
     return false;
 }
 
-bool PropertiesPanel::OnPointerDown(const PointerInput& in)
-{
-    for (const PanelHit& item : m_sliderHits)
-    {
-        if (!item.bounds.Contains(in.x, in.y))
-        {
-            continue;
-        }
-        m_dragSlider = item.id;
-        m_dragTrack = layout::SliderTrack(item.bounds, m_scale);
-        m_dragPosition = -1.0f;
-        if (m_sliderCallbacks.begin != nullptr)
-        {
-            m_sliderCallbacks.begin(m_sliderCallbacks.context, item.id);
-        }
-        // 按下的那一下就要生效：点轨道上的某一点就是选那个值。
-        ApplySliderPoint(in.x);
-        return true;
-    }
-    return false;
-}
-
-bool PropertiesPanel::OnPointerMove(const PointerInput& in)
-{
-    return ApplySliderPoint(in.x);
-}
-
-void PropertiesPanel::OnPointerUp(const PointerInput& in)
-{
-    if (m_dragSlider == kNoWidget)
-    {
-        return;
-    }
-    // 抬起位置也算一次：最后一次移动可能落在别的消息之后。
-    ApplySliderPoint(in.x);
-    FinishSlider(false);
-}
-
-void PropertiesPanel::OnPointerCancel()
-{
-    FinishSlider(true);
-}
-
-bool PropertiesPanel::ApplySliderPoint(float x)
+bool PropertiesPanel::ApplySliderPoint(float x) const
 {
     if (m_dragSlider == kNoWidget || m_sliderCallbacks.edit == nullptr)
     {
@@ -341,7 +335,7 @@ bool PropertiesPanel::ApplySliderPoint(float x)
     return true;
 }
 
-void PropertiesPanel::FinishSlider(bool cancelled)
+void PropertiesPanel::FinishSlider(bool cancelled) const
 {
     if (m_dragSlider == kNoWidget)
     {

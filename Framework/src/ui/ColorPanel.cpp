@@ -552,18 +552,18 @@ ColorPanel::ColorPanel()
     m_wheelRing.SetCallbacks(
         [this](float x, float y) { return BeginWheelDrag(WheelPart::Ring, x, y); },
         [this](float x, float y) { ApplyWheelAt(x, y); },
-        [this]() { m_wheelDrag = WheelPart::None; });
+        [this](bool) { m_wheelDrag = WheelPart::None; });
     m_wheelSquare.SetCallbacks(
         [this](float x, float y) { return BeginWheelDrag(WheelPart::Square, x, y); },
         [this](float x, float y) { ApplyWheelAt(x, y); },
-        [this]() { m_wheelDrag = WheelPart::None; });
+        [this](bool) { m_wheelDrag = WheelPart::None; });
     // 四条滑轨同一套手势，区别只在"改哪个分量"，由下标回答。
     for (int index = 0; index < kColorBarCount; ++index)
     {
         m_bars[static_cast<size_t>(index)].SetCallbacks(
             [this, index](float x, float y) { return BeginBarDrag(index, x, y); },
             [this](float x, float y) { ApplyBarAt(x, y); },
-            [this]() { m_barDrag = -1; });
+            [this](bool) { m_barDrag = -1; });
     }
     // 视图开关与色板格子只有点击：各自把 id 转告宿主，动作由宿主决定。
     for (size_t index = 0; index < m_viewButtons.size(); ++index)
