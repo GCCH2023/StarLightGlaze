@@ -48,9 +48,18 @@ public:
     void SetActive(int index) noexcept { m_active = index; }
     int Active() const noexcept { return m_active; }
 
+    // 按钮的点按：面板只报按钮 id，选中哪一个由宿主决定。
+    void SetClickCallback(WidgetClick callback, void* context) noexcept
+    {
+        m_click = callback;
+        m_clickContext = context;
+    }
+
     PanelFrame Measure(const gfx::Rect& panel, float scale, const Theme& theme) const override;
     void BuildHits(const gfx::Rect& panel, float scale, const Theme& theme,
                    std::vector<PanelHit>& out) const override;
+    // 键盘激活：按钮自己回答是否属于自己。
+    bool Activate(WidgetId id) override;
     void Draw(const PanelPaint& paint) const override;
 
 private:
@@ -58,6 +67,10 @@ private:
     std::vector<std::wstring> m_titles;
     std::vector<Glyph> m_icons;
     int m_active = 0;
+    WidgetClick m_click = nullptr;
+    void* m_clickContext = nullptr;
+    // 按钮的点击控件，与 m_titles 对齐：几何每次布局刷新，点击语义留在控件里。
+    mutable std::vector<ClickWidget> m_buttons;
 };
 
 } // namespace ui

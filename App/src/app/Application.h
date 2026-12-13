@@ -447,6 +447,8 @@ private:
     static void OnColorPanelClick(void* context, ui::WidgetId id);
     // 色块面板的交换按钮点按。
     static void OnColorChipClick(void* context, ui::WidgetId id);
+    // 工具面板按钮的一次点击：面板报 id，选中工具仍是这里。
+    static void OnToolPanelClick(void* context, ui::WidgetId id);
     // ---- 历史面板 ----
     // 行按"最新在上"排列，行 id 带步序号，裁掉旧步后其余行仍指向同一步。
     std::vector<ui::ListRow> BuildHistoryRows() const;

@@ -304,6 +304,7 @@ Application::Application()
     m_appUi.statusBarPanel->SetIdBase(app::widget::kStatusBase);
     m_appUi.statusBarPanel->SetClickCallback(&Application::OnStatusBarClick, this);
     m_appUi.toolPanel->SetIdBase(app::widget::kToolBase);
+    m_appUi.toolPanel->SetClickCallback(&Application::OnToolPanelClick, this);
     // 属性面板只认行描述里的 id；它自己独占的只有滚动条那一个槽位。
     static_assert(app::widget::kPropertiesScroll ==
                       app::widget::kPropertiesBase + ui::PropertiesPanel::kScrollSlot,
@@ -1302,6 +1303,15 @@ void Application::OnPropertiesPanelClick(void* context, ui::WidgetId id)
     }
 }
 
+void Application::OnToolPanelClick(void* context, ui::WidgetId id)
+{
+    auto* self = static_cast<Application*>(context);
+    if (id >= app::widget::kToolBase && id < app::widget::kToolBase + app::kToolCount)
+    {
+        self->SelectTool(static_cast<int>(id - app::widget::kToolBase));
+    }
+}
+
 void Application::ActivateWidget(ui::WidgetId id)
 {
     ActivateWidget(id, m_windowHost->Modifiers());
@@ -1335,12 +1345,8 @@ void Application::ActivateWidget(ui::WidgetId id, const ui::KeyModifiers& modifi
         RequestCloseDocument(index);
         return;
     }
-    if (id >= app::widget::kToolBase && id < app::widget::kToolBase + app::kToolCount)
-    {
-        SelectTool(static_cast<int>(id - app::widget::kToolBase));
-    }
-    else if (id >= app::widget::kToolbarBase && !m_appUi.toolbarItems.empty() &&
-             id < app::widget::kToolbarBase + m_appUi.toolbarItems.size())
+    if (id >= app::widget::kToolbarBase && !m_appUi.toolbarItems.empty() &&
+        id < app::widget::kToolbarBase + m_appUi.toolbarItems.size())
     {
         const ui::ToolbarItem& item = m_appUi.toolbarItems[id - app::widget::kToolbarBase];
         if (!item.separator && item.enabled)

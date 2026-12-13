@@ -102,10 +102,38 @@ void IconListPanel::BuildHits(const gfx::Rect& panel, float scale, const Theme& 
     {
         return;
     }
+    // 按钮控件与条目标题一对一；宿主换标题表时补建，已建好的沿用原槽位。
+    const size_t before = m_buttons.size();
+    m_buttons.resize(m_titles.size());
+    for (size_t index = before; index < m_buttons.size(); ++index)
+    {
+        m_buttons[index].SetClick([this, index]()
+        {
+            if (m_click != nullptr && index < m_buttons.size())
+            {
+                m_click(m_clickContext, m_buttons[index].Id());
+            }
+        });
+    }
     for (size_t index = 0; index < grid.buttons.size(); ++index)
     {
-        out.push_back({ grid.buttons[index], m_idBase + static_cast<WidgetId>(index) });
+        ClickWidget& button = m_buttons[index];
+        button.SetId(m_idBase + static_cast<WidgetId>(index));
+        button.SetBounds(grid.buttons[index]);
+        out.push_back({ grid.buttons[index], button.Id(), &button });
     }
+}
+
+bool IconListPanel::Activate(WidgetId id)
+{
+    for (ClickWidget& button : m_buttons)
+    {
+        if (button.Id() == id)
+        {
+            return button.Activate();
+        }
+    }
+    return false;
 }
 
 void IconListPanel::Draw(const PanelPaint& paint) const
